@@ -32,7 +32,11 @@ public enum McpCallCode {
     @Schema(description = "工具已关闭")
     MCP_TOOL_DISABLED("工具已关闭"),
     @Schema(description = "当前进程尚未加载该工具")
-    MCP_TOOL_NOT_LOADED("当前进程尚未加载该工具");
+    MCP_TOOL_NOT_LOADED("当前进程尚未加载该工具"),
+    @Schema(description = "当前用户没有工具使用权限")
+    FORBIDDEN("当前用户没有工具使用权限"),
+    @Schema(description = "暂时无法读取用户授权状态")
+    AUTHORIZATION_UNAVAILABLE("暂时无法读取用户授权状态");
 
     private final String description;
 

@@ -94,6 +94,7 @@ public class ChatConfiguration {
             McpRegistry registry,
             McpManagementService management,
             McpInvocationGuard guard,
+            com.beyondzy.demo.service.permission.PermissionToolAccessService permissions,
             @Value("${mcp.environment:未配置}") String environment,
             @Value("${mcp.endpoint:}") String mcpEndpoint,
             @Value("${mcp.app-key:}") String mcpAppKey,
@@ -104,7 +105,7 @@ public class ChatConfiguration {
                 Duration.ofSeconds(15), mcpDiscoveryPhone, userId -> phoneOf(users,userId),guard);
         registry.register(client,new McpRegistry.Descriptor("满天星 OA · 会议服务",mcpEndpoint,
                 "Streamable HTTP","应用签名 · 凭证已配置",environment));
-        return new ManagedMcpServer(client,management,registry);
+        return new ManagedMcpServer(client,management,registry,permissions);
     }
 
     private static String phoneOf(UserService users, String userId) {

@@ -26,9 +26,9 @@ import java.util.zip.ZipInputStream;
 public final class SkillDocuments {
     public static final int SKILL_MD_LIMIT = 256 * 1024;
     public static final int RESOURCE_LIMIT = 512 * 1024;
-    public static final int ARCHIVE_LIMIT = 2 * 1024 * 1024;
-    public static final int MAX_FILES = 50;
-    public static final int TOTAL_TEXT_LIMIT = 2 * 1024 * 1024;
+    public static final int ARCHIVE_LIMIT = 10 * 1024 * 1024;
+    public static final int MAX_FILES = 100;
+    public static final int TOTAL_TEXT_LIMIT = 10 * 1024 * 1024;
     public static final Pattern NAME = Pattern.compile("^[a-z0-9][a-z0-9-]{0,63}$");
 
     public record Parsed(
@@ -48,14 +48,14 @@ public final class SkillDocuments {
 
     public static Parsed archive(byte[] zip) {
         if (zip == null || zip.length == 0) fail(400, "压缩包为空");
-        if (zip.length > ARCHIVE_LIMIT) fail(400, "压缩包超过 2MB");
+        if (zip.length > ARCHIVE_LIMIT) fail(400, "压缩包超过 10MB");
         List<SkillUpload> files = new ArrayList<>();
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip))) {
             ZipEntry entry;
             int total = 0;
             while ((entry = in.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
-                if (files.size() >= MAX_FILES) fail(400, "技能文件超过 50 个");
+                if (files.size() >= MAX_FILES) fail(400, "技能文件超过 100 个");
                 int room = TOTAL_TEXT_LIMIT - total;
                 byte[] body = readLimited(in, room);
                 total += body.length;
@@ -71,13 +71,13 @@ public final class SkillDocuments {
 
     public static Parsed files(List<SkillUpload> uploads) {
         if (uploads == null || uploads.isEmpty()) fail(400, "没有文件");
-        if (uploads.size() > MAX_FILES) fail(400, "技能文件超过 50 个");
+        if (uploads.size() > MAX_FILES) fail(400, "技能文件超过 100 个");
         List<SkillUpload> normalized = new ArrayList<>();
         int total = 0;
         for (SkillUpload upload : uploads) {
             if (upload == null || upload.body() == null) fail(400, "文件为空");
             total += upload.body().length;
-            if (total > TOTAL_TEXT_LIMIT) fail(400, "文本合计超过 2MB");
+            if (total > TOTAL_TEXT_LIMIT) fail(400, "文本合计超过 10MB");
             normalized.add(new SkillUpload(normalize(upload.filename()), upload.body()));
         }
         normalized = stripSharedRoot(normalized);
@@ -150,12 +150,12 @@ public final class SkillDocuments {
     }
 
     private static byte[] readLimited(InputStream in, int max) throws IOException {
-        if (max < 0) fail(400, "解压后的文本超过 2MB");
+        if (max < 0) fail(400, "解压后的文本超过 10MB");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int read;
         while ((read = in.read(buffer)) >= 0) {
-            if (out.size() + read > max) fail(400, "解压后的文本超过 2MB");
+            if (out.size() + read > max) fail(400, "解压后的文本超过 10MB");
             out.write(buffer, 0, read);
         }
         return out.toByteArray();

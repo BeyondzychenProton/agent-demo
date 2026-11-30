@@ -20,6 +20,13 @@ public enum SkillVisibleScope {
         return code;
     }
 
+    /** 内容可见范围的统一判定，调用者先确认用户和部门的有效状态。 */
+    public static boolean allows(String scope,Long ownerDepartment,Long creator,long userId,Long departmentId) {
+        if (scope==null || scope.isBlank() || PUBLIC.code.equals(scope)) return true;
+        if (DEPARTMENT.code.equals(scope)) return departmentId!=null && departmentId.equals(ownerDepartment);
+        return OWNER.code.equals(scope) && creator!=null && creator==userId;
+    }
+
     /** 缺省公开。无法识别的值直接拒绝，避免写成一个谁也看不见的范围。 */
     public static SkillVisibleScope parse(String raw) {
         if (raw == null || raw.isBlank()) return PUBLIC;

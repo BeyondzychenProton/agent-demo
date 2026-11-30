@@ -88,6 +88,6 @@ final class McpHarness {
     }
     void mount(Server server) {
         register(server);
-        McpToolMount.install(new io.agentscope.core.tool.Toolkit(),new ManagedMcpServer(server,service,registry));
+        McpToolMount.install(new io.agentscope.core.tool.Toolkit(),new ManagedMcpServer(server,service,registry,(provider,tool,user)->true));
     }
 }

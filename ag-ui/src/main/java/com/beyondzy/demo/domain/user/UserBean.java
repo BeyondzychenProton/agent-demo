@@ -24,6 +24,9 @@ public class UserBean extends BaseAuditBean {
     public static final int PASSWORD_CURRENT = 0;
     public static final int PASSWORD_MUST_CHANGE = 1;
     public static final int ADMINISTRATOR = 1;
+    public static final int REGULAR_USER = 0;
+    public static final String LOCAL_ENABLED = "0";
+    public static final String LOCAL_DISABLED = "1";
 
     @Schema(description = "用户主键")
     @TableId(type = IdType.AUTO)
@@ -44,6 +47,10 @@ public class UserBean extends BaseAuditBean {
     @Schema(description = "平台管理员：0 否 / 1 是")
     @TableField("is_admin")
     private Integer isAdmin;
+    @Schema(description = "平台账号停用：0启用 1停用，满天星同步不覆盖")
+    private String localDisabled;
+
+    public boolean isLocallyDisabled() { return LOCAL_DISABLED.equals(localDisabled); }
 
     /** 以 app_user.is_admin 为准；未查出该列时视为非管理员。 */
     public boolean isAdministrator() {

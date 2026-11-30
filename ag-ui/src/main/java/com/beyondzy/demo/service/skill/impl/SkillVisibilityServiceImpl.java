@@ -10,38 +10,48 @@ import com.beyondzy.demo.mapper.directory.DirectoryUserMapper;
 import com.beyondzy.demo.mapper.skill.AgentSkillMapper;
 import com.beyondzy.demo.mapper.user.UserMapper;
 import com.beyondzy.demo.service.skill.SkillVisibilityService;
+import com.beyondzy.demo.service.permission.PermissionPolicyService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
-/** 可见范围只看技能行上的三档，不读部门授权表。 */
+/** 内容可见范围与业务授权分开计算，运行名单取两者交集。 */
 @Service
 public class SkillVisibilityServiceImpl implements SkillVisibilityService {
     private final UserMapper users;
     private final DirectoryUserMapper directoryUsers;
     private final DirectoryDepartmentMapper departments;
     private final AgentSkillMapper bindings;
+    private final PermissionPolicyService permissions;
 
     public SkillVisibilityServiceImpl(
             UserMapper users,
             DirectoryUserMapper directoryUsers,
             DirectoryDepartmentMapper departments,
-            AgentSkillMapper bindings) {
+            AgentSkillMapper bindings, PermissionPolicyService permissions) {
         this.users = users;
         this.directoryUsers = directoryUsers;
         this.departments = departments;
         this.bindings = bindings;
+        this.permissions = permissions;
     }
 
     @Override
     public List<String> namesFor(String agentId, String appUserId) {
         Long userId = positiveUserId(appUserId);
-        if (userId == null || viewer(userId) == null) return List.of();
+        if (userId == null) return List.of();
+        Viewer viewer = viewer(userId);
+        if (viewer == null) return List.of();
+        var boundSkills = bindings.listBound(agentId);
+        if (boundSkills.isEmpty()) return List.of();
+        // 整批技能复用本次请求的账号与授权索引，避免逐技能重复查询组织和个人配置。
+        var policy = permissions.readView(userId);
         List<String> names = new ArrayList<>();
-        for (SkillBean skill : bindings.listBound(agentId)) {
+        for (SkillBean skill : boundSkills) {
             if (!SkillBean.STATUS_ENABLED.equals(skill.getStatus())) continue;
-            if (visibleTo(skill, userId)) names.add(skill.getName());
+            if (SkillVisibleScope.allows(skill.getVisibleScope(), skill.getOwnerDeptId(), skill.getCreateBy(),
+                    viewer.userId(), viewer.departmentId()) && policy.granted(userId, skill)) names.add(skill.getName());
         }
         return List.copyOf(names);
     }
@@ -61,15 +71,8 @@ public class SkillVisibilityServiceImpl implements SkillVisibilityService {
     public boolean visibleTo(SkillBean skill, long appUserId) {
         Viewer viewer = viewer(appUserId);
         if (viewer == null || skill == null) return false;
-        String scope = skill.getVisibleScope();
-        if (scope == null || scope.isBlank() || SkillVisibleScope.PUBLIC.code().equals(scope)) return true;
-        if (SkillVisibleScope.DEPARTMENT.code().equals(scope)) {
-            return viewer.departmentId() != null && viewer.departmentId().equals(skill.getOwnerDeptId());
-        }
-        if (SkillVisibleScope.OWNER.code().equals(scope)) {
-            return skill.getCreateBy() != null && skill.getCreateBy().equals(viewer.userId());
-        }
-        return false;
+        return SkillVisibleScope.allows(skill.getVisibleScope(),skill.getOwnerDeptId(),skill.getCreateBy(),
+                viewer.userId(),viewer.departmentId());
     }
 
     /** 不是正整数就当认不出，调用方得到空名单，而不是退回全表。 */

@@ -50,14 +50,14 @@ public class UserServiceImpl implements UserService {
         var user = mapper.selectOne(Wrappers.<UserBean>lambdaQuery()
                 .apply("phone_active = {0}", phone)
                 .last("FOR UPDATE"));
-        return initializePasswordChange(user);
+        return user != null && user.isLocallyDisabled() ? null : initializePasswordChange(user);
     }
 
     @Override
     public UserBean findById(long id) {
         UserBean user = mapper.selectById(id);
         user = initializePasswordChange(user);
-        if (user == null || (user.getIsDeleted() != null && !Objects.equals(user.getIsDeleted(), UserBean.NOT_DELETED))) {
+        if (user == null || user.isLocallyDisabled() || (user.getIsDeleted() != null && !Objects.equals(user.getIsDeleted(), UserBean.NOT_DELETED))) {
             return null;
         }
         return user;
@@ -65,7 +65,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public boolean matchesPassword(UserBean user, String rawPassword) {
-        return user != null && rawPassword != null
+        return user != null && !user.isLocallyDisabled() && rawPassword != null
                 && passwordEncoder.matches(rawPassword, user.getPasswordHash());
     }
 

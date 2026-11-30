@@ -11,9 +11,11 @@ import com.beyondzy.demo.mapper.directory.DirectoryUserMapper;
 import com.beyondzy.demo.service.directory.DirectoryService;
 import com.beyondzy.demo.service.user.UserService;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import java.util.Objects;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -84,6 +86,10 @@ public class DirectoryServiceImpl implements DirectoryService {
         row.setAccount(deleted ? null : change.userName());
         row.setName(deleted ? null : change.nickName());
         row.setEmail(deleted ? null : change.email());
+        row.setPostsJson(deleted ? null : jsonPayload(change.posts()));
+        row.setEmployeeNo(deleted ? null : change.employeeNo());
+        row.setEmploymentStatus(deleted ? null : change.employmentStatus());
+        row.setGroupsJson(deleted ? null : jsonPayload(change.groups()));
         row.setStatus(deleted ? null : change.status());
         row.setIsDeleted(deleted ? DirectoryUserBean.DELETED : DirectoryUserBean.NOT_DELETED);
         directoryUsers.upsert(row);
@@ -109,6 +115,31 @@ public class DirectoryServiceImpl implements DirectoryService {
         }
     }
 
+    private static String jsonPayload(List<?> posts) {
+        try {
+            return HISTORY_JSON.writeValueAsString(posts);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Unable to serialize directory posts", ex);
+        }
+    }
+
+    private static List<Post> readPosts(String postsJson) {
+        if (postsJson == null) return List.of();
+        try {
+            return Arrays.stream(HISTORY_JSON.readValue(postsJson, DirectoryPush.Post[].class))
+                    .map(post -> new Post(post.postId().toString(), post.postCode(), post.postName()))
+                    .toList();
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Unable to read directory posts", ex);
+        }
+    }
+
+    private static List<String> readGroups(String groupsJson) {
+        if (groupsJson==null) return List.of();
+        try { return List.of(HISTORY_JSON.readValue(groupsJson,String[].class)); }
+        catch (JsonProcessingException error) { throw new IllegalStateException("Unable to read directory groups",error); }
+    }
+
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Directory read() {
@@ -123,7 +154,8 @@ public class DirectoryServiceImpl implements DirectoryService {
                         asString(row.getParentId()), row.getName(), row.getStatus())).toList(),
                 userRows.stream().map(row -> new Member(row.getSourceId().toString(),
                         asString(row.getDepartmentId()), row.getAccount(), row.getName(),
-                        row.getEmail(), row.getStatus())).toList());
+                        row.getEmail(), row.getStatus(), readPosts(row.getPostsJson()), row.getEmployeeNo(),
+                        row.getEmploymentStatus(), readGroups(row.getGroupsJson()))).toList());
     }
 
     private static Long optionalId(Long id) {

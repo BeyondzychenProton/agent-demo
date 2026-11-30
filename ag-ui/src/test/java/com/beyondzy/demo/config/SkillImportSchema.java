@@ -9,6 +9,10 @@ public final class SkillImportSchema {
 
     public static void create(DataSource dataSource) {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("CREATE TABLE IF NOT EXISTS ai_mcp_service (id BIGINT PRIMARY KEY, provider_key VARCHAR(128), display_name VARCHAR(128), enabled INT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS ai_mcp_tool (id BIGINT PRIMARY KEY, service_id BIGINT, tool_key VARCHAR(128), description VARCHAR(1000), write_flag INT, enabled INT, present INT)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS ai_skill_lifecycle (skill_name VARCHAR(64) PRIMARY KEY, archived_flag CHAR(1) DEFAULT '0' NOT NULL, archived_by BIGINT, archived_at TIMESTAMP, revision BIGINT DEFAULT 0 NOT NULL, gmt_create TIMESTAMP NOT NULL, gmt_modified TIMESTAMP NOT NULL)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS ai_skill_operation (id BIGINT AUTO_INCREMENT PRIMARY KEY, skill_name VARCHAR(64) NOT NULL, version_id BIGINT, action VARCHAR(32) NOT NULL, actor_id BIGINT NOT NULL, actor_name VARCHAR(128) NOT NULL, before_json CLOB, after_json CLOB, gmt_create TIMESTAMP NOT NULL, gmt_modified TIMESTAMP NOT NULL)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS ai_skill_release (skill_id BIGINT PRIMARY KEY, current_version_id BIGINT NOT NULL UNIQUE)");
         jdbc.execute("ALTER TABLE ai_agent_skill ADD COLUMN IF NOT EXISTS version_id BIGINT NULL");
         jdbc.execute("""

@@ -58,6 +58,10 @@ public class SkillImportServiceImpl implements SkillImportService {
     private final SkillVisibilityService visibility;
     private final SkillResourceCatalog catalog;
     private final TransactionTemplate transactions;
+    private com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setLifecycle(com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle) { this.lifecycle = lifecycle; }
 
     public SkillImportServiceImpl(
             SkillImportMapper imports,
@@ -87,7 +91,7 @@ public class SkillImportServiceImpl implements SkillImportService {
         boolean zip = SkillPackageInspector.zipName(name);
         if (!markdown && !zip) fail(415, "UNSUPPORTED_MEDIA_TYPE", "只接受 Markdown 或 ZIP");
         if (markdown && body.length > SkillDocuments.SKILL_MD_LIMIT) fail(413, "UPLOAD_TOO_LARGE", "Markdown 超过 256KB");
-        if (zip && body.length > SkillDocuments.ARCHIVE_LIMIT) fail(413, "UPLOAD_TOO_LARGE", "压缩包超过 2MB");
+        if (zip && body.length > SkillDocuments.ARCHIVE_LIMIT) fail(413, "UPLOAD_TOO_LARGE", "压缩包超过 10MB");
         String sha = SkillSupport.sha256(body);
         SkillImportBean existing = imports.findByRequest(operatorId, key);
         if (existing != null) {
@@ -243,8 +247,11 @@ public class SkillImportServiceImpl implements SkillImportService {
             return view(loaded);
         }
         expect(loaded, revision);
-        Runnable work = () -> confirmLocked(operatorId, id, SkillSupport.revision(revision), acknowledgeExisting,
-                acknowledgedRuleKeys == null ? List.of() : acknowledgedRuleKeys);
+        Runnable work = () -> {
+            if (lifecycle != null && loaded.getTargetName() != null) lifecycle.requireActive(loaded.getTargetName());
+            confirmLocked(operatorId, id, SkillSupport.revision(revision), acknowledgeExisting,
+                    acknowledgedRuleKeys == null ? List.of() : acknowledgedRuleKeys);
+        };
         if (transactions == null) work.run();
         else transactions.executeWithoutResult(status -> work.run());
         return get(operatorId, id);
@@ -285,6 +292,7 @@ public class SkillImportServiceImpl implements SkillImportService {
             fail(410, "IMPORT_EXPIRED", "导入批次已过期");
         }
         if (row.getRevision() == null || row.getRevision() != revision) throw SkillSupport.conflict(row.getRevision());
+        if (lifecycle != null && row.getTargetName() != null) lifecycle.requireActive(row.getTargetName());
         if (!SkillImportState.CHECKED.name().equals(row.getState())) fail(422, "CHECK_BLOCKED", "检查尚未完成");
         byte[] body = row.getPackageBody();
         if (body == null) fail(410, "SOURCE_PURGED", "原包已清理，不能确认");
@@ -362,6 +370,11 @@ public class SkillImportServiceImpl implements SkillImportService {
         row.setCheckReportJson(SkillJson.write(document));
         row.setGmtModified(now);
         if (imports.confirm(row) != 1) throw currentConflict(id);
+        if (lifecycle != null) lifecycle.record(operatorId, row.getTargetName(), version.getId(),
+                com.beyondzy.demo.enums.skill.SkillOperationAction.IMPORTED, lifecycle.snapshot(row.getTargetName()),
+                Map.of("importId", id, "versionId", version.getId(), "sourceVersion", Objects.toString(inspection.packageVersion(), ""),
+                        "fileCount", inspection.files().size(), "fingerprint", row.getPackageSha256(),
+                        "publishedVersionUnchanged", Objects.toString(lifecycle.snapshot(row.getTargetName()).get("platformVersion"), "尚未发布")));
     }
 
     private void insertVersion(SkillVersionBean version) {
@@ -617,17 +630,24 @@ public class SkillImportServiceImpl implements SkillImportService {
         draft.gate = dependency.gate();
         draft.targetKind = SkillTargetKind.UNRESOLVED.name();
         draft.mappingState = SkillMappingState.PENDING.name();
+        draft.reason = "数据库中未匹配到可用工具";
         if (tools == null) return draft;
         for (SkillResourceCatalog.SkillResourceOption option : tools.options()) {
             if (!option.available()) continue;
-            boolean name = option.toolKey().equals(dependency.sourceKey());
+            String source = dependency.sourceKey();
+            int separator = source.indexOf(':');
+            boolean qualified = separator > 0;
+            boolean name = qualified
+                    ? source.substring(0, separator).equals(option.providerKey())
+                        && source.substring(separator + 1).equals(option.toolKey())
+                    : option.toolKey().equals(source);
             boolean capability = dependency.capabilityKey() != null && option.capabilityKeys() != null
                     && option.capabilityKeys().contains(dependency.capabilityKey());
-            if (!name && !capability) continue;
+            if (!name && (qualified || !capability)) continue;
             draft.targetKind = option.targetKind();
             draft.targetProviderKey = option.providerKey();
             draft.targetToolKey = option.toolKey();
-            draft.mappingState = SkillMappingState.SUGGESTED.name();
+            draft.mappingState = qualified ? SkillMappingState.CONFIRMED.name() : SkillMappingState.SUGGESTED.name();
             draft.reason = null;
             break;
         }

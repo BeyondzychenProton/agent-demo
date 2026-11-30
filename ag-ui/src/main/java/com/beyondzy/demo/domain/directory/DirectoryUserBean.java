@@ -33,6 +33,14 @@ public class DirectoryUserBean extends BaseAuditBean {
     private String name;
     @Schema(description = "成员邮箱")
     private String email;
+    @Schema(description = "当前岗位列表的 JSON 快照，历史空值按无岗位读取")
+    private String postsJson;
+    @Schema(description = "来源工号，未提供时为空")
+    private String employeeNo;
+    @Schema(description = "来源在职状态，仅用于展示")
+    private String employmentStatus;
+    @Schema(description = "来源组织分组名称列表JSON")
+    private String groupsJson;
     @Schema(description = "来源账号状态：0 启用 / 1 停用")
     private String status;
     @Schema(description = "软删除标记：0 未删 / 1 已删")

@@ -1,8 +1,8 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
-export function SkillDialog({ title, children, footer, onClose, busy = false }: {
-  title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; busy?: boolean;
+export function SkillDialog({ title, children, footer, onClose, busy = false, drawer = false }: {
+  title: string; children: ReactNode; footer?: ReactNode; onClose: () => void; busy?: boolean; drawer?: boolean;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -10,8 +10,8 @@ export function SkillDialog({ title, children, footer, onClose, busy = false }: 
     panel.current?.focus();
     return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
   }, []);
-  return <div className="cap-modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-    <div ref={panel} className="cap-modal cap-modal-wide" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
+  return <div className={`cap-modal-overlay${drawer ? " skill-drawer-overlay" : ""}`} onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+    <div ref={panel} className={`cap-modal cap-modal-wide${drawer ? " skill-source-drawer" : ""}`} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
       onKeyDown={event => {
         if (event.key === "Escape" && !busy) onClose();
         if (event.key !== "Tab") return;

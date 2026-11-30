@@ -63,6 +63,10 @@ public class SkillVersionServiceImpl implements SkillVersionService {
     private final TransactionTemplate transactions;
     private final SkillReleaseMapper releases;
     private final SkillBaselineMigrator baselines;
+    private com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setLifecycle(com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle) { this.lifecycle = lifecycle; }
 
     public SkillVersionServiceImpl(
             SkillVersionMapper versions,
@@ -90,6 +94,7 @@ public class SkillVersionServiceImpl implements SkillVersionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SkillVersionView create(long operatorId, CreateRequest request) {
+        if (lifecycle != null && request != null && request.skillName() != null) lifecycle.requireActive(request.skillName());
         if (request == null || request.skillName() == null || !SkillDocuments.NAME.matcher(request.skillName()).matches()) {
             throw new SkillException(400, "INVALID_NAME", "技能名不合法");
         }
@@ -268,6 +273,8 @@ public class SkillVersionServiceImpl implements SkillVersionService {
     private void publishLocked(long operatorId, long id, long revision, String platformVersion) {
         SkillVersionBean version = versions.find(id);
         if (version == null) throw new SkillException(404, "VERSION_NOT_FOUND", "版本不存在");
+        if (lifecycle != null) lifecycle.requireActive(version.getSkillName());
+        var before = lifecycle == null ? null : lifecycle.snapshot(version.getSkillName());
         versions.lockBySkillName(version.getSkillName());
         version = versions.lock(id);
         if (SkillVersionState.PUBLISHED.name().equals(version.getState())) return;
@@ -320,6 +327,8 @@ public class SkillVersionServiceImpl implements SkillVersionService {
         version.setGmtModified(now);
         if (versions.publish(version) != 1) throw conflict(id);
         releases.point(skillId, id);
+        if (lifecycle != null) lifecycle.record(operatorId, version.getSkillName(), id,
+                com.beyondzy.demo.enums.skill.SkillOperationAction.PUBLISHED, before, lifecycle.snapshot(version.getSkillName()));
         if (status == null) status = SkillBean.STATUS_DISABLED;
     }
 

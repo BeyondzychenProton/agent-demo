@@ -34,6 +34,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** 管理端是技能表的唯一写入方。保存走更新语句，避免仓库覆盖保存时删行丢掉业务列。 */
 @Service
 public class SkillAdminServiceImpl implements SkillAdminService {
+    private com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setLifecycle(com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle) { this.lifecycle = lifecycle; }
     static final String AGENT_TITLE = "海卓大脑办公助手";
 
     private final SkillMapper skills;
@@ -117,6 +121,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setEnabled(String name, boolean enabled) {
+        if (lifecycle != null) lifecycle.requireActive(name);
         SkillBean row = require(name);
         String next = enabled ? SkillBean.STATUS_ENABLED : SkillBean.STATUS_DISABLED;
         if (next.equals(row.getStatus())) return;

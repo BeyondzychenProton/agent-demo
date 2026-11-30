@@ -6,7 +6,7 @@ COPY . .
 RUN npm run build
 
 FROM docker.m.daocloud.io/library/nginx:stable-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
-ENV AGENT_SCOPE_BACKEND=http://haizhuo-ai-be:8087
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+# nginx 配置由 gitops 的 ConfigMap 挂载到 /etc/nginx/conf.d/default.conf，
+# 镜像内不再打包 nginx.conf.template，也不再依赖 AGENT_SCOPE_BACKEND 环境变量。
 COPY --from=build /build/dist /usr/share/nginx/html
 EXPOSE 80

@@ -105,7 +105,7 @@ public final class SkillPackageInspector {
             return finish(List.of(new FileBytes("SKILL.md", SkillFileKind.SKILL, body)));
         }
         if (!zip) fail("只接受 Markdown 或 ZIP");
-        if (body.length > SkillDocuments.ARCHIVE_LIMIT) fail("压缩包超过 2MB");
+        if (body.length > SkillDocuments.ARCHIVE_LIMIT) fail("压缩包超过 10MB");
         return finish(unzip(body));
     }
 
@@ -116,7 +116,7 @@ public final class SkillPackageInspector {
             int total = 0;
             while ((entry = in.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
-                if (files.size() >= SkillDocuments.MAX_FILES) fail("技能文件超过 50 个");
+                if (files.size() >= SkillDocuments.MAX_FILES) fail("技能文件超过 100 个");
                 int room = SkillDocuments.TOTAL_TEXT_LIMIT - total;
                 byte[] content = readLimited(in, room);
                 total += content.length;
@@ -138,7 +138,7 @@ public final class SkillPackageInspector {
         int total = 0;
         for (FileBytes file : files) {
             total += file.body().length;
-            if (total > SkillDocuments.TOTAL_TEXT_LIMIT) fail("解压后的文本超过 2MB");
+            if (total > SkillDocuments.TOTAL_TEXT_LIMIT) fail("解压后的文本超过 10MB");
             if (!paths.add(file.path().toLowerCase(Locale.ROOT))) fail("文件路径大小写冲突: " + file.path());
             if (file.kind() == SkillFileKind.SKILL) {
                 if (markdown != null) fail("只能有一个 SKILL.md");
@@ -155,7 +155,19 @@ public final class SkillPackageInspector {
         String front = frontmatter(markdown);
         String version = scalar(front, "version");
         if (version != null && version.length() > 64) fail("包版本过长");
-        List<SourceDependency> dependencies = dependencies(front);
+        Map<String, SourceDependency> declared = new LinkedHashMap<>();
+        for (SourceDependency dependency : dependencies(front)) declared.put(dependency.sourceKey(), dependency);
+        // 只识别显式引用；不从自然语言推断工具，更不修改包里的正文或脚本。
+        var toolReference = java.util.regex.Pattern.compile("(['\"`])([A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+)\\1");
+        for (FileBytes file : files) {
+            var matches = toolReference.matcher(SkillDocuments.decode(file.body()));
+            while (matches.find()) {
+                String key = matches.group(2);
+                if (key.length() > 128) fail("工具引用过长: " + key);
+                declared.putIfAbsent(key, new SourceDependency(key, null, true, "publish"));
+            }
+        }
+        List<SourceDependency> dependencies = new ArrayList<>(declared.values());
         List<SourceRule> rules = rules(front);
         Set<String> entry = policies(front, "entry", SkillEntryPolicy.KEEP_ORIGINAL.name(), SkillEntryPolicy.PLATFORM_ENTRY.name());
         Set<String> content = policies(front, "content", SkillContentPolicy.PRESERVE_PACKAGE.name(), SkillContentPolicy.REFERENCE_ONLY.name());
@@ -173,13 +185,19 @@ public final class SkillPackageInspector {
     }
 
     private static List<FileBytes> normalize(List<FileBytes> files) {
-        if (files.size() > SkillDocuments.MAX_FILES) fail("技能文件超过 50 个");
+        if (files.size() > SkillDocuments.MAX_FILES) fail("技能文件超过 100 个");
+        String entry = "SKILL.md";
+        if (files.stream().noneMatch(file -> "SKILL.md".equals(file.path()))) {
+            List<String> roots = files.stream().map(FileBytes::path)
+                    .filter(path -> !path.contains("/") && path.toLowerCase(Locale.ROOT).endsWith(".md")).toList();
+            if (roots.size() == 1) entry = roots.getFirst();
+        }
         List<FileBytes> normalized = new ArrayList<>();
         for (FileBytes file : files) {
             String path = file.path().replace('\\', '/').trim();
             while (path.startsWith("./")) path = path.substring(2);
             reject(path);
-            SkillFileKind kind = SkillDocuments.kind(path);
+            SkillFileKind kind = path.equals(entry) ? SkillFileKind.SKILL : SkillDocuments.kind(path);
             normalized.add(new FileBytes(path, kind, file.body()));
         }
         return normalized;
@@ -212,12 +230,12 @@ public final class SkillPackageInspector {
     }
 
     private static byte[] readLimited(java.io.InputStream in, int max) throws IOException {
-        if (max < 0) fail("解压后的文本超过 2MB");
+        if (max < 0) fail("解压后的文本超过 10MB");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buffer = new byte[8192];
         int read;
         while ((read = in.read(buffer)) >= 0) {
-            if (out.size() + read > max) fail("解压后的文本超过 2MB");
+            if (out.size() + read > max) fail("解压后的文本超过 10MB");
             out.write(buffer, 0, read);
         }
         return out.toByteArray();

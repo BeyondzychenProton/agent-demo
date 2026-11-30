@@ -10,7 +10,7 @@ import java.util.List;
  */
 public interface SkillVisibilityService {
     /**
-     * 绑定 ∩ 启用 ∩ 当前用户可见的技能名。
+     * 绑定 ∩ 启用 ∩ 当前用户可见 ∩ 部门或个人业务授权的技能名。
      * 用户 id 不是正整数、用户不存在或已删除时返回空列表。
      */
     List<String> namesFor(String agentId, String appUserId);

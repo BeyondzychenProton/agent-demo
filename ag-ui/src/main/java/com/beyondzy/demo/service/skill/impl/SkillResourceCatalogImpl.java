@@ -24,10 +24,13 @@ public class SkillResourceCatalogImpl implements SkillResourceCatalog {
             new SkillResourceOption(SkillTargetKind.PLATFORM.name(), null, "get_current_user", "查询当前登录用户", List.of("user.read"), true));
 
     private final List<McpServer> servers;
+    private com.beyondzy.demo.mapper.skill.SkillToolMapper database;
 
     @Autowired
-    public SkillResourceCatalogImpl(ObjectProvider<McpServer> servers) {
+    public SkillResourceCatalogImpl(ObjectProvider<McpServer> servers,
+            com.beyondzy.demo.mapper.skill.SkillToolMapper database) {
         this(servers.orderedStream().toList());
+        this.database = database;
     }
 
     public SkillResourceCatalogImpl(List<McpServer> servers) {
@@ -61,6 +64,12 @@ public class SkillResourceCatalogImpl implements SkillResourceCatalog {
 
     private List<SkillResourceOption> mcpOptions() {
         List<SkillResourceOption> options = new ArrayList<>();
+        if (database != null) {
+            for (var tool : database.directory()) options.add(new SkillResourceOption(
+                    SkillTargetKind.MCP_TOOL.name(), tool.getProviderKey(), tool.getToolKey(),
+                    tool.getDescription() == null ? tool.getToolKey() : tool.getDescription(), List.of(), tool.isAvailable()));
+            return options;
+        }
         for (McpServer server : servers) {
             List<McpToolDefinition> tools;
             try {

@@ -52,4 +52,33 @@ public interface SkillVersionDependencyMapper extends BaseMapper<SkillVersionDep
 
     @Delete("DELETE FROM ai_skill_version_dependency WHERE version_id = #{versionId}")
     int deleteByVersion(@Param("versionId") long versionId);
+
+    /** 每行取值不同，以一条语句同步映射；CASE 显式写入 null，清除旧映射。 */
+    @org.apache.ibatis.annotations.Update("""
+            <script>
+            UPDATE ai_skill_version_dependency
+            SET
+                target_kind = CASE id
+                  <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.targetKind,jdbcType=VARCHAR}</foreach>
+                  END,
+                mapping_state = CASE id
+                  <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.mappingState,jdbcType=VARCHAR}</foreach>
+                  END,
+                target_provider_key = CASE id
+                  <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.targetProviderKey,jdbcType=VARCHAR}</foreach>
+                  END,
+                target_tool_key = CASE id
+                  <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.targetToolKey,jdbcType=VARCHAR}</foreach>
+                  END,
+                reason = CASE id
+                  <foreach collection="rows" item="row">WHEN #{row.id} THEN #{row.reason,jdbcType=VARCHAR}</foreach>
+                  END,
+                gmt_modified = #{now}
+            WHERE version_id = #{versionId} AND id IN
+                <foreach collection="rows" item="row" open="(" separator="," close=")">#{row.id}</foreach>
+            </script>
+            """)
+    int updateMappings(@Param("versionId") long versionId,
+            @Param("rows") List<SkillVersionDependencyBean> rows,
+            @Param("now") java.time.LocalDateTime now);
 }

@@ -31,6 +31,10 @@ public class SkillManagementServiceImpl implements SkillManagementService {
     private final SkillVersionService versions;
     private final SkillAdminService admin;
     private final SkillVersionMapper versionRows;
+    private com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public void setLifecycle(com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle) { this.lifecycle = lifecycle; }
 
     public SkillManagementServiceImpl(SkillManagementMapper catalog, SkillMapper skills,
             SkillBaselineMigrator baselines, SkillVersionService versions, SkillAdminService admin,
@@ -82,6 +86,7 @@ public class SkillManagementServiceImpl implements SkillManagementService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public SkillVersionView edit(long operatorId, String name) {
+        if (lifecycle != null) lifecycle.requireActive(name);
         var skill = skills.findGoverned(name);
         Long current = skill == null ? null : baselines.ensure(name, operatorId);
         // 锁定读取看到等待期间提交的草稿，避免 MySQL 可重复读的旧快照导致重复复制。
@@ -104,6 +109,6 @@ public class SkillManagementServiceImpl implements SkillManagementService {
                 SkillSupport.id(row.getCurrentVersionId()),
                 row.getPlatformVersion(), row.getVersionNo(), SkillSupport.id(row.getDraftVersionId()), row.getDraftVersionNo(),
                 row.getDependencyCount(), row.getMappedCount(), row.getBoundCount(),
-                draft || row.getStatus() == null || row.getPlatformVersion() != null);
+                draft || row.getStatus() == null || row.getPlatformVersion() != null, row.getAvailableCount());
     }
 }

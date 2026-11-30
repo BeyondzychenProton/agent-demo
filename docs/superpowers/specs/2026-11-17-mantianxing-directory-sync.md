@@ -8,8 +8,19 @@
 | --- | --- | --- |
 | `sys_dept` 中 `type=0` 的部门 | `app_directory_department` | `deptId`, `parentId`, `deptName`, `orderNum`, `status`, `delFlag`, `version` |
 | `sys_user` 的账号 | `app_directory_user` | `userId`, `deptId`, `userName`, `nickName`, `email`, `phonenumber`, `status`, `delFlag`, `version` |
+| `sys_user_post` 关联 `sys_post` 的有效岗位 | `app_directory_user.posts_json` | `users[].posts[]`：`postId`, `postCode`, `postName` |
 
-部门与用户各用源 ID 做主键。部门父子关系取 `parent_id`，用户归属取 `sys_user.dept_id`。发送方筛选掉 `sys_dept.type=1` 的岗位节点。若已同步部门改为岗位节点，发送该部门的删除记录。岗位、员工档案以及本地平台权限属于后续接入范围。发送方按上表组装负载，源密码、证件、薪酬等信息留在满天星。
+部门与用户各用源 ID 做主键。部门父子关系取 `parent_id`，用户归属取 `sys_user.dept_id`。发送方筛选掉 `sys_dept.type=1` 的岗位节点。若已同步部门改为岗位节点，发送该部门的删除记录。岗位以用户快照接入，员工档案和满天星权限不在接入范围内。发送方按上表组装负载，源密码、证件、薪酬等信息留在满天星。
+
+## 岗位快照（2026-11-30）
+
+- 用户支持一人多岗，岗位关系取 `sys_user_post`，关联 `sys_post` 后仅包含 `status='0' AND del_flag='0'` 的岗位，建议按 `post_sort, post_id` 排序。无需改满天星源表。`employee_info.post_id` 不覆盖账号岗位关系。
+- `posts[]` 内 `postId` 为正的有符号 64 位整数（推荐字符串，同用户内不重复），`postCode` 非空且最多 64 字符，`postName` 非空且最多 50 字符。删除用户时无需岗位字段。
+- 用户完整记录的 `posts` 整体覆盖旧快照，`[]`、省略或 `null` 均清空。接入后每次更新应传完整列表。岗位数不计入顶层 1–500 条记录限制。
+- 岗位分配、移除、改名、改编码、停用、删除或恢复后，发送方须为所有受影响用户递增用户版本并补发完整用户。岗位没有独立推送和版本；同版本及旧版本不会改变岗位。删除用户清理岗位快照，恢复用户发送当前完整列表。
+- 接收端增加 `app_directory_user.posts_json JSON NULL`，与用户、登录账号、成功历史在同一事务提交。沿用 `source_version` 控制更新，不引入独立岗位字典及关联表。存量 NULL 按 `[]` 读取，历史用户通过更高版本补发填充；岗位信息只用于展示与搜索，不授予平台权限。
+- 管理端 `users[].posts[]` 返回 `postId`（字符串）、`postCode`、`postName`，无岗位返回 `[]`。页面增加岗位列，并支持名称、编码和岗位 ID 搜索。
+- 来源表结构及本地字段映射见 [满天星部门与人员表结构-表结构.md](满天星部门与人员表结构-表结构.md)，对外交付契约见 [满天星组织通讯录接口对接文档-v1.md](满天星组织通讯录接口对接文档-v1.md)。
 
 ## 推送
 
@@ -38,6 +49,9 @@
       "nickName": "示例成员",
       "email": "example@example.com",
       "phonenumber": "19900000301",
+      "posts": [
+        { "postId": "301", "postCode": "DEV", "postName": "研发工程师" }
+      ],
       "status": "0",
       "delFlag": "0",
       "version": "1"
@@ -76,4 +90,14 @@
 
 `GET /api/admin/directory` 使用现有本地登录会话，并按平台管理员配置授权。返回 `departments` 与 `users`，各 ID 以字符串返回。前端按部门树展示成员，父部门计数包含可见子部门成员。已删除记录从返回结果移除。查到成员而暂未收到其部门时，该成员仍可在「全部成员」查看。
 
-部署前，按顺序手动执行 `ag-ui/src/main/resources/db/mysql/` 下尚未应用的 `V7__app_directory.sql`、`V8__app_user_mantianxing.sql` 和 `V9__app_user_password_change.sql`。V8 和 V9 修改现有 `app_user` 表，每个脚本只执行一次。数据库需支持 MySQL 8.0.19 或更新版本的 INSERT 行别名语法。
+部署前，按顺序手动执行 `ag-ui/src/main/resources/db/mysql/` 下尚未应用的 `V7__app_directory.sql`、`V8__app_user_mantianxing.sql`、`V9__app_user_password_change.sql` 和 `V16__app_directory_user_posts.sql`。各增量脚本只执行一次；保留 V7 原始脚本，新建环境也需在 V7 之后执行 V16。应用启动不自动执行岗位 DDL。数据库需支持 MySQL 8.0.19 或更新版本的 INSERT 行别名语法。
+
+## 本次验证与环境状态（2026-11-30）
+
+下列为岗位接入阶段的验收记录；后续用户与权限 V3.0 已接入真实存储和准入，并在本机追加 V17/V18、重启后端。当前实现与验收见 [用户与权限 V3.0](2026-11-30-user-permissions-v3.md)。V18 增加工号、在职状态、人员分组的可选来源字段，随用户版本更新。平台停用状态由 V17 的 `app_user.local_disabled` 独立保存，OA 同步不覆盖。
+
+- 已在独立 MySQL 8.0.45 测试库验证 V7→V16 的存量行兼容，以及多岗写入、岗位改名与移除、同版本/旧版本忽略、空列表与省略清空、用户删除/恢复、大整数 ID 字符串返回、批次失败时岗位和成功历史回滚。
+- 参数测试覆盖岗位 ID 非正数或重复、空条目、编码与名称长度边界；认证及 Skill 查询相关回归通过。MySQL 集成测试通过显式 `DIRECTORY_TEST_MYSQL_URL`、`DIRECTORY_TEST_MYSQL_USER`、`DIRECTORY_TEST_MYSQL_PASSWORD` 启用，仅接受名为 `mtx_directory_test_*` 的隔离库，测试前须提供空库。
+- 前端构建通过；Playwright 验证多岗展示、按名称/编码/大整数 ID 搜索，并回归启用成员人数统计。浏览器测试使用接口替身，不代表已完成满天星真实推送联调。
+- 本机 `localhost/agent_demo` 已应用 V16，原有 2 条通讯录用户记录保留，新增列为可空 JSON。未推断或写入真实岗位数据；未修改其他业务数据库或满天星源库。
+- 未重启当前业务服务、未部署其他环境。运行新版后端前，各目标环境均需先应用 V16；满天星需按更新后的契约补发更高版本用户记录。

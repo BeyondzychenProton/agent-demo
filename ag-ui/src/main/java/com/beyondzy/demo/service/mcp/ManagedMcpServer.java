@@ -1,23 +1,66 @@
 package com.beyondzy.demo.service.mcp;
 
 import com.beyondzy.demo.mcp.*;
+
 import java.util.List;
 import java.util.Map;
 
-/** 只给启动挂载登记目录，现有 Skill 目录发现不增加管理或关联语义。 */
+/** 登记启动挂载目录，并在每次执行工具前校验当前用户的有效 Skill 授权。 */
 public final class ManagedMcpServer implements McpServer {
     private final McpServer delegate;
     private final McpManagementService management;
     private final McpRegistry registry;
-    private List<McpToolDefinition> startup=List.of();
-    public ManagedMcpServer(McpServer delegate,McpManagementService management,McpRegistry registry) {
-        this.delegate=delegate; this.management=management; this.registry=registry;
+    private final com.beyondzy.demo.service.permission.PermissionToolAccessService permissions;
+    private List<McpToolDefinition> startup = List.of();
+
+    public ManagedMcpServer(
+            McpServer delegate,
+            McpManagementService management,
+            McpRegistry registry,
+            com.beyondzy.demo.service.permission.PermissionToolAccessService permissions) {
+        this.delegate = delegate;
+        this.management = management;
+        this.registry = registry;
+        this.permissions = java.util.Objects.requireNonNull(permissions);
     }
-    @Override public String id() { return delegate.id(); }
-    @Override public List<McpToolDefinition> listTools() { return delegate.listTools(); }
-    @Override public List<McpToolDefinition> toolsForMount() { startup=management.startup(delegate); return startup; }
-    @Override public void mounted(List<McpBoundTool> tools) { registry.mounted(id(),startup,tools); }
-    @Override public McpCallResult callTool(String name,Map<String,Object> args,String userId) {
-        return delegate.callTool(name,args,userId);
+
+    @Override
+    public String id() {
+        return delegate.id();
+    }
+
+    @Override
+    public List<McpToolDefinition> listTools() {
+        return delegate.listTools();
+    }
+
+    @Override
+    public List<McpToolDefinition> toolsForMount() {
+        startup = management.startup(delegate);
+        return startup;
+    }
+
+    @Override
+    public void mounted(List<McpBoundTool> tools) {
+        registry.mounted(id(), startup, tools);
+    }
+
+    @Override
+    public McpCallResult callTool(String name, Map<String, Object> args, String userId) {
+        // 发现时的目录不是授权快照；执行时重新校验，撤销权限后立即阻断调用。
+        try {
+            if (!permissions.allowed(id(), name, userId))
+                return McpCallResult.failure(
+                        com.beyondzy.demo.enums.mcp.McpCallCode.FORBIDDEN,
+                        "当前账号没有可使用此工具的Skill授权",
+                        null);
+        } catch (RuntimeException error) {
+            // 校验失败时保持拒绝，避免数据库故障导致工具绕过权限。
+            return McpCallResult.failure(
+                    com.beyondzy.demo.enums.mcp.McpCallCode.AUTHORIZATION_UNAVAILABLE,
+                    "暂时无法校验权限，请稍后重试",
+                    null);
+        }
+        return delegate.callTool(name, args, userId);
     }
 }

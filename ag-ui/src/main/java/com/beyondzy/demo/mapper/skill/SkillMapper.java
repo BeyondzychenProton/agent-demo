@@ -15,6 +15,17 @@ import org.apache.ibatis.annotations.Update;
 @Mapper
 public interface SkillMapper extends BaseMapper<SkillBean> {
     @Select("""
+            SELECT s.id, s.name, COALESCE(NULLIF(v.display_name,''), s.name) AS description,
+                s.status, s.visible_scope, s.owner_dept_id, s.create_by
+            FROM agentscope_skills s
+            LEFT JOIN ai_skill_release r ON r.skill_id=s.id
+            LEFT JOIN ai_skill_version v ON v.id=r.current_version_id AND v.state='PUBLISHED'
+            WHERE NOT EXISTS (SELECT 1 FROM ai_skill_lifecycle l WHERE l.skill_name=s.name AND l.archived_flag='1')
+            ORDER BY s.name
+            """)
+    List<SkillBean> listPermissionOptions();
+
+    @Select("""
             SELECT id, name, description, source, created_at, updated_at,
                    (SELECT COUNT(*) FROM agentscope_skill_resources r WHERE r.id = s.id) AS resource_count
             FROM agentscope_skills s

@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Skills 调用记录 · 最小交互原型</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#283044;font:14px/1.6 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{cursor:default;opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c9b7ff;outline-offset:2px}button{border:1px solid #e1e3ec;border-radius:7px;background:white;color:#41495c;padding:7px 12px}button:hover:not(:disabled){background:#f5f1ff;border-color:#c7b6f4}.primary{background:#7950df;color:white;border-color:#7950df}.primary:hover:not(:disabled){background:#6941ca}.link{border:0;background:transparent;color:#7950df;padding:3px 0}.muted,small{color:#858b9c}small{display:block;font-size:12px}h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-.5px}h2{font-size:17px}h3{font-size:14px}main{max-width:1180px;margin:auto;padding:28px 30px 48px}.topline{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.logo{font-weight:650;color:#7250cc}.prototype{font-size:12px;color:#786b49;border:1px solid #e9dfc1;background:#fffaf0;padding:5px 10px;border-radius:6px}.subtitle{color:#777f91;margin-top:5px}.intro{margin-top:16px;border-left:3px solid #9974e9;padding:4px 14px;color:#6d7485;font-size:13px}.intro strong{color:#4f4272}.card{background:white;border:1px solid #e8eaf1;border-radius:12px;margin-top:20px}.section-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid #eef0f5}.head-note{color:#9298a6;font-size:12px}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button{border:0;background:transparent;padding:7px 13px}.tabs button[aria-selected=true]{color:#7950df;background:#f1ebff;font-weight:600}.scenario{padding:16px 22px}.scenario p{color:#767e8f;font-size:13px;margin-bottom:13px}.steps{display:flex;flex-wrap:wrap;align-items:center;gap:7px}.steps button{font-size:12px;padding:6px 10px}.steps .done{background:#f6f3fc;color:#7950df;border-color:#e6ddf7}.steps .done:disabled{opacity:1}.scenario-foot{display:flex;justify-content:space-between;gap:20px;margin-top:13px;font-size:12px;color:#9298a6}.state-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:0;padding:20px 22px;background:#fcfcfe;border-top:1px solid #eef0f5;border-radius:0 0 12px 12px}.state-cell{padding-left:22px;border-left:1px solid #e7e9f1}.state-cell:first-child{border:0;padding-left:0}.state-cell>span{display:block;color:#858c9a;font-size:12px;margin-bottom:8px}.state-value{font-size:17px;font-weight:600;min-height:30px;display:flex;align-items:center}.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 9px;background:#f2f3f7;color:#747b8a;border-radius:5px;white-space:nowrap}.badge:before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}.purple{background:#f2edff;color:#7950df}.green{background:#eef8f3;color:#33846b}.amber{background:#fff7e7;color:#ae8132}.red{background:#fff0f1;color:#b5636b}.notice{padding:11px 22px;font-size:13px;color:#6b5a8e;background:#faf7ff;border-top:1px solid #eee8f6;min-height:44px}.stats{display:flex;gap:28px;align-items:center}.stat{color:#969cab;font-size:12px}.stat b{font-size:19px;font-weight:600;color:#566177;display:block;margin-top:3px}.filters{display:flex;align-items:center;gap:9px;padding:15px 22px}.filters input{width:255px;max-width:100%;border:1px solid #e3e6ed;border-radius:6px;padding:7px 11px;font-size:12px}.filters select{border:1px solid #e3e6ed;border-radius:6px;padding:7px;font-size:12px;color:#667086;background:white}.filters .head-note{margin-left:auto}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left;font-size:12px}th{background:#fafbfe;font-weight:500;color:#8e95a5}th,td{padding:14px 20px;border-bottom:1px solid #eef0f5}td:first-child{font-variant-numeric:tabular-nums}td .badge{font-size:11px}td small{font-size:11px}.empty{text-align:center;color:#8b91a0;padding:28px}.table-note{font-size:12px;color:#969cab;padding:12px 22px}.freeplay{padding:15px 22px}.freeplay summary{cursor:pointer;font-size:13px;color:#766e86}.free-buttons{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.free-buttons button{font-size:12px}.state-detail{padding:14px 22px;border-top:1px solid #eef0f5}.state-detail summary{font-size:12px;color:#8b91a0;cursor:pointer}.readable-state{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px;font-size:12px}.readable-state dt{color:#949aaa}.readable-state dd{margin:2px 0 0;color:#596276;word-break:break-all}.overlay{position:fixed;inset:0;background:#24293638;display:flex;justify-content:flex-end;z-index:10}.overlay[hidden]{display:none}.drawer{background:white;width:min(570px,100%);height:100%;overflow:auto;box-shadow:-8px 0 30px #30333c12}.drawer-head{position:sticky;top:0;background:white;border-bottom:1px solid #eef0f5;padding:22px 26px;display:flex;align-items:center;justify-content:space-between;z-index:1}.drawer-body{padding:20px 26px}.drawer-meta{display:grid;grid-template-columns:1fr 1fr;gap:15px;border:1px solid #eceef4;border-radius:9px;padding:16px;margin:16px 0}.drawer-meta span{font-size:12px;color:#9299a6;display:block}.drawer-meta b{font-weight:500;color:#5b6476;font-size:13px}.result-note{background:#f6f3fc;border:1px solid #e9e1f6;color:#76628e;padding:12px 15px;border-radius:7px;font-size:12px;margin:16px 0}.drawer h3{margin:22px 0 10px;font-weight:500}.timeline{list-style:none;padding:0;margin:0}.timeline li{border-left:1px solid #e1daee;padding:0 0 18px 18px;position:relative;font-size:13px}.timeline li:before{content:"";width:8px;height:8px;border-radius:50%;background:#9673d9;position:absolute;left:-4px;top:7px}.timeline time{float:right;color:#a0a6b2;font-size:11px}.timeline p{color:#8b93a1;font-size:12px;margin-top:3px}pre{white-space:pre-wrap;word-break:break-word;background:#f8f8fc;border:1px solid #eeeef5;border-radius:7px;padding:14px;color:#69738a;font:12px/1.8 ui-monospace,Consolas,monospace}footer{text-align:center;color:#a0a6b3;font-size:12px;margin-top:20px}@media(max-width:760px){main{padding:20px 14px}.topline{align-items:flex-start;gap:15px}.state-grid{grid-template-columns:1fr 1fr;gap:20px}.state-cell:nth-child(3){border:0;padding-left:0}.section-head{align-items:flex-start;gap:15px;flex-wrap:wrap}.filters{flex-wrap:wrap}.filters .head-note{margin-left:0}.stats{gap:20px}.readable-state{grid-template-columns:1fr 1fr}.scenario-foot{display:block}.head-note{font-size:11px}}
+</style>
+<main>
+  <div class="topline"><div class="logo">✧ 海卓大脑 <span class="muted">/ Skills 管理</span></div><span class="prototype">交互原型 · 模拟数据 · 刷新重置</span></div>
+  <h1>会议预订 <span class="muted" style="font-weight:400">/ 调用记录</span></h1>
+  <p class="subtitle">meeting-booking · 一次对话轮次内，同一 Skill 的使用合并为一条记录</p>
+  <div class="intro"><strong>这版验证什么？</strong> 先加载 Skill，再记录实际执行步骤；分别回答“这一轮执行结束了吗”和“业务办成了吗”。<br>下方先展示一条完成记录。选择场景或点“重新演示”，即可一步步观察变化。</div>
+
+  <section class="card" aria-label="场景演示">
+    <div class="section-head"><h2>跟着点，理解记录如何产生</h2><div class="tabs" role="tablist" aria-label="演示场景" id="tabs"></div></div>
+    <div class="scenario"><p id="scenario-description"></p><div class="steps" id="guided"></div><div class="scenario-foot"><span id="progress"></span><button class="link" id="restart">↺ 重新演示</button></div></div>
+    <div class="state-grid" aria-live="polite" id="state-panel"></div>
+    <div class="notice" role="status" id="notice"></div>
+  </section>
+
+  <section class="card" aria-label="调用记录">
+    <div class="section-head"><h2>调用记录</h2><div class="stats" id="stats"></div></div>
+    <div class="filters"><input id="search" aria-label="搜索调用记录" placeholder="搜索调用 ID、请求 ID 或错误码"><select id="execution-filter" aria-label="执行状态筛选"><option value="all">全部执行状态</option><option value="running">执行中</option><option value="waiting">待用户确认</option><option value="ended">已结束</option><option value="cancelled">已取消</option></select><select id="business-filter" aria-label="业务结果筛选"><option value="all">全部业务结果</option><option value="success">成功</option><option value="failure">明确失败</option><option value="unknown">待核验</option><option value="none">未发起</option></select><button class="link" id="clear">重置</button><span class="head-note">输入、输出仅展示脱敏摘要</span></div>
+    <div class="table-wrap"><table><thead><tr><th>调用 ID / 时间</th><th>执行状态</th><th>业务结果</th><th>调用入口</th><th>实际使用版本</th><th>耗时</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <div class="table-note">这里是当前演示轮次的样本；近 24h 聚合统计不在本原型中演示。</div>
+  </section>
+
+  <section class="card"><details class="freeplay"><summary>自由操作 · 可以尝试重复加载、乱序点击和重复提交</summary><div class="free-buttons" id="free-buttons"></div></details><details class="state-detail"><summary>展开查看完整记录状态</summary><dl class="readable-state" id="full-state"></dl></details></section>
+  <footer>仅用于确认交互和记录口径；未连接数据库，也不会创建或取消真实会议。</footer>
+</main>
+<div class="overlay" id="overlay" hidden><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" tabindex="-1"><header class="drawer-head"><div><h2 id="drawer-title">调用结果</h2><small>会议预订 · 模拟脱敏数据</small></div><button aria-label="关闭调用结果" id="close">✕</button></header><div class="drawer-body" id="drawer-body"></div></section></div>
+
+<script>
+// 可移植的纯状态模块：界面不改写状态，也不借助数据库或浏览器存储。
+const Model = (() => {
+  const initial = () => ({round:1,record:false,runId:'DEMO-001',turnId:'对话轮次 01',version:'0.0.1',sourceVersion:'1.0.1',entry:'Web 对话',execution:'idle',business:'none',requestId:null,submitted:0,reads:0,code:null,elapsed:0,endedAt:null,tick:0,steps:[],notice:'尚未加载 Skill；仅展示可用技能，不会产生调用记录。'});
+  const deny = (s,notice) => ({...s,notice});
+  const step = (s,title,description,seconds=1) => ({...s,tick:s.tick+seconds,elapsed:s.endedAt===null?s.elapsed+seconds:s.elapsed,steps:[...s.steps,{title,description,at:s.tick+seconds}]});
+  function reduce(prev,action) {
+    let s = {...prev,steps:[...prev.steps]};
+    if(action==='reset') return initial();
+    if(action==='catalog') return deny(s,s.record?'展示技能目录不会增加调用记录。':'只是把 Skill 放进可用目录；没有实际加载，因此记录数为 0。');
+    if(action==='load') {
+      if(s.endedAt!==null) return deny(s,'本轮已经结束。请先重置场景，再开始新一轮。');
+      s=step(s,s.record?'再次读取 Skill 参考文件':'加载会议预订 Skill',s.record?'读取 references/tool-contract.md；仍归入同一轮记录。':'读取 SKILL.md；固定本次使用的平台版本 0.0.1。');
+      return {...s,record:true,reads:s.reads+1,execution:s.execution==='waiting'?'waiting':'running',notice:s.record?'重复读取只增加执行步骤，不增加记录条数。':'现在产生 1 条记录。加载成功只代表拿到指令，尚未办理业务。'};
+    }
+    if(!s.record) return deny(s,'请先加载 Skill。未明确使用 Skill 时，不把工具调用归到它名下。');
+    if(action==='verify') {
+      if(s.business!=='unknown') return deny(s,'仅在结果待核验时，查询原请求回执。');
+      s=step(s,'查询原请求回执 · 满天星','只读查询原 requestId；回执确认会议已创建、通知已发送。',2);
+      return {...s,business:'success',code:null,notice:'核验确认成功。请求标识不变、写入次数仍为 1；原轮次耗时不因后续核验增加。'};
+    }
+    if(s.endedAt!==null) return deny(s,'这一轮执行已结束。可核验待确认的原请求，不能继续发起业务写入。');
+    if(action==='ask') {
+      if(s.submitted) return deny(s,'原请求已经提交；不能重复创建会议。结果不明时应查询原请求。');
+      if(s.execution==='waiting') return deny(s,'已经在等待用户确认。');
+      s=step(s,'请求用户确认','待确认会议主题、时间、参会人和会议室；此时未发出写入请求。');
+      return {...s,execution:'waiting',notice:'等待确认属于执行状态，不是业务成功或失败；目前写入次数为 0。'};
+    }
+    if(action==='approve') {
+      if(s.submitted) return deny(s,'重复提交已被阻止：同一原请求只演示一次写入；超时后应核验。');
+      if(s.execution!=='waiting') return deny(s,'先请求用户确认，批准后才能提交。');
+      s=step(s,'用户批准后提交 · 满天星','调用 room.reserve，原请求标识 req_demo_001；写入次数 +1。');
+      return {...s,execution:'running',business:'awaiting',requestId:'req_demo_001',submitted:1,notice:'实际写入请求已提交；收到业务回执之前，尚不能显示业务成功。'};
+    }
+    if(action==='reject') {
+      if(s.execution!=='waiting') return deny(s,'只有等待确认时才能取消审批。');
+      s=step(s,'用户取消确认','未调用 room.reserve，也没有创建会议。');
+      return {...s,execution:'cancelled',endedAt:s.tick,notice:'记录保留为“已取消 / 未发起”，不会标记为业务失败。'};
+    }
+    if(['receipt','fail','timeout'].includes(action)) {
+      if(s.business!=='awaiting') return deny(s,'需要先获得用户批准并提交请求；已经收到结果时不重复写回执。');
+      if(action==='timeout') {
+        s=step(s,'提交响应超时 · 满天星','未收到完整业务回执，无法断定创建成功或失败。',30);
+        return {...s,business:'unknown',code:'RECEIPT_UNKNOWN',notice:'超时 ≠ 明确失败。保留原请求标识，待核验；禁止自动再次创建。'};
+      }
+      if(action==='fail') {
+        s=step(s,'收到明确失败回执 · 满天星','服务明确返回 ROOM_CONFLICT，会议未创建。',2);
+        return {...s,business:'failure',code:'ROOM_CONFLICT',notice:'有明确的业务失败回执，才能显示失败；不能仅凭模型回复判断。'};
+      }
+      s=step(s,'收到完整业务回执 · 满天星','会议 DEMO-MEETING-001 已创建，OA 通知状态 SENT。',2);
+      return {...s,business:'success',code:null,notice:'真实回执确认后，业务结果才变为成功；Agent 这一轮仍可继续整理回复。'};
+    }
+    if(action==='finish') {
+      s=step(s,'本轮执行结束','记录最终执行状态；保留已收到的业务结果。');
+      return {...s,execution:'ended',business:['awaiting'].includes(s.business)?'unknown':s.business,endedAt:s.tick,notice:s.business==='unknown'||s.business==='awaiting'?'本轮已经结束，但业务结果仍待核验；这两个状态可以同时成立。':s.business==='none'?'本轮结束，但没有提交业务请求；不能把加载成功算成会议预订成功。':'本轮已结束。执行结束和业务结果分别展示，历史版本保持不变。'};
+    }
+    return s;
+  }
+  return {initial,reduce};
+})();
+
+const actions={catalog:'只展示可用技能',load:'加载 / 再次读取 Skill',ask:'请求用户确认',approve:'批准并提交',reject:'取消确认',receipt:'收到成功回执',fail:'收到明确失败',timeout:'提交响应超时',finish:'结束本轮',verify:'核验原请求成功',reset:'重置本轮'};
+const scenarios=[
+  {name:'正常完成',description:'观察业务成功与执行结束发生在不同时间。加载、审批、提交和回执均进入同一条记录。',steps:[['load','加载 Skill'],['ask','请求确认'],['approve','批准并提交'],['receipt','收到成功回执'],['finish','结束本轮']]},
+  {name:'超时待核验',description:'最关键的情况：对话已经结束，但会议可能已经创建。保留原请求，只查询回执，不重复创建。',steps:[['load','加载 Skill'],['ask','请求确认'],['approve','批准并提交'],['timeout','提交超时'],['finish','结束本轮'],['verify','核验原请求']]},
+  {name:'只加载，未办理',description:'可用目录不产生记录；实际读取产生记录。同一轮重复读取参考文件不重复计数，也不代表办理成功。',steps:[['catalog','展示可用目录'],['load','加载 Skill'],['load','再读参考文件'],['finish','结束本轮']]},
+  {name:'用户取消',description:'取消确认后没有提交写入。记录显示“已取消 / 未发起”，区别于服务返回的明确业务失败。',steps:[['load','加载 Skill'],['ask','请求确认'],['reject','用户取消']]}
+];
+const execution={idle:['尚未开始',''],running:['执行中','purple'],waiting:['待用户确认','amber'],ended:['已结束',''],cancelled:['已取消','']};
+const business={none:['未发起',''],awaiting:['等待回执','purple'],success:['成功','green'],failure:['明确失败','red'],unknown:['待核验','amber']};
+const $=id=>document.getElementById(id);
+const escape=s=>String(s??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const badge=(dict,key)=>`<span class="badge ${dict[key][1]}">${dict[key][0]}</span>`;
+let scenarioIndex=0,position=scenarios[0].steps.length,state=scenarios[0].steps.reduce((s,[action])=>Model.reduce(s,action),Model.initial()),drawerOpen=false,lastFocus=null;
+function dispatch(action){const before=state.steps.length;state=Model.reduce(state,action);if(action==='reset')position=0;else if(scenarios[scenarioIndex].steps[position]?.[0]===action&&state.steps.length>before)position++;render();if(drawerOpen)$('close').focus();}
+function startScenario(index){scenarioIndex=index;position=0;state=Model.initial();render();}
+function render(){
+  const scenario=scenarios[scenarioIndex];
+  $('tabs').innerHTML=scenarios.map((s,i)=>`<button role="tab" aria-selected="${i===scenarioIndex}" data-scenario="${i}">${s.name}</button>`).join('');
+  $('scenario-description').textContent=scenario.description;
+  $('guided').innerHTML=scenario.steps.map(([action,label],i)=>`<button class="${i<position?'done':i===position?'primary':''}" data-step="${i}" ${i===position?'':'disabled'}>${i<position?'✓':i+1} ${label}</button>`).join('<span class="muted" aria-hidden="true">→</span>');
+  $('progress').textContent=position===scenario.steps.length?'场景已完成；可以重新演示，或用自由操作探索边界。':`第 ${position+1} / ${scenario.steps.length} 步 · 按顺序点击高亮按钮`;
+  $('state-panel').innerHTML=`<div class="state-cell"><span>本轮产生记录</span><div class="state-value">${state.record?'1 条':'0 条'}</div><small>同一 Skill · 同一轮次合并</small></div><div class="state-cell"><span>执行状态</span><div class="state-value">${badge(execution,state.execution)}</div><small>这一轮执行结束了吗？</small></div><div class="state-cell"><span>业务结果</span><div class="state-value">${badge(business,state.business)}</div><small>业务是否真正办理成功？</small></div><div class="state-cell"><span>实际业务写入</span><div class="state-value">${state.submitted} 次</div><small>加载次数：${state.reads} · 不等于写入</small></div>`;
+  $('notice').textContent=state.notice;
+  $('stats').innerHTML=[['本轮记录',state.record?1:0],['业务成功',state.business==='success'?1:0],['明确失败',state.business==='failure'?1:0],['待核验',state.business==='unknown'?1:0]].map(([name,num])=>`<div class="stat">${name}<b>${num}</b></div>`).join('');
+  const query=$('search').value.trim().toLowerCase(),ef=$('execution-filter').value,bf=$('business-filter').value;
+  const visible=state.record&&(!query||[state.runId,state.requestId,state.code].some(s=>s&&s.toLowerCase().includes(query)))&&(ef==='all'||ef===state.execution)&&(bf==='all'||bf===state.business);
+  $('rows').innerHTML=visible?`<tr><td>${state.runId}<small>2026-11-30 10:00:00 · 演示</small></td><td>${badge(execution,state.execution)}</td><td>${badge(business,state.business)}${state.code?`<small>${escape(state.code)}</small>`:''}</td><td>${state.entry}</td><td>${state.version}<small>源包 ${state.sourceVersion}</small></td><td>${state.elapsed}s${state.endedAt===null?' · 累计':''}</td><td><button class="link" id="open">查看结果</button></td></tr>`:`<tr><td colspan="7" class="empty">${state.record?'没有符合筛选的调用记录':'还没有调用记录。先实际加载 Skill，才会产生记录。'}</td></tr>`;
+  $('free-buttons').innerHTML=Object.entries(actions).map(([key,title])=>`<button data-action="${key}">${title}</button>`).join('');
+  const fields=[['调用 ID',state.record?state.runId:'尚未生成'],['会话 / 轮次',state.turnId],['Skill', 'meeting-booking'],['实际平台版本',state.record?state.version:'未加载'],['源包版本',state.record?state.sourceVersion:'未加载'],['调用入口',state.entry],['执行状态',execution[state.execution][0]],['业务结果',business[state.business][0]],['原请求标识',state.requestId],['Skill 文件读取',state.reads+' 次'],['实际业务写入',state.submitted+' 次'],['错误码 / 核验原因',state.code],['轮次耗时',state.elapsed+' 秒'],['轮次是否结束',state.endedAt===null?'否':'是'],['已记录步骤',state.steps.length+' 项']];
+  $('full-state').innerHTML=fields.map(([k,v])=>`<div><dt>${k}</dt><dd>${escape(v)}</dd></div>`).join('');
+  renderDrawer();
+}
+function renderDrawer(){
+  $('overlay').hidden=!drawerOpen;
+  if(!drawerOpen)return;
+  const note=state.business==='unknown'?'尚未获得完整业务回执。执行结束不代表业务失败，请查询原请求；不自动再次创建会议。':state.business==='success'?'回执确认会议已创建、OA 通知已发送。只有实际回执提供这些字段时才展示。':state.business==='failure'?'服务明确返回 ROOM_CONFLICT；本次会议未创建。':state.business==='awaiting'?'请求已提交，尚未收到完整业务结果。':'本轮没有提交业务写入；Skill 加载成功不等于会议预订成功。';
+  const input=state.submitted?{subject:'产品方案评审（演示）',date:'2026-11-30',participants:['员工 A','员工 B'],room:'会议室 A',requestId:state.requestId}:{skill:'meeting-booking',filesRead:state.reads,note:'尚未提交业务请求'};
+  const output=state.business==='success'?{meeting_id:'DEMO-MEETING-001',business_status:'CREATED',notification_status:'SENT'}:state.business==='failure'?{code:'ROOM_CONFLICT',business_status:'FAILED'}:state.business==='unknown'?{business_status:'UNKNOWN',notification_status:'UNKNOWN',requestId:state.requestId}:state.business==='awaiting'?{business_status:'等待回执'}:{business_status:'未发起',note:'没有业务回执'};
+  $('drawer-body').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between"><div>${badge(execution,state.execution)} ${badge(business,state.business)}</div><small>${state.runId}</small></div><div class="drawer-meta"><div><span>原请求标识</span><b>${escape(state.requestId)}</b></div><div><span>实际版本 / 调用入口</span><b>${state.version} · ${state.entry}</b></div><div><span>发起时间</span><b>2026-11-30 10:00:00 · 演示</b></div><div><span>轮次耗时 / 写入次数</span><b>${state.elapsed} 秒 / ${state.submitted} 次</b></div></div><p class="result-note">${note}</p>${state.business==='unknown'?'<button class="primary" data-action="verify">模拟核验原请求</button><small>此按钮仅演示只读核验，不会重新发起创建。</small>':''}<h3>输入参数 · 脱敏摘要</h3><pre>${escape(JSON.stringify(input,null,2))}</pre><h3>业务回执</h3><pre>${escape(JSON.stringify(output,null,2))}</pre><h3>实际执行步骤</h3><ol class="timeline">${state.steps.map(s=>`<li><time>+${s.at}s</time>${escape(s.title)}<p>${escape(s.description)}</p></li>`).join('')}</ol>`;
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button)return;
+  if(button.dataset.scenario!==undefined)startScenario(Number(button.dataset.scenario));
+  else if(button.dataset.step!==undefined){const i=Number(button.dataset.step);if(i!==position)return;state=Model.reduce(state,scenarios[scenarioIndex].steps[i][0]);position++;render();}
+  else if(button.dataset.action){dispatch(button.dataset.action);}
+  else if(button.id==='restart')startScenario(scenarioIndex);
+  else if(button.id==='clear'){$('search').value='';$('execution-filter').value='all';$('business-filter').value='all';render();}
+  else if(button.id==='open'){lastFocus=button;drawerOpen=true;renderDrawer();$('close').focus();}
+  else if(button.id==='close')closeDrawer();
+});
+function closeDrawer(){drawerOpen=false;renderDrawer();const trigger=$('open');if(trigger)trigger.focus();else if(lastFocus?.isConnected)lastFocus.focus();}
+$('overlay').addEventListener('click',e=>{if(e.target===$('overlay'))closeDrawer();});
+document.addEventListener('keydown',e=>{if(!drawerOpen)return;if(e.key==='Escape')closeDrawer();if(e.key==='Tab'){const focusable=[...$('overlay').querySelectorAll('button:not(:disabled)')];const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+for(const id of ['search','execution-filter','business-filter'])$(id).addEventListener(id==='search'?'input':'change',render);
+render();
+</script>
+</html>

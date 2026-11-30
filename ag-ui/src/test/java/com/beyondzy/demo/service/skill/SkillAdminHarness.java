@@ -70,6 +70,17 @@ final class SkillAdminHarness implements AutoCloseable {
         this.session = session;
     }
 
+    static com.beyondzy.demo.service.permission.PermissionPolicyService legacyPermissions() {
+        var policy = org.mockito.Mockito.mock(com.beyondzy.demo.service.permission.PermissionPolicyService.class);
+        org.mockito.Mockito.when(policy.granted(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        // 这些用例只测试内容可见性；实际授权交集由 MySQL 集成测试覆盖。
+        var view = org.mockito.Mockito.mock(com.beyondzy.demo.service.permission.PermissionPolicyService.View.class);
+        org.mockito.Mockito.when(view.granted(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        org.mockito.Mockito.when(policy.readView(org.mockito.ArgumentMatchers.anyLong())).thenReturn(view);
+        return policy;
+    }
+
     static SkillAdminHarness open() {
         JdbcDataSource dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:admin-" + System.nanoTime()
@@ -85,7 +96,7 @@ final class SkillAdminHarness implements AutoCloseable {
                 session.getMapper(UserMapper.class),
                 session.getMapper(DirectoryUserMapper.class),
                 session.getMapper(DirectoryDepartmentMapper.class),
-                session.getMapper(AgentSkillMapper.class));
+                session.getMapper(AgentSkillMapper.class), legacyPermissions());
         SkillBaselineMigrator baselines = new SkillBaselineMigrator(
                 session.getMapper(SkillMapper.class),
                 session.getMapper(SkillResourceMapper.class),

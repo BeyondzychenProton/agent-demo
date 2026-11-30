@@ -17,6 +17,9 @@ public class SkillManagementRow {
     private Integer draftVersionNo;
     private Integer dependencyCount;
     private Integer mappedCount;
+    private Integer availableCount;
+    public Integer getAvailableCount() { return availableCount; }
+    public void setAvailableCount(Integer availableCount) { this.availableCount = availableCount; }
     private Integer boundCount;
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }

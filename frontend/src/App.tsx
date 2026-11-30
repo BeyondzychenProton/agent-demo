@@ -5,6 +5,7 @@ import { ArrowRight, ArrowUp, Check, PanelLeftOpen, Pencil, Sparkle, X } from "l
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
+import { clearSkillManagementRoute, hasSkillManagementRoute } from "@/components/skillPackages";
 import { ApprovalBar } from "@/components/ApprovalBar";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { WindowedTranscript } from "@/components/WindowedTranscript";
@@ -25,7 +26,7 @@ export default function App({ user, onLogout, h5 = false }: { user?: AuthUser; o
 }
 
 function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => void; h5: boolean }) {
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(() => !h5 && hasSkillManagementRoute());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -66,7 +67,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
     finally { setSavingTitle(false); }
   };
 
-  if (adminOpen && user.admin) return <AdminPage user={user} onBack={() => setAdminOpen(false)} />;
+  if (adminOpen && user.admin) return <AdminPage user={user} onBack={() => { clearSkillManagementRoute(); setAdminOpen(false); }} />;
 
   if (h5) return (
     <main className="h5-shell">

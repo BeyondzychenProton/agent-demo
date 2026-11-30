@@ -5,7 +5,7 @@ export type ManagedSkill = {
   visibleScope: string; ownerId: string | null; ownerName: string | null; updatedAt: string | null;
   currentVersionId: string | null; platformVersion: string | null; versionNo: number | null;
   draftVersionId: string | null; draftVersionNo: number | null; dependencyCount: number; mappedCount: number; boundCount: number;
-  dependenciesTracked: boolean;
+  dependenciesTracked: boolean; availableCount: number;
 };
 export type SkillCatalogPage = {
   items: ManagedSkill[]; total: number; page: number; size: number;

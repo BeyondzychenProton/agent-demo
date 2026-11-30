@@ -11,7 +11,7 @@ public final class SkillManagementView {
     public record Item(String name, String displayName, String description, String status, String visibleScope,
             String ownerId, String ownerName, String updatedAt, String currentVersionId, String platformVersion,
             Integer versionNo, String draftVersionId, Integer draftVersionNo, int dependencyCount, int mappedCount,
-            int boundCount, boolean dependenciesTracked) {}
+            int boundCount, boolean dependenciesTracked, int availableCount) {}
 
     public record Page(List<Item> items, long total, int page, int size, Counts counts) {}
 
