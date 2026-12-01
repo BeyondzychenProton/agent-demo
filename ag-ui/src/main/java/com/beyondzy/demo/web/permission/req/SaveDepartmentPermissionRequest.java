@@ -10,4 +10,8 @@ public record SaveDepartmentPermissionRequest(
         @Schema(description = "读取配置时的版本") String expectedRevision,
         @Schema(description = "已发布Skill主键") String skillId,
         @Schema(description = "授权部门来源ID") List<String> departmentIds,
-        @Schema(description = "变更原因") String reason) {}
+        @Schema(description = "变更原因") String reason) {
+    public com.beyondzy.demo.service.permission.PermissionCommands.SaveDepartment command() {
+        return new com.beyondzy.demo.service.permission.PermissionCommands.SaveDepartment(expectedRevision, skillId, departmentIds, reason);
+    }
+}

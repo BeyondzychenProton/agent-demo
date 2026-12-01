@@ -4,7 +4,7 @@ import com.beyondzy.demo.contract.PageResult;
 import com.beyondzy.demo.handler.admin.CurrentUser;
 import com.beyondzy.demo.service.permission.PermissionAdminService;
 import com.beyondzy.demo.web.permission.req.*;
-import com.beyondzy.demo.web.permission.res.PermissionResponse.*;
+import com.beyondzy.demo.contract.permission.PermissionView.*;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,7 +14,9 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-/** 用户与权限管理入口，身份来自当前登录会话。 */
+/**
+ * 用户与权限管理入口，身份来自当前登录会话。
+ */
 @RestController
 @RequestMapping("/api/admin/permissions")
 @Tag(name = "用户与权限", description = "真实用户权限、部门授权与变更记录")
@@ -42,7 +44,7 @@ public class PermissionController {
                 .flatMap(
                         u ->
                                 Mono.<Void>fromRunnable(
-                                                () -> service.saveUser(u.userId(), id, body))
+                                                () -> service.saveUser(u.userId(), id, body.command()))
                                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
@@ -54,7 +56,7 @@ public class PermissionController {
         return CurrentUser.require()
                 .flatMap(
                         u ->
-                                Mono.fromCallable(() -> service.preview(u.userId(), ruleId, body))
+                                Mono.fromCallable(() -> service.preview(u.userId(), ruleId, body.command()))
                                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
@@ -65,7 +67,7 @@ public class PermissionController {
                 .flatMap(
                         u ->
                                 Mono.<Void>fromRunnable(
-                                                () -> service.saveRule(u.userId(), null, body))
+                                                () -> service.saveRule(u.userId(), null, body.command()))
                                         .subscribeOn(Schedulers.boundedElastic()));
     }
 
@@ -77,7 +79,7 @@ public class PermissionController {
                 .flatMap(
                         u ->
                                 Mono.<Void>fromRunnable(
-                                                () -> service.saveRule(u.userId(), id, body))
+                                                () -> service.saveRule(u.userId(), id, body.command()))
                                         .subscribeOn(Schedulers.boundedElastic()));
     }
 

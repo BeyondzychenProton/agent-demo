@@ -5,6 +5,7 @@ import com.beyondzy.demo.web.chat.ChatController;
 import com.beyondzy.demo.web.readmodel.ReadModelController;
 import com.beyondzy.demo.web.agui.AguiController;
 import com.beyondzy.demo.agui.impl.AguiServiceImpl;
+import com.beyondzy.demo.support.ChatTestDatabase;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
 import io.agentscope.core.session.SessionEvent;
@@ -21,16 +22,32 @@ import reactor.core.publisher.Flux;
 public final class ReadModelTestServer {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    @Import({ChatController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class})
+    @Import({ChatController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class})
     static class Config {
-        @Bean(destroyMethod = "close") ChatSessions sessions() throws Exception {
+        @Bean(destroyMethod = "close") ChatTestDatabase testDatabase() { return new ChatTestDatabase(); }
+        @Bean javax.sql.DataSource dataSource(ChatTestDatabase database) { return database.jdbc.getDataSource(); }
+        @Bean org.springframework.security.web.server.SecurityWebFilterChain testSecurity(
+                org.springframework.security.config.web.server.ServerHttpSecurity http) {
+            return http.csrf(spec -> spec.disable()).authorizeExchange(spec -> spec.anyExchange().permitAll()).build();
+        }
+        @Bean org.springframework.web.server.WebFilter testIdentity() {
+            return (exchange, chain) -> chain.filter(exchange).contextWrite(ChatTestDatabase.security());
+        }
+        @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database) throws Exception {
             Path workspace = System.getProperty("demo.test.workspace") == null ? Files.createTempDirectory("展示联调-")
                     : Path.of(System.getProperty("demo.test.workspace"));
-            var sessions = new ChatSessions(workspace, new ScriptModel());
+            var sessions = database.sessions(workspace, new ScriptModel());
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
         }
+    }
+
+    /** 仅独立测试服务使用固定身份，不扫描生产登录或安全配置。 */
+    @org.springframework.web.bind.annotation.RestController
+    static class TestAuth {
+        @org.springframework.web.bind.annotation.GetMapping("/api/auth/me")
+        Map<String, Object> me() { return Map.of("userId", 1, "name", "测试用户", "admin", true, "mustChangePassword", false); }
     }
 
     static class ScriptModel implements Model {

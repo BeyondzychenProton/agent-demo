@@ -11,4 +11,8 @@ public record SaveUserPermissionRequest(
         @Schema(description = "平台角色：0普通员工 1平台管理员") String role,
         @Schema(description = "平台账号状态：0启用 1停用") String status,
         @Schema(description = "Skill ID到INHERIT、GRANT或DENY的完整映射") Map<String, String> overrides,
-        @Schema(description = "变更原因") String reason) {}
+        @Schema(description = "变更原因") String reason) {
+    public com.beyondzy.demo.service.permission.PermissionCommands.SaveUser command() {
+        return new com.beyondzy.demo.service.permission.PermissionCommands.SaveUser(expectedRevision, role, status, overrides, reason);
+    }
+}

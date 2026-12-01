@@ -8,14 +8,17 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import com.beyondzy.demo.support.ChatTestDatabase;
 import org.junit.jupiter.api.io.TempDir;
 import reactor.core.publisher.Flux;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 使用真实日志验证增量累加器在批次及进程边界上的行为。 */
-@org.junit.jupiter.api.Disabled("旧本地存储测试装配已移除，待改用隔离的 MySQL 测试库")
 class ProjectionServiceTest {
     @TempDir Path workspace;
+    final ChatTestDatabase database = new ChatTestDatabase();
+    @AfterEach void closeDatabase() { database.close(); }
     static class ModelStub implements Model {
         public String getModelName() { return "展示投影测试"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
@@ -37,13 +40,13 @@ class ProjectionServiceTest {
 
     @Test void 部分消息重开后只追加新增内容且旧页保持原样() {
         String old;
-        try (var sessions = new ChatSessions(workspace, new ModelStub())) {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
             append(sessions, chunk(1, "第一段")); sessions.projection().sync("thread");
             var page = sessions.projection().store().page("thread", 50, null);
             old = page.eventCursor();
             assertEquals("第一段", page.items().get(0).item().get("text"));
         }
-        try (var sessions = new ChatSessions(workspace, new ModelStub())) {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
             append(sessions, chunk(2, "第二段")); sessions.projection().sync("thread");
             var page = sessions.projection().store().page("thread", 50, null);
             assertEquals(1, page.items().size());
@@ -56,7 +59,7 @@ class ProjectionServiceTest {
     }
 
     @Test void 草稿与落定消息归为同一项且与旧快照一致() {
-        try (var sessions = new ChatSessions(workspace, new ModelStub())) {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
             append(sessions, chunk(1, "草稿")); sessions.projection().sync("thread");
             var finalMessage = Msg.builder().id("answer").role(MsgRole.ASSISTANT).content(TextBlock.builder().text("完整答案").build()).build();
             append(sessions, event(2, "message/assistant", Map.of("message", finalMessage)), event(3, "run/end", Map.of("status", "completed")));
@@ -78,5 +81,21 @@ class ProjectionServiceTest {
         source.apply(second); restored.apply(second);
         var expected = source.drainChanges(); var actual = restored.drainChanges();
         assertEquals(ReadModelStore.json(expected), ReadModelStore.json(actual));
+    }
+
+    @Test void 投影提交失败回滚全部条目且重试不跳过日志() {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, chunk(1, "事务回滚后的完整内容"));
+            database.jdbc.execute("ALTER TABLE rm_head ADD CONSTRAINT reject_head CHECK (exec_seq < 1)");
+            assertThrows(IllegalStateException.class, () -> sessions.projection().sync("thread"));
+            assertEquals(0, database.jdbc.queryForObject("SELECT COUNT(*) FROM rm_item", Integer.class));
+            assertEquals(0, database.jdbc.queryForObject("SELECT COUNT(*) FROM rm_raw", Integer.class));
+            assertEquals(0, database.jdbc.queryForObject("SELECT COUNT(*) FROM rm_change", Integer.class));
+            database.jdbc.execute("ALTER TABLE rm_head DROP CONSTRAINT reject_head");
+            sessions.projection().sync("thread");
+            var page = sessions.projection().store().page("thread", 50, null);
+            assertEquals("事务回滚后的完整内容", page.items().getFirst().item().get("text"));
+            assertEquals(1, sessions.projection().store().state("thread").execSeq());
+        }
     }
 }

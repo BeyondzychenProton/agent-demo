@@ -91,10 +91,10 @@ public interface DisplayMapper {
     /** 幂等保存视图缓存；仅当新 seq 不落后时覆盖 payload/元数据。 */
     @Insert("INSERT INTO display_view(thread_id,seq,format,is_interactive,payload,gmt_create,gmt_modified) "
             + "VALUES(#{threadId},#{seq},#{format},#{hasInteractions},#{payload},#{now},#{now}) "
-            + "ON DUPLICATE KEY UPDATE payload=IF(VALUES(seq)>=seq,VALUES(payload),payload), "
-            + "is_interactive=IF(VALUES(seq)>=seq,VALUES(is_interactive),is_interactive), "
-            + "format=IF(VALUES(seq)>=seq,VALUES(format),format), seq=GREATEST(seq,VALUES(seq)), "
-            + "gmt_modified=IF(VALUES(seq)>=seq,VALUES(gmt_modified),gmt_modified)")
+            + "ON DUPLICATE KEY UPDATE payload=CASE WHEN VALUES(seq)>=seq THEN VALUES(payload) ELSE payload END, "
+            + "is_interactive=CASE WHEN VALUES(seq)>=seq THEN VALUES(is_interactive) ELSE is_interactive END, "
+            + "format=CASE WHEN VALUES(seq)>=seq THEN VALUES(format) ELSE format END, seq=GREATEST(seq,VALUES(seq)), "
+            + "gmt_modified=CASE WHEN VALUES(seq)>=seq THEN VALUES(gmt_modified) ELSE gmt_modified END")
     int saveView(@Param("threadId") String threadId, @Param("seq") long seq, @Param("format") int format,
                  @Param("hasInteractions") boolean hasInteractions, @Param("payload") String payload,
                  @Param("now") LocalDateTime now);

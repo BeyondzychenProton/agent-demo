@@ -12,7 +12,6 @@ import com.beyondzy.demo.config.skill.VersionedSkillRepository;
 import com.beyondzy.demo.mapper.skill.AgentSkillMapper;
 import com.beyondzy.demo.mapper.skill.SkillVersionMapper;
 import com.beyondzy.demo.mapper.skill.SkillVersionFileMapper;
-import com.beyondzy.demo.contract.UserContext;
 import com.beyondzy.demo.service.readmodel.ReadModelPersistenceService;
 import com.beyondzy.demo.session.ChatSessions;
 import io.agentscope.core.agent.RuntimeContext;
@@ -31,7 +30,6 @@ import io.agentscope.core.tool.ToolCallParam;
 import io.agentscope.harness.agent.HarnessAgent;
 import io.agentscope.harness.agent.middleware.HarnessSkillMiddleware;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +44,46 @@ import reactor.core.publisher.Flux;
 class SkillTurnFilterTest {
 
     @TempDir Path workspace;
+
+    @Test
+    void cachedSessionRefreshesTheVersionedCatalogBeforeItsNextExecution() throws Exception {
+        var prompts = new java.util.concurrent.CopyOnWriteArrayList<String>();
+        Model model = new Model() {
+            public String getModelName() { return "skill-catalog-refresh"; }
+            public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                prompts.add(messages.stream().filter(message -> message.getRole() == io.agentscope.core.message.MsgRole.SYSTEM)
+                        .map(Msg::getTextContent).collect(java.util.stream.Collectors.joining("\n")));
+                return Flux.just(ChatResponse.builder().id(java.util.UUID.randomUUID().toString())
+                        .content(List.of(TextBlock.builder().text("完成").build())).finishReason("stop").build());
+            }
+        };
+        try (var harness = people(); var database = new com.beyondzy.demo.support.ChatTestDatabase()) {
+            var repository = org.mockito.Mockito.spy(new VersionedSkillRepository(harness.repository,
+                    harness.mapper(AgentSkillMapper.class), harness.mapper(SkillVersionMapper.class),
+                    harness.mapper(SkillVersionFileMapper.class), harness.visibility));
+            try (var sessions = new ChatSessions(workspace, model,
+                    new io.agentscope.harness.agent.session.WorkspaceSessionLogStore(
+                            new io.agentscope.harness.agent.filesystem.local.LocalFilesystem(workspace)),
+                    "1", database.display, database.readModels, null, null, repository, null, null, harness.visibility)) {
+                sessions.log("same-thread").head();
+                org.mockito.Mockito.verify(repository, org.mockito.Mockito.never()).capture(
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+                for (int turn = 1; turn <= 2; turn++) {
+                    if (turn == 2) harness.admin.setEnabled("public-skill", false);
+                    String request = "turn-" + turn;
+                    sessions.submit("same-thread", request, "读取当前可用技能");
+                    long deadline = System.nanoTime() + java.time.Duration.ofSeconds(15).toNanos();
+                    while (!sessions.task("same-thread", request).settled() && System.nanoTime() < deadline) Thread.sleep(25);
+                    assertEquals("completed", sessions.task("same-thread", request).status());
+                }
+                assertEquals(2, prompts.size());
+                assertTrue(prompts.getFirst().contains("public-skill"));
+                assertFalse(prompts.getLast().contains("public-skill"));
+                assertTrue(prompts.getLast().contains("dept-skill"));
+                org.mockito.Mockito.verify(repository, org.mockito.Mockito.times(2)).capture("session-chat", "1");
+            }
+        }
+    }
 
     @Test
     void twoUsersSeeOnlyTheIntersection() throws Exception {
@@ -113,15 +151,12 @@ class SkillTurnFilterTest {
     }
 
     private static RuntimeContext context(ChatSessions sessions, String userId) throws Exception {
-        Method method = ChatSessions.class.getDeclaredMethod("context", String.class);
-        method.setAccessible(true);
-        return UserContext.call(userId, () -> {
-            try {
-                return (RuntimeContext) method.invoke(sessions, "thread-1");
-            } catch (ReflectiveOperationException error) {
-                throw new IllegalStateException(error);
-            }
-        });
+        var context = RuntimeContext.builder().userId(userId).sessionId("thread-1").build();
+        agent(sessions).getDelegate().getMiddlewares().stream()
+                .filter(com.beyondzy.demo.config.skill.SkillTurnMiddleware.class::isInstance)
+                .map(com.beyondzy.demo.config.skill.SkillTurnMiddleware.class::cast)
+                .findFirst().orElseThrow().prepare(context);
+        return context;
     }
 
     private static HarnessAgent agent(ChatSessions sessions) throws Exception {

@@ -17,7 +17,7 @@ import com.beyondzy.demo.service.directory.impl.DirectoryServiceImpl;
 import com.beyondzy.demo.service.permission.impl.*;
 import com.beyondzy.demo.service.skill.impl.SkillVisibilityServiceImpl;
 import com.beyondzy.demo.service.user.impl.UserServiceImpl;
-import com.beyondzy.demo.web.permission.req.*;
+import com.beyondzy.demo.service.permission.PermissionCommands.*;
 
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.LocalCacheScope;
@@ -59,7 +59,7 @@ class PermissionMySqlIntegrationTest {
                                                         h.admin.saveUser(
                                                                 1,
                                                                 1,
-                                                                new SaveUserPermissionRequest(
+                                                                new SaveUser(
                                                                         revision,
                                                                         "0",
                                                                         "0",
@@ -88,7 +88,7 @@ class PermissionMySqlIntegrationTest {
         assertTrue(h.visibility.namesFor("session-chat", "2").isEmpty());
 
         var request =
-                new SaveDepartmentPermissionRequest(h.revision(), "1", List.of("200"), "研发开通");
+                new SaveDepartment(h.revision(), "1", List.of("200"), "研发开通");
         var preview = h.admin.preview(1, null, request);
         assertEquals(2, preview.added());
         h.tx(() -> h.admin.saveRule(1, null, request));
@@ -102,7 +102,7 @@ class PermissionMySqlIntegrationTest {
                                 PermissionException.class,
                                 () -> h.tx(() -> h.admin.saveRule(1, null, request)))
                         .status());
-        var duplicate = new SaveDepartmentPermissionRequest(h.revision(), "1", List.of("200"), "");
+        var duplicate = new SaveDepartment(h.revision(), "1", List.of("200"), "");
         assertEquals(
                 409,
                 assertThrows(
@@ -116,7 +116,7 @@ class PermissionMySqlIntegrationTest {
                         h.admin.saveRule(
                                 1,
                                 ruleId,
-                                new SaveDepartmentPermissionRequest(
+                                new SaveDepartment(
                                         h.revision(), "1", List.of("200", "201"), "覆盖父子")));
         assertEquals(1, h.visibility.namesFor("session-chat", "3").size());
         h.sync(103, 2, 202);
@@ -199,7 +199,7 @@ class PermissionMySqlIntegrationTest {
                                                         h.admin.saveUser(
                                                                 1,
                                                                 id,
-                                                                new SaveUserPermissionRequest(
+                                                                new SaveUser(
                                                                         expected, "0", "0",
                                                                         Map.of(), "并发更新")));
                                         return true;
@@ -457,7 +457,7 @@ class PermissionMySqlIntegrationTest {
                             admin.saveUser(
                                     1,
                                     id,
-                                    new SaveUserPermissionRequest(
+                                    new SaveUser(
                                             revision(), role, status, overrides, "测试变更")));
         }
 

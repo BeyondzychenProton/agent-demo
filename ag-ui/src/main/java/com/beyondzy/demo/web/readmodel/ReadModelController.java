@@ -91,7 +91,7 @@ public final class ReadModelController {
             return Flux.defer(() -> {
                 var cursor = new AtomicReference<>(lastEventId == null || lastEventId.isBlank() ? after : lastEventId);
                 var status = new AtomicReference<>("");
-                Flux<ServerSentEvent<String>> changes = Flux.interval(Duration.ZERO, Duration.ofMillis(100))
+                Flux<ServerSentEvent<String>> changes = Flux.interval(Duration.ZERO, Duration.ofMillis(projection.pollMillis()))
                         .onBackpressureDrop().concatMap(tick -> Mono.fromCallable(() -> UserContext.call(uid, () -> {
                             sessions.assertAccessible(id);
                             projection.watch(id);

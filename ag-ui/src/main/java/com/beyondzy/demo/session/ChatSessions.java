@@ -35,6 +35,7 @@ import com.beyondzy.demo.tools.CurrentUserTool;
 import com.beyondzy.demo.service.user.UserService;
 import com.beyondzy.demo.config.skill.SkillJdbc;
 import com.beyondzy.demo.config.skill.VersionedSkillRepository;
+import com.beyondzy.demo.config.skill.SkillTurnMiddleware;
 import com.beyondzy.demo.service.skill.SkillVisibilityService;
 import io.agentscope.core.middleware.MiddlewareBase;
 import io.agentscope.core.skill.SkillFilter;
@@ -59,8 +60,6 @@ public final class ChatSessions implements AutoCloseable {
     private static final String AGENT = SkillJdbc.SESSION_AGENT;
     private final HitlService hitl = new HitlService();
     private final HarnessAgent agent;
-    private final SkillVisibilityService skillVisibility;
-    private final VersionedSkillRepository versionedSkills;
     private final List<String> mcpToolNames;
     private final SessionLogStore store;
     private final UserWorkspaceLog userLog;
@@ -179,10 +178,18 @@ public final class ChatSessions implements AutoCloseable {
             AgentSessionService agentSessionService, List<McpServer> mcpServers,
             AgentSkillRepository skillRepository, UserService users,
             List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence,
+                agentSessionService, mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, 100);
+    }
+
+    public ChatSessions(Path workspace, Model model,
+            SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers,
+            AgentSkillRepository skillRepository, UserService users,
+            List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis) {
         if (readModelPersistence == null)
             throw new IllegalArgumentException("ChatSessions 需要读模型持久化服务");
-        this.skillVisibility = skillVisibility;
-        this.versionedSkills = skillRepository instanceof VersionedSkillRepository versioned ? versioned : null;
         modelName = model.getModelName();
         this.defaultUserId = userId;
         this.agentSessions = agentSessionService;
@@ -218,6 +225,8 @@ public final class ChatSessions implements AutoCloseable {
                         .name("Session Chat")
                         .agentId(AGENT)
                         .model(model)
+                        .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
+                                skillRepository instanceof VersionedSkillRepository versioned ? versioned : null))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
@@ -266,7 +275,7 @@ public final class ChatSessions implements AutoCloseable {
         } else {
             list().forEach(id -> session(id).start());
         }
-        projection = new ProjectionService(this::log, readModelPersistence);
+        projection = new ProjectionService(this::log, readModelPersistence, pollMillis);
     }
 
     /**
@@ -329,30 +338,9 @@ public final class ChatSessions implements AutoCloseable {
         return UserContext.current().orElse(defaultUserId);
     }
 
-    /**
-     * 构造这一轮的运行上下文。过滤器是「绑定 ∩ 启用 ∩ 当前用户可见」的整份替换。
-     * 名单为空时用 none()，避免漏放时退回装配期以外的技能。
-     */
-    private RuntimeContext context(String session) {
-        String userId = activeUserId();
-        List<String> names = skillVisibility == null
-                ? List.of()
-                : skillVisibility.namesFor(AGENT, userId);
-        SkillFilter turn = names.isEmpty()
-                ? SkillFilter.none()
-                : SkillFilter.only(names.toArray(String[]::new));
-        RuntimeContext result = RuntimeContext.builder()
-                .userId(userId)
-                .sessionId(id(session))
-                .put(SkillFilter.class, turn)
-                .build();
-        if (versionedSkills != null) {
-            VersionedSkillRepository.Snapshot snapshot = versionedSkills.capture(AGENT, userId);
-            result.put(VersionedSkillRepository.Snapshot.class, snapshot);
-            result.put(SkillFilter.class, snapshot.skills().isEmpty() ? SkillFilter.none()
-                    : SkillFilter.only(snapshot.skills().stream().map(io.agentscope.core.skill.AgentSkill::getName).toArray(String[]::new)));
-        }
-        return result;
+    /** 身份上下文不读取技能库；执行快照由 SkillTurnMiddleware 在真正运行时准备。 */
+    private RuntimeContext identity(String session) {
+        return RuntimeContext.builder().userId(activeUserId()).sessionId(id(session)).build();
     }
 
     /**
@@ -364,17 +352,16 @@ public final class ChatSessions implements AutoCloseable {
 
     public SessionLog log(String session) {
         assertAccessible(session);
-        return session(session).log();
+        return agent.sessionLog(identity(session));
     }
 
     AgentSession session(String id) {
         String checked = id(id);
         assertAccessible(checked);
-        claim(checked);
-        return agent.session(context(checked));
+        return agent.session(identity(checked));
     }
 
-    /** 首次打开时登记归属。日志本身在用户工作区，这张表只保留所有权与标题。 */
+    /** 提交时登记归属。日志本身在用户工作区，这张表只保留所有权与标题。 */
     private void claim(String sessionId) {
         if (agentSessions == null) return;
         String user = activeUserId();
@@ -433,7 +420,7 @@ public final class ChatSessions implements AutoCloseable {
 
     /** 现算快照：从已提交日志前缀重建消息/卡片视图（大纲 5.4.1，读日志现算，不另存状态）。 */
     public ChatHistory.Snapshot snapshot(String id) {
-        SessionLog log = session(id).log();
+        SessionLog log = log(id);
         var head = log.head();
         boolean idle = head.leaseUntil() <= System.currentTimeMillis();
         CachedSnapshot cached = snapshots.get(id);
@@ -686,7 +673,11 @@ public final class ChatSessions implements AutoCloseable {
     /** 提交一次新任务：一条用户消息触发一次 run。 */
     public AgentSession.Task submit(String session, String requestId, String text) {
         validateText(text);
-        return session(id(session)).submit(id(requestId), text);
+        String checked = id(session);
+        String request = id(requestId);
+        assertAccessible(checked);
+        claim(checked);
+        return session(checked).submit(request, text);
     }
 
     /** 持久命令在接收时即有 commandId；runId 允许等调度启动后才生成。 */

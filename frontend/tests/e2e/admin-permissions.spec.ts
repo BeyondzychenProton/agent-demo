@@ -161,3 +161,58 @@ test("取消个人配置不会提交，读取失败可重试且不使用浏览�
   await page.getByRole("dialog", { name: "配置权限" }).getByRole("button", { name: "取消" }).click();
   expect(writes).toBe(0);
 });
+
+test("关闭重开抽屉重置未保存草稿和历史筛选", async ({ page }) => {
+  await mount(page);
+  const open = () => page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "配置权限" }).click();
+  await open();
+  let drawer = page.getByRole("dialog", { name: "配置权限" });
+  await drawer.getByLabel("商情雷达授权方式").selectOption("DENY");
+  await drawer.getByLabel("变更原因", { exact: true }).fill("未保存的原因");
+  await drawer.getByRole("button", { name: "取消" }).click();
+  await open();
+  drawer = page.getByRole("dialog", { name: "配置权限" });
+  await expect(drawer.getByLabel("变更原因", { exact: true })).toHaveValue("");
+  await expect(drawer.getByLabel("商情雷达授权方式")).toHaveValue("INHERIT");
+  await drawer.getByRole("button", { name: "取消" }).click();
+  await page.route("**/api/admin/permissions/history?**", route => route.fulfill({ json: { total: 0, page: 1, size: 20, items: [] } }));
+  await page.getByRole("button", { name: "变更记录", exact: true }).click();
+  await page.getByLabel("变更类型").selectOption("USER");
+  await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).first().click();
+  await page.getByRole("button", { name: "变更记录", exact: true }).click();
+  await expect(page.getByLabel("变更类型")).toHaveValue("ALL");
+});
+
+test("保存后的新快照不会被较慢的旧刷新覆盖", async ({ page }) => {
+  const data = await mount(page);
+  let release: (() => void) | undefined;
+  let started: (() => void) | undefined;
+  const oldStarted = new Promise<void>(resolve => { started = resolve; });
+  const oldResponse = structuredClone(data);
+  let first = true;
+  await page.route("**/api/admin/permissions", async route => {
+    if (first) {
+      first = false; started?.();
+      await new Promise<void>(resolve => { release = resolve; });
+      await route.fulfill({ json: oldResponse });
+    } else await route.fulfill({ json: data });
+  });
+  await page.getByRole("button", { name: "刷新通讯录" }).click();
+  await oldStarted;
+  await page.route("**/api/admin/permissions/users/11", async route => {
+    data.revision = "2";
+    data.accounts[0].skills[0] = { skillId: "1", mode: "GRANT", effective: true, source: "个人授权" };
+    await route.fulfill({ status: 200, body: "" });
+  });
+  await page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "配置权限" }).click();
+  const drawer = page.getByRole("dialog", { name: "配置权限" });
+  await drawer.getByLabel("会议预订授权方式").selectOption("GRANT");
+  await drawer.getByLabel("变更原因", { exact: true }).fill("新配置");
+  await drawer.getByRole("button", { name: "保存权限" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
+  const oldFinished = page.waitForResponse(response => response.url().endsWith("/api/admin/permissions"));
+  release?.();
+  await oldFinished;
+  await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
+});

@@ -24,6 +24,9 @@ public final class ProjectionService implements AutoCloseable {
     private final java.util.function.Function<String, SessionLog> logs;
     private final ReadModelStore store;
     private final ScheduledExecutorService worker;
+    private final long pollMillis;
+    private record CachedStatus(long at, Status value) {}
+    private final Map<String, CachedStatus> statuses = new ConcurrentHashMap<>();
     /** 后台 tick 无 HTTP 请求，必须记住 watch 时的归属用户，否则会落到种子 userId。 */
     private record Watch(String userId, long at) {}
     private final Map<String, Watch> watched = new ConcurrentHashMap<>();
@@ -46,6 +49,13 @@ public final class ProjectionService implements AutoCloseable {
 
     public ProjectionService(java.util.function.Function<String, SessionLog> logs,
                              ReadModelPersistenceService persistence) {
+        this(logs, persistence, 100);
+    }
+
+    public ProjectionService(java.util.function.Function<String, SessionLog> logs,
+                             ReadModelPersistenceService persistence, long pollMillis) {
+        if (pollMillis < 50 || pollMillis > 1000) throw new IllegalArgumentException("投影轮询间隔须在 50 到 1000ms 之间");
+        this.pollMillis = pollMillis;
         this.logs = logs;
         store = new ReadModelStore(persistence);
         worker = newWorker();
@@ -70,19 +80,22 @@ public final class ProjectionService implements AutoCloseable {
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
             var thread = new Thread(runnable, "展示增量投影"); thread.setDaemon(true); return thread;
         });
-        scheduler.scheduleWithFixedDelay(this::tick, 100, 100, TimeUnit.MILLISECONDS);
+        scheduler.scheduleWithFixedDelay(this::tick, pollMillis, pollMillis, TimeUnit.MILLISECONDS);
         return scheduler;
     }
 
     public ReadModelStore store() { return store; }
+    public long pollMillis() { return pollMillis; }
 
     /** 页面查询只查派生读库；首次升级尚无投影时只初始化一次。 */
-    public void watch(String thread) {
+    public synchronized void watch(String thread) {
         String userId = UserContext.current()
                 .orElseThrow(() -> new IllegalStateException("投影 watch 需要 UserContext"));
-        logs.apply(thread);
+        var previous = watched.get(thread);
+        // 同一会话的多个连接只续期订阅；后台投影统一读取日志，不在每次 SSE 轮询重复初始化。
+        if (previous == null || !previous.userId().equals(userId)) logs.apply(thread);
         watched.put(thread, new Watch(userId, System.currentTimeMillis()));
-        if (store.state(thread) == null) sync(thread);
+        if (previous == null && store.state(thread) == null) sync(thread);
     }
 
     public synchronized void sync(String thread) {
@@ -92,6 +105,7 @@ public final class ProjectionService implements AutoCloseable {
             contexts.remove(thread);
             throw error;
         }
+        finally { statuses.remove(thread); }
     }
 
     private void syncUnsafe(String thread) {
@@ -201,7 +215,16 @@ public final class ProjectionService implements AutoCloseable {
         return context;
     }
 
-    public Status status(String thread) {
+    public synchronized Status status(String thread) {
+        long now = System.currentTimeMillis();
+        var cached = statuses.get(thread);
+        if (cached != null && now - cached.at() < pollMillis) return cached.value();
+        Status value = readStatus(thread);
+        statuses.put(thread, new CachedStatus(now, value));
+        return value;
+    }
+
+    private Status readStatus(String thread) {
         var state = store.state(thread); var observation = observations.get(thread);
         if (state == null) return new Status("loading", null, 0, 0, 0, 0, false, List.of());
         // 显示状态使用共享轮询结果；不能让每个页面和SSE连接再打开多次权威存储连接。
@@ -255,6 +278,7 @@ public final class ProjectionService implements AutoCloseable {
                     watched.remove(entry.getKey(), watch);
                     observations.remove(entry.getKey());
                     commandViews.remove(entry.getKey());
+                    statuses.remove(entry.getKey());
                     continue;
                 }
                 try {

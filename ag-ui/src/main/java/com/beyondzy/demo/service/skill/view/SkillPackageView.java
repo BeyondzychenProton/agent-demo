@@ -1,12 +1,12 @@
-package com.beyondzy.demo.web.skill.res;
+package com.beyondzy.demo.service.skill.view;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
 /** 管理页的只读包预览和版本详情，不包含认证配置。 */
-@Schema(description = "技能包预览及详情")
-public record SkillPackageResponse(
+@Schema(name = "SkillPackageResponse", description = "技能包预览及详情")
+public record SkillPackageView(
         @Schema(description = "导入批次 ID") String importId,
         @Schema(description = "版本 ID") String versionId,
         @Schema(description = "并发版本") String revision,

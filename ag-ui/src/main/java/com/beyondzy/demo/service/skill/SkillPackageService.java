@@ -1,20 +1,20 @@
 package com.beyondzy.demo.service.skill;
 
-import com.beyondzy.demo.web.skill.res.SkillPackageResponse;
+import com.beyondzy.demo.service.skill.view.SkillPackageView;
 
 /** 自动解析包与只读工具匹配；预览不改变运行状态。 */
 public interface SkillPackageService {
-    SkillPackageResponse upload(long actor, String key, String filename, byte[] body);
+    SkillPackageView upload(long actor, String key, String filename, byte[] body);
 
-    SkillPackageResponse preview(long actor, long id);
+    SkillPackageView preview(long actor, long id);
 
-    SkillPackageResponse detail(String name, boolean draft);
+    SkillPackageView detail(String name, boolean draft);
 
-    SkillPackageResponse version(long id);
+    SkillPackageView version(long id);
 
     String source(long actor, long id, String path);
 
-    SkillPackageResponse commit(
+    SkillPackageView commit(
             long actor,
             long id,
             String revision,
@@ -22,7 +22,7 @@ public interface SkillPackageService {
             String archiveRevision,
             boolean publish);
 
-    SkillPackageResponse publish(long actor, long versionId, String revision);
+    SkillPackageView publish(long actor, long versionId, String revision);
 
     void status(long actor, String name, boolean enabled);
 }

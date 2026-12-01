@@ -2,7 +2,6 @@ package com.beyondzy.demo.web.agui;
 
 import com.beyondzy.demo.agui.impl.AguiServiceImpl;
 import static org.junit.jupiter.api.Assertions.*;
-import com.beyondzy.demo.session.ChatSessions;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
 import java.nio.file.Path;
@@ -11,13 +10,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import com.beyondzy.demo.support.ChatTestDatabase;
 import org.junit.jupiter.api.io.TempDir;
 import reactor.core.publisher.Flux;
 
 /** 覆盖浏览器实际使用的 AG-UI 提交入口，不只验证独立的审批接口。 */
-@org.junit.jupiter.api.Disabled("旧本地存储测试装配已移除，待改用隔离的 MySQL 测试库")
 class AguiQueuedRunTest {
     @TempDir Path workspace;
+    final ChatTestDatabase database = new ChatTestDatabase();
+    @AfterEach void closeDatabase() { database.close(); }
     static class TextModel implements Model {
         public String getModelName() { return "本地流式回归模型"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
@@ -31,12 +33,12 @@ class AguiQueuedRunTest {
     }
 
     @Test void 命令已接收但执行尚未启动也应返回开始帧() {
-        try (var sessions = new ChatSessions(workspace, new TextModel())) {
+        try (var sessions = database.sessions(workspace, new TextModel())) {
             var log = sessions.log("queued");
             // 占住执行写入资格，确定性地让 submit 返回 queued、runId=null。
             var writer = log.acquire("测试暂缓调度", Duration.ofSeconds(30));
             try {
-                var first = new AguiServiceImpl(sessions).run("chat", request("queued", "client-run"))
+                var first = new AguiServiceImpl(sessions).run("1", "chat", request("queued", "client-run"))
                         .next().block(Duration.ofSeconds(5));
                 assertNotNull(first);
                 assertTrue(first.data().contains("RUN_STARTED"));
@@ -54,13 +56,13 @@ class AguiQueuedRunTest {
     }
 
     @Test void 排队后启动能收到回复并正常结束() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new TextModel())) {
+        try (var sessions = database.sessions(workspace, new TextModel())) {
             var log = sessions.log("queued");
             var writer = log.acquire("测试暂缓调度", Duration.ofSeconds(30));
             var received = new java.util.concurrent.CopyOnWriteArrayList<String>();
             java.util.concurrent.CompletableFuture<List<org.springframework.http.codec.ServerSentEvent<String>>> future;
             try {
-                future = new AguiServiceImpl(sessions).run("chat", request("queued", "client-run"))
+                future = new AguiServiceImpl(sessions).run("1", "chat", request("queued", "client-run"))
                         .doOnNext(event -> received.add(event.data())).collectList().toFuture();
                 waitFor(() -> !received.isEmpty());
                 assertEquals("queued", sessions.latestTask("queued").status());
@@ -75,16 +77,16 @@ class AguiQueuedRunTest {
     }
 
     @Test void 重建适配器后仍可续接尚未启动的命令() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new TextModel())) {
+        try (var sessions = database.sessions(workspace, new TextModel())) {
             var log = sessions.log("reconnect");
             var writer = log.acquire("测试重连前暂缓调度", Duration.ofSeconds(30));
             java.util.concurrent.CompletableFuture<List<org.springframework.http.codec.ServerSentEvent<String>>> future;
             try {
-                new AguiServiceImpl(sessions).run("chat", request("reconnect", "original-run"))
+                new AguiServiceImpl(sessions).run("1", "chat", request("reconnect", "original-run"))
                         .next().block(Duration.ofSeconds(5));
                 // 新适配器没有旧进程内映射，也必须能从持久命令找回排队任务。
                 var reconnected = new AguiServiceImpl(sessions);
-                future = reconnected.connect("reconnect", "reconnect-run").collectList().toFuture();
+                future = reconnected.connect("1", "reconnect", "reconnect-run").collectList().toFuture();
                 assertNull(sessions.latestTask("reconnect").runId());
             } finally { log.release(writer); }
             var events = future.get(15, java.util.concurrent.TimeUnit.SECONDS);
@@ -94,11 +96,11 @@ class AguiQueuedRunTest {
     }
 
     @Test void 连续快速任务各自收到一次回复和结束帧() {
-        try (var sessions = new ChatSessions(workspace, new TextModel())) {
+        try (var sessions = database.sessions(workspace, new TextModel())) {
             var service = new AguiServiceImpl(sessions);
             for (int i = 0; i < 3; i++) {
                 String clientRun = "fast-run-" + i;
-                var events = service.run("chat", request("fast", clientRun))
+                var events = service.run("1", "chat", request("fast", clientRun))
                         .collectList().block(Duration.ofSeconds(15));
                 assertNotNull(events);
                 assertEquals(1, events.stream().filter(e -> e.data().contains("RUN_FINISHED")).count());
@@ -120,9 +122,9 @@ class AguiQueuedRunTest {
                         .finishReason("tool_calls").build());
             }
         };
-        try (var sessions = new ChatSessions(workspace, model)) {
+        try (var sessions = database.sessions(workspace, model)) {
             var service = new AguiServiceImpl(sessions);
-            var suspended = service.run("chat", request("approval", "first-run"))
+            var suspended = service.run("1", "chat", request("approval", "first-run"))
                     .collectList().block(Duration.ofSeconds(15));
             assertTrue(suspended.getLast().data().contains("RUN_FINISHED"));
             waitFor(() -> sessions.snapshot("approval").activeRun() == null);
@@ -131,7 +133,7 @@ class AguiQueuedRunTest {
             assertEquals(1, pending.size());
             String requestId = (String) pending.getFirst().data().get("requestId");
             sessions.answer("approval", requestId, "approve", "");
-            var resumed = new AguiServiceImpl(sessions).connect("approval", "approval-connect")
+            var resumed = new AguiServiceImpl(sessions).connect("1", "approval", "approval-connect")
                     .collectList().block(Duration.ofSeconds(15));
             assertNotNull(resumed);
             assertTrue(resumed.getLast().data().contains("RUN_FINISHED"));

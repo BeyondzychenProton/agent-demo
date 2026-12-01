@@ -67,7 +67,8 @@ public class ChatConfiguration {
             ObjectProvider<McpServer> mcpServers,
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
-            LangfuseTracing langfuseTracing) {
+            LangfuseTracing langfuseTracing,
+            @Value("${chat.projection-poll-millis:100}") long pollMillis) {
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
         if (key.isBlank()) {
             throw new IllegalArgumentException("未配置 chat.api-key，无法连接模型");
@@ -84,7 +85,7 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis);
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

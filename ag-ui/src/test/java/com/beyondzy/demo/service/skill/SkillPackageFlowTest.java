@@ -12,7 +12,7 @@ import com.beyondzy.demo.mapper.skill.*;
 import com.beyondzy.demo.mapper.user.UserMapper;
 import com.beyondzy.demo.service.skill.impl.*;
 import com.beyondzy.demo.service.skill.support.*;
-import com.beyondzy.demo.web.skill.res.SkillPackageResponse;
+import com.beyondzy.demo.service.skill.view.SkillPackageView;
 
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -335,7 +335,7 @@ class SkillPackageFlowTest {
             return session.getMapper(type);
         }
 
-        SkillPackageResponse commit(SkillPackageResponse view, boolean restore, boolean publish) {
+        SkillPackageView commit(SkillPackageView view, boolean restore, boolean publish) {
             return packages.commit(
                     1,
                     Long.parseLong(view.importId()),

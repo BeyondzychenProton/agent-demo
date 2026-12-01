@@ -8,7 +8,7 @@ import com.beyondzy.demo.mapper.user.UserMapper;
 import com.beyondzy.demo.service.skill.*;
 import com.beyondzy.demo.service.skill.support.*;
 import com.beyondzy.demo.service.skill.view.*;
-import com.beyondzy.demo.web.skill.res.SkillPackageResponse;
+import com.beyondzy.demo.service.skill.view.SkillPackageView;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -57,7 +57,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
     }
 
     @Override
-    public SkillPackageResponse upload(long actor, String key, String filename, byte[] body) {
+    public SkillPackageView upload(long actor, String key, String filename, byte[] body) {
         if (!SkillPackageInspector.zipName(filename))
             throw new SkillException(415, "请选择或拖入一个 ZIP 文件");
         var batch = imports.upload(actor, key, filename, body).view();
@@ -85,7 +85,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
     }
 
     @Override
-    public SkillPackageResponse preview(long actor, long id) {
+    public SkillPackageView preview(long actor, long id) {
         var batch = imports.get(actor, id);
         if (batch.result() != null) return version(Long.parseLong(batch.result().versionId()));
         var source = imports.source(actor, id);
@@ -94,7 +94,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
             throw new SkillException(422, "PACKAGE_DAMAGED", inspection.message());
         String name = inspection.name();
         var runtime = skills.findGoverned(name);
-        return new SkillPackageResponse(
+        return new SkillPackageView(
                 batch.id(),
                 null,
                 batch.revision(),
@@ -108,14 +108,14 @@ public class SkillPackageServiceImpl implements SkillPackageService {
                 owner(runtime == null ? Long.valueOf(actor) : runtime.getCreateBy()),
                 SkillPackageState.PREVIEW.name(),
                 inspection.files().stream()
-                        .map(f -> new SkillPackageResponse.File(f.path(), f.body().length))
+                        .map(f -> new SkillPackageView.File(f.path(), f.body().length))
                         .toList(),
                 toolViews(batch.dependencies()),
                 archive(name));
     }
 
     @Override
-    public SkillPackageResponse detail(String name, boolean draft) {
+    public SkillPackageView detail(String name, boolean draft) {
         var overview = management.overview(name);
         String id =
                 draft || overview.item().currentVersionId() == null
@@ -126,10 +126,10 @@ public class SkillPackageServiceImpl implements SkillPackageService {
     }
 
     @Override
-    public SkillPackageResponse version(long id) {
+    public SkillPackageView version(long id) {
         var version = versions.get(id);
         var runtime = skills.findGoverned(version.skillName());
-        return new SkillPackageResponse(
+        return new SkillPackageView(
                 version.importId(),
                 version.id(),
                 version.revision(),
@@ -146,7 +146,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
                                 : runtime.getCreateBy()),
                 version.state(),
                 version.files().stream()
-                        .map(f -> new SkillPackageResponse.File(f.path(), f.byteSize()))
+                        .map(f -> new SkillPackageView.File(f.path(), f.byteSize()))
                         .toList(),
                 toolViews(version.dependencies()),
                 archive(version.skillName()));
@@ -165,7 +165,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public SkillPackageResponse commit(
+    public SkillPackageView commit(
             long actor,
             long id,
             String revision,
@@ -197,7 +197,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public SkillPackageResponse publish(long actor, long id, String revision) {
+    public SkillPackageView publish(long actor, long id, String revision) {
         var version = versions.get(id);
         lifecycle.requireActive(version.skillName());
         if (SkillVersionState.DRAFT.name().equals(version.state())) refreshTools(id);
@@ -231,7 +231,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
                 lifecycle.snapshot(name));
     }
 
-    private List<SkillPackageResponse.Tool> toolViews(
+    private List<SkillPackageView.Tool> toolViews(
             List<SkillImportView.Dependency> dependencies) {
         var directory = toolIndex();
         return dependencies.stream()
@@ -246,7 +246,7 @@ public class SkillPackageServiceImpl implements SkillPackageService {
                             }
                             String providerKey = provider, toolKey = tool;
                             var match = directory.get(new ToolKey(providerKey, toolKey));
-                            return new SkillPackageResponse.Tool(
+                            return new SkillPackageView.Tool(
                                     dependency.sourceKey(),
                                     providerKey,
                                     match == null ? null : match.getProviderName(),
@@ -301,9 +301,9 @@ public class SkillPackageServiceImpl implements SkillPackageService {
         return index;
     }
 
-    private SkillPackageResponse.Archive archive(String name) {
+    private SkillPackageView.Archive archive(String name) {
         var row = lifecycle.state(name);
-        return new SkillPackageResponse.Archive(
+        return new SkillPackageView.Archive(
                 row != null && SkillLifecycleBean.ARCHIVED.equals(row.getArchivedFlag()),
                 row == null ? "0" : row.getRevision().toString(),
                 row == null ? null : SkillTimes.format(row.getArchivedAt()),

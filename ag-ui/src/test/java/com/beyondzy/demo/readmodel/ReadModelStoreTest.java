@@ -5,13 +5,16 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import com.beyondzy.demo.support.ChatTestDatabase;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** 历史翻页、实时覆盖与内容分块的契约测试，不依赖模型服务。 */
-@org.junit.jupiter.api.Disabled("旧本地存储测试装配已移除，待改用隔离的 MySQL 测试库")
 class ReadModelStoreTest {
     @TempDir Path workspace;
+    final ChatTestDatabase database = new ChatTestDatabase();
+    @AfterEach void closeDatabase() { database.close(); }
     private void put(ReadModelStore store, String id, long order, String text) {
         var state = store.state("thread");
         var message = new ThreadView.MessageItem("message", id, "turn", "run", "assistant", text, false);
@@ -20,7 +23,7 @@ class ReadModelStoreTest {
     }
 
     @Test void 翻页固定快照并与新消息隔离() {
-        try (var store = new ReadModelStore(workspace)) {
+        try (var store = new ReadModelStore(database.readModels)) {
             for (int i = 1; i <= 7; i++) put(store, "m" + i, i, "消息" + i);
             var first = store.page("thread", 3, null);
             assertEquals(List.of("m5", "m6", "m7"), first.items().stream().map(ReadModelStore.ViewItem::itemId).toList());
@@ -39,7 +42,7 @@ class ReadModelStoreTest {
     @Test void 超长中文与表情按块读取完整且首屏有界() {
         String original = "中文🙂\n```java\n\"代码\"\\\n".repeat(400000);
         assertTrue(original.getBytes(StandardCharsets.UTF_8).length > 10 * 1024 * 1024);
-        try (var store = new ReadModelStore(workspace)) {
+        try (var store = new ReadModelStore(database.readModels)) {
             put(store, "long", 1, original);
             var page = store.page("thread", 50, null);
             assertTrue(ReadModelStore.json(page).getBytes(StandardCharsets.UTF_8).length < 256 * 1024);
@@ -58,8 +61,8 @@ class ReadModelStoreTest {
 
     @Test void 重开保持历史版本且跨会话游标被拒绝() {
         String cursor;
-        try (var store = new ReadModelStore(workspace)) { put(store, "one", 1, "第一条"); cursor = store.page("thread", 1, null).eventCursor(); }
-        try (var store = new ReadModelStore(workspace)) {
+        try (var store = new ReadModelStore(database.readModels)) { put(store, "one", 1, "第一条"); cursor = store.page("thread", 1, null).eventCursor(); }
+        try (var store = new ReadModelStore(database.readModels)) {
             assertEquals("one", store.page("thread", 1, null).items().get(0).itemId());
             assertTrue(store.changes("thread", cursor).isEmpty());
             assertThrows(IllegalArgumentException.class, () -> store.page("thread", 1, cursor));

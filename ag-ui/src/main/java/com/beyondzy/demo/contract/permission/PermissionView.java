@@ -1,4 +1,4 @@
-package com.beyondzy.demo.web.permission.res;
+package com.beyondzy.demo.contract.permission;
 
 import com.beyondzy.demo.service.directory.DirectoryService;
 
@@ -8,8 +8,8 @@ import java.util.List;
 
 /** 管理端配置快照及后端计算的授权结果，所有业务ID均为字符串。 */
 @Schema(description = "用户与权限管理视图")
-public final class PermissionResponse {
-    private PermissionResponse() {}
+public final class PermissionView {
+    private PermissionView() {}
 
     @Schema(description = "权限候选技能")
     public record Skill(

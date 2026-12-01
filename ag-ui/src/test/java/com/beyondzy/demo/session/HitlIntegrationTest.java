@@ -12,13 +12,16 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
+import com.beyondzy.demo.support.ChatTestDatabase;
 import org.junit.jupiter.api.io.TempDir;
 import reactor.core.publisher.Flux;
 
-/** 使用脚本模型驱动真实 Harness、SQLite 和写文件工具，不依赖真实模型服务。 */
-@org.junit.jupiter.api.Disabled("旧本地存储测试装配已移除，待改用隔离的 MySQL 测试库")
+/** 使用脚本模型驱动真实 Harness、JDBC 事务和模拟 MCP 写工具，不依赖真实模型服务。 */
 class HitlIntegrationTest {
     @TempDir Path workspace;
+    final ChatTestDatabase database = new ChatTestDatabase();
+    @AfterEach void closeDatabase() { database.close(); }
     static class ScriptModel implements Model {
         final String path;
         ScriptModel() { this("notes/审批记录.md"); }
@@ -35,11 +38,11 @@ class HitlIntegrationTest {
         }
     }
     @Test void 重开后基础视图命中持久索引且答复仍联合最新Inbox() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             sessions.view("test");
         }
-        try (var reopened = new ChatSessions(workspace, new ScriptModel())) {
+        try (var reopened = database.sessions(workspace, new ScriptModel())) {
             var current = reopened.view("test");
             assertEquals(0, reopened.viewReadStats().builds(), "重开后的基础视图不应再次重建");
             assertTrue(reopened.viewReadStats().indexHits() > 0);
@@ -57,7 +60,7 @@ class HitlIntegrationTest {
     }
 
     @Test void 增量展示审批与旧视图一致并跟随Inbox答复() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             sessions.projection().sync("test");
             var initial = sessions.projection().store().pending("test");
@@ -98,7 +101,7 @@ class HitlIntegrationTest {
         return count;
     }
     @Test void 批准刷新重试与冲突不会重复执行() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             String id = card(sessions).hitl().requestId();
             var receipt = sessions.answer("test", id, "approve", "确认写入");
@@ -111,13 +114,13 @@ class HitlIntegrationTest {
             assertThrows(IllegalStateException.class, () -> sessions.answer("test", id, "reject", "确认写入"));
             assertEquals(1, dispatchCount(sessions));
         }
-        try (var reopened = new ChatSessions(workspace, new ScriptModel())) {
+        try (var reopened = database.sessions(workspace, new ScriptModel())) {
             assertEquals("approved", card(reopened).hitl().interactionStatus());
             assertEquals(1, dispatchCount(reopened));
         }
     }
     @Test void 拒绝原因进入上下文且不写文件() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             sessions.answer("test", card(sessions).hitl().requestId(), "reject", "内容需要修改");
             waitFor(() -> card(sessions).hitl().interactionStatus().equals("rejected") && sessions.snapshot("test").activeRun() == null);
@@ -127,7 +130,7 @@ class HitlIntegrationTest {
         }
     }
     @Test void 取消后旧卡片不能恢复任务() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             var c = card(sessions);
             sessions.cancelPending("test", c.turnId());
@@ -138,8 +141,8 @@ class HitlIntegrationTest {
         }
     }
     @Test void 待答任务重启后仍能批准() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) { pending(sessions); }
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) { pending(sessions); }
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             assertEquals("pending", card(sessions).hitl().interactionStatus());
             sessions.answer("test", card(sessions).hitl().requestId(), "approve", "");
             waitFor(() -> Files.exists(workspace.resolve("notes/审批记录.md")));
@@ -147,7 +150,7 @@ class HitlIntegrationTest {
     }
     @Test void 已接收未启动的答复在重启后执行() throws Exception {
         ToolUseBlock call; String turn;
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             var c = card(sessions); turn = c.turnId();
             call = io.agentscope.core.util.JsonUtils.getJsonCodec().convertValue(
@@ -159,21 +162,21 @@ class HitlIntegrationTest {
         // 借用未启动的框架会话读取同一日志。
         var agent = io.agentscope.harness.agent.HarnessAgent.builder().name("恢复验证").agentId("session-chat")
                 .model(new ScriptModel()).workspace(workspace).sessionLogStore(store).build();
-        var session = agent.session(io.agentscope.core.agent.RuntimeContext.builder().userId("local-user").sessionId("test").build());
+        var session = agent.session(io.agentscope.core.agent.RuntimeContext.builder().userId("1").sessionId("test").build());
         var command = new SessionInbox.Command("durable-answer", "respond", turn,
                 List.of(UserMessage.builder().textContent("").metadata(Map.of(Msg.METADATA_CONFIRM_RESULTS,
                         List.of(new ConfirmResult(true, call)))).build()), List.of(call.getId()));
         new SessionInbox(session.log()).locked(tx -> tx.accept(command));
         assertEquals("processing", new HitlService().interactions(session).get(call.getId()).hitl().interactionStatus());
         session.close(); agent.close();
-        try (var reopened = new ChatSessions(workspace, new ScriptModel())) {
+        try (var reopened = database.sessions(workspace, new ScriptModel())) {
             waitFor(() -> Files.exists(workspace.resolve("notes/审批记录.md")));
             waitFor(() -> card(reopened).hitl().interactionStatus().equals("approved"));
             assertEquals(1, dispatchCount(reopened));
         }
     }
     @Test void 批准后工具失败仍保留批准事实() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel("../不允许.md"))) {
+        try (var sessions = database.sessions(workspace, new ScriptModel("../不允许.md"))) {
             pending(sessions);
             sessions.answer("test", card(sessions).hitl().requestId(), "approve", "");
             waitFor(() -> sessions.snapshot("test").activeRun() == null && card(sessions).status().equals("failed"));
@@ -182,7 +185,7 @@ class HitlIntegrationTest {
         }
     }
     @Test void 两端相同提交合并相反提交冲突() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             String id = card(sessions).hitl().requestId();
             try (var pool = Executors.newFixedThreadPool(2)) {
@@ -198,7 +201,7 @@ class HitlIntegrationTest {
         }
     }
     @Test void 批准与取消竞争只形成可解释结果() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions); var c = card(sessions);
             try (var pool = Executors.newFixedThreadPool(2)) {
                 var gate = new CountDownLatch(1);
@@ -214,34 +217,34 @@ class HitlIntegrationTest {
         }
     }
     @Test void 重连通知无需等待新事件且不伪造日志游标() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             var controller = new com.beyondzy.demo.web.chat.ChatController(sessions);
-            var first = controller.interactionEvents("test").next().block(Duration.ofSeconds(5));
+            var first = controller.interactionEvents("test").next().contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(5));
             assertNotNull(first); assertEquals("hitl-view-changed", first.event()); assertNull(first.id());
             sessions.answer("test", card(sessions).hitl().requestId(), "reject", "");
-            var reconnect = controller.interactionEvents("test").next().block(Duration.ofSeconds(5));
+            var reconnect = controller.interactionEvents("test").next().contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(5));
             assertNotNull(reconnect); assertEquals("hitl-view-changed", reconnect.event());
         }
     }
 
     @Test void 接口返回接收重复与冲突状态码() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             var controller = new com.beyondzy.demo.web.chat.ChatController(sessions);
             String id = card(sessions).hitl().requestId();
             var approved = new com.beyondzy.demo.web.chat.req.ApprovalAnswerRequest("approve", "");
-            assertEquals(202, controller.answer("test", id, approved).block(Duration.ofSeconds(10)).getStatusCode().value());
-            assertEquals(200, controller.answer("test", id, approved).block(Duration.ofSeconds(10)).getStatusCode().value());
+            assertEquals(202, controller.answer("test", id, approved).contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10)).getStatusCode().value());
+            assertEquals(200, controller.answer("test", id, approved).contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10)).getStatusCode().value());
             var conflict = controller.answer("test", id, new com.beyondzy.demo.web.chat.req.ApprovalAnswerRequest("reject", ""))
-                    .block(Duration.ofSeconds(10));
+                    .contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10));
             assertEquals(409, conflict.getStatusCode().value());
             assertTrue(conflict.getBody().contains("currentView"));
         }
     }
 
     @Test void 两端同时提交相反决定只接收一方() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             String id = card(sessions).hitl().requestId();
             try (var pool = Executors.newFixedThreadPool(2)) {
@@ -262,15 +265,15 @@ class HitlIntegrationTest {
     }
 
     @Test void 取消接口幂等并在旧批准冲突时返回当前视图() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             var c = card(sessions);
             var controller = new com.beyondzy.demo.web.chat.ChatController(sessions);
-            assertEquals(200, controller.cancel("test", c.turnId()).block(Duration.ofSeconds(10)).getStatusCode().value());
-            assertEquals(200, controller.cancel("test", c.turnId()).block(Duration.ofSeconds(10)).getStatusCode().value());
+            assertEquals(200, controller.cancel("test", c.turnId()).contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10)).getStatusCode().value());
+            assertEquals(200, controller.cancel("test", c.turnId()).contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10)).getStatusCode().value());
             var stale = controller.answer("test", c.hitl().requestId(),
                     new com.beyondzy.demo.web.chat.req.ApprovalAnswerRequest("approve", ""))
-                    .block(Duration.ofSeconds(10));
+                    .contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10));
             assertEquals(409, stale.getStatusCode().value());
             assertTrue(stale.getBody().contains("cancelled"));
             assertEquals(0, dispatchCount(sessions));
@@ -278,7 +281,7 @@ class HitlIntegrationTest {
     }
 
     @Test void 普通文本分片不触发完整交互快照通知() throws Exception {
-        try (var sessions = new ChatSessions(workspace, new ScriptModel())) {
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
             String before = sessions.interactionRevision("test");
             var log = sessions.log("test");

@@ -7,7 +7,7 @@ import com.beyondzy.demo.service.skill.*;
 import com.beyondzy.demo.service.skill.support.*;
 import com.beyondzy.demo.service.user.UserService;
 import com.beyondzy.demo.web.skill.req.*;
-import com.beyondzy.demo.web.skill.res.SkillPackageResponse;
+import com.beyondzy.demo.service.skill.view.SkillPackageView;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -41,7 +41,7 @@ public class SkillPackageController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "上传并自动解析 ZIP 技能包")
-    public Mono<SkillPackageResponse> upload(
+    public Mono<SkillPackageView> upload(
             @RequestHeader("Idempotency-Key") String key, @RequestPart("file") FilePart file) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(
@@ -76,7 +76,7 @@ public class SkillPackageController {
 
     @GetMapping("/imports/{id}")
     @Operation(summary = "查询只读导入预览")
-    public Mono<SkillPackageResponse> preview(@PathVariable String id) {
+    public Mono<SkillPackageView> preview(@PathVariable String id) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(actor -> blocking(() -> packages.preview(actor, id(id))));
     }
@@ -90,7 +90,7 @@ public class SkillPackageController {
 
     @PostMapping("/imports/{id}/commit")
     @Operation(summary = "确认保存或发布包预览，按确认恢复归档")
-    public Mono<SkillPackageResponse> commit(
+    public Mono<SkillPackageView> commit(
             @PathVariable String id, @RequestBody CommitSkillPackageRequest request) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(
@@ -108,7 +108,7 @@ public class SkillPackageController {
 
     @GetMapping("/{name}/detail")
     @Operation(summary = "查询技能只读详情")
-    public Mono<SkillPackageResponse> detail(
+    public Mono<SkillPackageView> detail(
             @PathVariable String name, @RequestParam(defaultValue = "false") boolean draft) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(actor -> blocking(() -> packages.detail(name, draft)));
@@ -116,14 +116,14 @@ public class SkillPackageController {
 
     @GetMapping("/versions/{id}")
     @Operation(summary = "查询具体版本只读详情")
-    public Mono<SkillPackageResponse> version(@PathVariable String id) {
+    public Mono<SkillPackageView> version(@PathVariable String id) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(actor -> blocking(() -> packages.version(id(id))));
     }
 
     @PostMapping("/versions/{id}/publish")
     @Operation(summary = "发布技能草稿并自动分配平台版本")
-    public Mono<SkillPackageResponse> publish(
+    public Mono<SkillPackageView> publish(
             @PathVariable String id, @RequestBody PublishSkillPackageRequest request) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(

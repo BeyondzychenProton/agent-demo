@@ -21,8 +21,8 @@ import com.beyondzy.demo.mapper.skill.SkillMapper;
 import com.beyondzy.demo.mapper.user.UserMapper;
 import com.beyondzy.demo.service.directory.DirectoryService;
 import com.beyondzy.demo.service.permission.*;
-import com.beyondzy.demo.web.permission.req.*;
-import com.beyondzy.demo.web.permission.res.PermissionResponse.*;
+import com.beyondzy.demo.service.permission.PermissionCommands.*;
+import com.beyondzy.demo.contract.permission.PermissionView.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import org.springframework.stereotype.Service;
@@ -183,7 +183,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void saveUser(long actorId, long userId, SaveUserPermissionRequest request) {
+    public void saveUser(long actorId, long userId, SaveUser request) {
         lock(actorId, request.expectedRevision());
         require(
                 Set.of(
@@ -251,7 +251,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Preview preview(long actorId, Long ruleId, SaveDepartmentPermissionRequest request) {
+    public Preview preview(long actorId, Long ruleId, SaveDepartment request) {
         admin(actorId);
         var skill = validateRule(ruleId, request);
         return previewRule(ruleId, skill, request.departmentIds());
@@ -259,7 +259,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void saveRule(long actorId, Long ruleId, SaveDepartmentPermissionRequest request) {
+    public void saveRule(long actorId, Long ruleId, SaveDepartment request) {
         lock(actorId, request.expectedRevision());
         var skill = validateRule(ruleId, request);
         var before = ruleId == null ? null : rules.selectById(ruleId);
@@ -302,7 +302,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
         require(state.advance() == 1, 409, "配置版本已变化，请刷新后重试");
     }
 
-    private SkillBean validateRule(Long ruleId, SaveDepartmentPermissionRequest request) {
+    private SkillBean validateRule(Long ruleId, SaveDepartment request) {
         long skillId = id(request.skillId());
         var skill = skills.selectById(skillId);
         require(skill != null, 404, "Skill不存在");
