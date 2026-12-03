@@ -222,9 +222,12 @@ class HitlIntegrationTest {
             var controller = new com.beyondzy.demo.web.chat.ChatController(sessions);
             var first = controller.interactionEvents("test").next().contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(5));
             assertNotNull(first); assertEquals("hitl-view-changed", first.event()); assertNull(first.id());
-            sessions.answer("test", card(sessions).hitl().requestId(), "reject", "");
+            var receipt = sessions.answer("test", card(sessions).hitl().requestId(), "reject", "");
             var reconnect = controller.interactionEvents("test").next().contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(5));
             assertNotNull(reconnect); assertEquals("hitl-view-changed", reconnect.event());
+            // 收到通知不代表答复执行已收尾，关闭临时日志前等本轮写入者释放租约。
+            waitFor(() -> sessions.task("test", receipt.commandId()).settled()
+                    && sessions.log("test").head().owner() == null);
         }
     }
 

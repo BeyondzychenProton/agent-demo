@@ -22,10 +22,18 @@ import reactor.core.publisher.Flux;
 public final class ReadModelTestServer {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    @Import({ChatController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class})
+    @Import({ChatController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class,
+            com.beyondzy.demo.web.chat.ChatAnswerController.class, com.beyondzy.demo.handler.chat.ChatAnswerExceptionHandler.class,
+            com.beyondzy.demo.web.chat.ChatShareController.class, com.beyondzy.demo.web.chat.SharedPageController.class})
     static class Config {
         @Bean(destroyMethod = "close") ChatTestDatabase testDatabase() { return new ChatTestDatabase(); }
         @Bean javax.sql.DataSource dataSource(ChatTestDatabase database) { return database.jdbc.getDataSource(); }
+        @Bean com.beyondzy.demo.service.chat.ChatShareService shareService(ChatTestDatabase database, ChatSessions sessions) {
+            return new com.beyondzy.demo.service.chat.impl.ChatShareServiceImpl(sessions, database.shares, database.agentSessions);
+        }
+        @Bean(destroyMethod = "close") com.beyondzy.demo.service.chat.impl.AnswerActionServiceImpl answerActions(ChatTestDatabase database, ChatSessions sessions) {
+            return new com.beyondzy.demo.service.chat.impl.AnswerActionServiceImpl(sessions, database.answerVersions, database.answerFeedback);
+        }
         @Bean org.springframework.security.web.server.SecurityWebFilterChain testSecurity(
                 org.springframework.security.config.web.server.ServerHttpSecurity http) {
             return http.csrf(spec -> spec.disable()).authorizeExchange(spec -> spec.anyExchange().permitAll()).build();
@@ -36,7 +44,7 @@ public final class ReadModelTestServer {
         @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database) throws Exception {
             Path workspace = System.getProperty("demo.test.workspace") == null ? Files.createTempDirectory("展示联调-")
                     : Path.of(System.getProperty("demo.test.workspace"));
-            var sessions = database.sessions(workspace, new ScriptModel());
+            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel());
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
@@ -53,12 +61,21 @@ public final class ReadModelTestServer {
     static class ScriptModel implements Model {
         public String getModelName() { return "本地展示联调模型"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+            if (tools.isEmpty()) return Flux.just(ChatResponse.builder().id("rewrite")
+                    .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
             if (text.contains("审批") && messages.stream().noneMatch(message -> message.hasContentBlocks(ToolUseBlock.class)))
                 return Flux.just(ChatResponse.builder().id("approval-response").content(List.of(ToolUseBlock.builder()
                         .id("test-write").name("write_note").input(Map.of("path", "notes/联调.md", "content", "联调记录"))
                         .content("{\"path\":\"notes/联调.md\",\"content\":\"联调记录\"}").build())).finishReason("tool_calls").build());
+            if (text.contains("选择方案") && messages.stream().noneMatch(message -> message.getContentBlocks(ToolResultBlock.class).stream()
+                    .anyMatch(result -> "choose-room".equals(result.getId()))))
+                return Flux.just(ChatResponse.builder().id("choice-response").content(List.of(ToolUseBlock.builder()
+                        .id("choose-room").name("request_user_choice").input(Map.of("question", "选择会议室", "options",
+                                List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"))))
+                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室")))))
+                        .build())).finishReason("tool_calls").build());
             return Flux.range(0, 5).delayElements(Duration.ofMillis(text.contains("慢速验证") ? 600 : 100)).map(index -> ChatResponse.builder()
                     .id("reply-" + messages.size()).content(List.of(TextBlock.builder().text(index == 4 ? "完成。" : "流式测试片段，").build()))
                     .finishReason(index == 4 ? "stop" : null).build());

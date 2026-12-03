@@ -35,7 +35,7 @@ public class SecurityConfiguration {
         authFilter.setServerAuthenticationConverter(authenticationConverter);
         authFilter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
         authFilter.setRequiresAuthenticationMatcher(new NegatedServerWebExchangeMatcher(
-                ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, "/api/auth/login", DirectoryController.PUSH_PATH)));
+                new org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher(ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, "/api/auth/login", DirectoryController.PUSH_PATH), ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/share/*.html", "/api/auth/captcha"))));
         authFilter.setAuthenticationSuccessHandler(renewingSuccessHandler(authenticationManager));
         authFilter.setAuthenticationFailureHandler((exchange, ex) ->
                 writeUnauthorized(exchange.getExchange()));
@@ -47,6 +47,8 @@ public class SecurityConfiguration {
                 .logout(ServerHttpSecurity.LogoutSpec::disable)
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .authorizeExchange(exchanges -> exchanges
+                        .pathMatchers(HttpMethod.GET, "/share/*.html").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/auth/captcha").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/auth/login", DirectoryController.PUSH_PATH).permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/auth/me").authenticated()
                         .pathMatchers(HttpMethod.POST, "/api/auth/password", "/api/auth/logout").authenticated()

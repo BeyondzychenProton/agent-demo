@@ -1,7 +1,7 @@
-import { CopilotChatInput, useCopilotChatConfiguration, useThreads } from "@copilotkit/react-core/v2";
+import { useCopilotChatConfiguration, useThreads } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowRight, ArrowUp, Check, PanelLeftOpen, Pencil, Sparkle, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, Menu, PanelLeftOpen, Sparkle, X } from "lucide-react";
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
@@ -12,6 +12,9 @@ import { WindowedTranscript } from "@/components/WindowedTranscript";
 import { THREAD_AGENT_ID } from "@/copilot/constants";
 import { getThreadStore, useThreadView } from "@/readmodel/threadStore";
 import "./h5.css";
+import { ChatComposer, type ChatSkill } from "@/components/chat/ChatComposer";
+import "./chat.css";
+import { useUserTheme } from "@/theme/userTheme";
 
 /** 公共输入组件与受控消息视图组合，历史加载不启动 Agent，也不再连接全量历史通道。 */
 const LegacyChatApp = lazy(() => import("@/components/LegacyChatApp"));
@@ -26,6 +29,7 @@ export default function App({ user, onLogout, h5 = false }: { user?: AuthUser; o
 }
 
 function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => void; h5: boolean }) {
+  const { theme } = useUserTheme();
   const [adminOpen, setAdminOpen] = useState(() => !h5 && hasSkillManagementRoute());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
@@ -36,6 +40,11 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const config = useCopilotChatConfiguration();
   const threadId = config?.threadId;
   const { threads, refetchThreads, startNewThread } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
+  useEffect(() => {
+    const refresh = () => { void refetchThreads(); };
+    window.addEventListener("thread-catalog-changed", refresh);
+    return () => window.removeEventListener("thread-catalog-changed", refresh);
+  }, [refetchThreads]);
   const newH5Thread = () => {
     sessionStorage.removeItem("session-chat.active-thread");
     startNewThread();
@@ -46,7 +55,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const headerTitle = activeThread
     ? friendlyThreadTitle(activeThread)
     : threadId
-      ? "会话"
+      ? "新对话"
       : "正在初始化会话…";
 
   useEffect(() => { setEditingTitle(false); setTitleError(""); }, [threadId]);
@@ -89,17 +98,17 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   );
 
   return (
-    <main className="flex h-screen w-screen overflow-hidden bg-background">
+    <main className={`pc-chat-shell ${theme === "dark" ? "dark" : ""} flex h-screen w-screen overflow-hidden bg-background`}>
       <div className="flex h-full w-full min-w-0 max-[760px]:flex-col">
         <ThreadListPanel user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)} />
         {threadId ? (
-          <section className="flex min-h-0 min-w-0 flex-1 flex-col bg-card">
+          <section className="chat-main flex min-h-0 min-w-0 flex-1 flex-col bg-card">
             <header className="relative flex h-12 shrink-0 items-center justify-center border-b border-border/70 px-4 sm:px-6">
-              {sidebarHidden && <button type="button" onClick={() => setSidebarHidden(false)}
-                aria-label="显示会话列表" title="显示会话列表"
-                className="absolute left-3 flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                <PanelLeftOpen className="size-4" />
-              </button>}
+              <button type="button" onClick={() => setSidebarHidden(value => !value)}
+                aria-label={sidebarHidden ? "显示会话列表" : "隐藏会话列表"} title={sidebarHidden ? "显示会话列表" : "隐藏会话列表"}
+                className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
+                <Menu className="size-5" />
+              </button>
               {editingTitle ? (
                 <form className="flex min-w-0 max-w-[75%] items-center gap-1" onSubmit={event => { event.preventDefault(); void saveTitle(); }}>
                   <input autoFocus aria-label="会话名称" maxLength={100} value={titleDraft}
@@ -113,7 +122,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
                 <button type="button" aria-label="修改会话名称" title="修改会话名称"
                   onClick={() => { setTitleDraft(headerTitle); setTitleError(""); setEditingTitle(true); }}
                   className="group flex max-w-[75%] items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
-                  <span className="truncate">{headerTitle}</span><Pencil className="size-3.5 shrink-0 opacity-60 group-hover:opacity-100" />
+                  <span className="truncate text-lg">{headerTitle}</span>
                 </button>
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}
@@ -140,7 +149,7 @@ const suggestedPrompts = ["安排一场会议", "查看我的会议", "你可以
 function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) {
   const [text, setText] = useState("");
   return <>
-    <div className={h5 ? "h5-transcript" : "flex min-h-0 w-full min-w-0 flex-1 flex-col px-4 pt-3 pb-2 sm:px-6 lg:px-8"}>
+    <div className={h5 ? "h5-transcript" : "chat-transcript flex min-h-0 min-w-0 flex-1 flex-col"}>
       <WindowedTranscript threadId={threadId} emptyState={h5 ? (
         <div className="h5-welcome">
           <Sparkle aria-hidden size={36} />
@@ -156,7 +165,7 @@ function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) 
         </div>
       ) : undefined} />
     </div>
-    <div className={h5 ? "h5-composer-footer" : "w-full min-w-0 shrink-0 overflow-x-hidden px-4 pb-3 sm:px-6 lg:px-8"}>
+    <div className={h5 ? "h5-composer-footer" : "chat-footer min-w-0 shrink-0"}>
       <ApprovalBar threadId={threadId} />
       <ChatInput threadId={threadId} text={text} setText={setText} h5={h5} />
     </div>
@@ -169,19 +178,27 @@ function ChatInput({ threadId, text, setText, h5 }: {
   const view = useThreadView(threadId);
   const store = getThreadStore(threadId);
   const submission = view.submission;
+  const [selectedSkill, setSelectedSkill] = useState<ChatSkill>();
+  useEffect(() => {
+    if (submission?.phase === "rejected" && !text) {
+      setText(submission.text);
+      setSelectedSkill(submission.selectedSkill ? { ...submission.selectedSkill, description: "" } : undefined);
+    }
+  }, [submission?.requestId, submission?.phase]);
   const send = async (message: string, retry = false) => {
     if (!message.trim()) return;
-    const command = retry ? store.retrySubmission() : store.beginSubmission(message);
+    const command = retry ? store.retrySubmission() : store.beginSubmission(message, selectedSkill);
     if (!command) return;
-    setText("");
+    setText(""); setSelectedSkill(undefined);
     try {
       const response = await apiFetch(`/api/sessions/${encodeURIComponent(threadId)}/turns`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: command.requestId, message: command.text }),
+        body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill }),
         signal: AbortSignal.timeout(15000),
       });
-      if (response.status === 400) {
-        store.rejected(command.requestId, "消息未被接收，请修改后重新发送"); setText(command.text); return;
+      if (response.status === 400 || response.status === 409) {
+        store.rejected(command.requestId, "消息未被接收，请修改后重新发送"); setText(command.text);
+        setSelectedSkill(command.selectedSkill ? { ...command.selectedSkill, description: "" } : undefined); return;
       }
       if (!response.ok) throw new Error("尚未确认任务接收结果，请使用同一请求重试");
       const receipt = await response.json() as { commandId?: string; turnId?: string };
@@ -216,15 +233,8 @@ function ChatInput({ threadId, text, setText, h5 }: {
             <ArrowUp size={20} aria-hidden />
           </button>
         </form>
-      ) : <div className="composer-shell">
-        <CopilotChatInput
-          value={text}
-          onChange={setText}
-          onSubmitMessage={value => void send(value)}
-          sendButton={{ disabled: view.submissionBlocked, "aria-label": "发送消息" }}
-          textArea={{ disabled: view.submissionBlocked, placeholder: "输入消息，回车发送…" }}
-        />
-      </div>}
+      ) : <ChatComposer text={text} setText={setText} disabled={view.submissionBlocked}
+        selected={selectedSkill} onSelect={setSelectedSkill} onSend={() => void send(text)} />}
     </div>
   );
 }

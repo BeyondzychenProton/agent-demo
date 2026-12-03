@@ -15,6 +15,9 @@ public interface ReadModelPersistenceService {
     /** 读取原始条目载荷。 */
     String raw(String thread, String id);
 
+    /** 有界批量读取原始条目载荷。 */
+    List<String> raws(String thread, List<String> ids);
+
     /** 读取当前版本条目的排序键。 */
     Long order(String thread, String id);
 

@@ -21,25 +21,35 @@ public class AuthSessionServiceImpl implements AuthSessionService {
     private final AuthSessionMapper mapper;
     private final Duration absoluteTtl;
     private final Duration renewInterval;
+    private final Duration sessionTtl;
 
     public AuthSessionServiceImpl(
             AuthSessionMapper mapper,
             @Value("${chat.auth.absolute-ttl:7d}") Duration absoluteTtl,
-            @Value("${chat.auth.renew-interval:1d}") Duration renewInterval) {
+            @Value("${chat.auth.renew-interval:1d}") Duration renewInterval,
+            @Value("${chat.auth.session-ttl:8h}") Duration sessionTtl) {
         this.mapper = mapper;
         this.absoluteTtl = absoluteTtl;
         this.renewInterval = renewInterval;
+        this.sessionTtl = sessionTtl;
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public CreatedSession create(long userId) {
+        return create(userId, true);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public CreatedSession create(long userId, boolean rememberMe) {
         LocalDateTime now = DbTimes.now();
         String rawToken = UUID.randomUUID().toString().replace("-", "") + UUID.randomUUID().toString().replace("-", "");
         AuthSessionBean row = new AuthSessionBean();
         row.setUserId(userId);
         row.setTokenHash(TokenHasher.sha256(rawToken));
-        row.setExpiresAt(now.plus(absoluteTtl));
+        row.setExpiresAt(now.plus(rememberMe ? absoluteTtl : sessionTtl));
+        row.setRememberMe(rememberMe);
         row.setRenewedAt(now);
         mapper.insert(row);
         return new CreatedSession(rawToken, row);

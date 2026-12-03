@@ -16,10 +16,10 @@ export interface HitlBlock {
   requestId: string;
   askPrompt: string;
   payload?: unknown;
-  decision: "approved" | "rejected" | null;
+  decision: "approved" | "rejected" | "selected" | null;
   decideAt?: string;
   auditRef?: string;
-  interactionStatus?: "pending" | "processing" | "approved" | "rejected" | "cancelled" | "reconciling";
+  interactionStatus?: "pending" | "processing" | "approved" | "rejected" | "selected" | "cancelled" | "reconciling";
   reason?: string;
   commandId?: string;
   continuationRunId?: string;

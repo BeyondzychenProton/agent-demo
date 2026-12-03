@@ -16,6 +16,7 @@ export interface ProjectionStatus {
   commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
 }
 export interface Submission {
+  selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
   commandId?: string; turnId?: string; error?: string;
 }
@@ -25,13 +26,14 @@ interface Page {
 }
 interface Response { page: Page; status: ProjectionStatus }
 export interface ThreadState {
+  rewriting?: boolean;
   items: ViewItem[]; status?: ProjectionStatus; loading: boolean; error?: string;
   hasMore: boolean; fetching: boolean; trimmed: boolean;
   submission?: Submission;
 }
 
 export function submissionBlocked(state: ThreadState) {
-  return state.loading || !state.status || state.status.syncState !== "ready" || !!state.status.busy
+  return !!state.rewriting || state.loading || !state.status || state.status.syncState !== "ready" || !!state.status.busy
     || !!state.status.activeRun || (state.status.pendingCount > 0)
     || !!(state.submission && !["completed", "rejected"].includes(state.submission.phase));
 }
@@ -106,9 +108,10 @@ class ThreadStore {
       } else if (command) {
         const confirmed = this.state.items.some(entry => entry.item.kind === "message" && entry.item.role === "user"
           && entry.item.turnId === command.turnId);
-        this.state = { ...this.state, submission: confirmed ? undefined : { ...submission,
+        const failed = command.status === "failed" || command.status === "rejected";
+        this.state = { ...this.state, submission: confirmed && !failed ? undefined : { ...submission,
           commandId: command.commandId, turnId: command.turnId,
-          phase: command.status === "rejected" ? "rejected" : "completed", error: command.reason } };
+          phase: failed ? "rejected" : "completed", error: failed ? (command.reason ?? "本次处理未完成，请调整消息或重新选择技能后发送") : undefined } };
       }
     }
     if (typeof sessionStorage !== "undefined") {
@@ -122,10 +125,11 @@ class ThreadStore {
   }
 
   /** 同步取得提交锁，拦截同一帧内的连按；锁直到任务终态，而非 HTTP 回执。 */
-  beginSubmission(text: string): Submission | undefined {
+  setRewriting = (rewriting: boolean) => this.publish({ rewriting });
+  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"]): Submission | undefined {
     if (submissionBlocked(this.state)) return;
     this.readingHistory = false;
-    const submission: Submission = { requestId: crypto.randomUUID(), text, phase: "sending" };
+    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, phase: "sending" };
     this.publish({ submission }); return submission;
   }
   retrySubmission(): Submission | undefined {

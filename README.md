@@ -61,6 +61,7 @@ CopilotKit 保留输入组件和线程目录；默认消息展示使用 v2 读�
 
 - JDK 21、Maven、Node.js 与 npm。
 - MySQL 表结构按仓库的 `ag-ui/src/main/resources/db/mysql/V*.sql` 核对并手动迁移；迁移脚本存在不表示当前数据库已应用。应用不自动创建业务表。
+- 聊天改版新增 `V20__chat_answer_actions.sql`，保存回答版本与赞踩反馈；上线前在目标库核对并应用。重写只改变展示，后续对话仍使用原会话记录，不重新执行工具。附件与语音未接入。
 - 配置 `spring.datasource.*`、`chat.api-key`、`chat.base-url`、`chat.model`、`chat.workspace`；本地凭证放入未跟踪的本地配置或环境变量。
 - 使用 MCP 时配置 `mcp.endpoint`、`mcp.app-key`、`mcp.secret` 和 `mcp.discovery-phone`。发现手机号仅用于目录发现，实际业务调用使用当前登录用户身份。
 
@@ -115,3 +116,14 @@ Playwright 配置启动临时日志、独立 H2 和脚本模型服务。测试�
 - [当前架构、六项改进与验收边界](docs/superpowers/specs/2026-11-30-current-architecture.md)
 - `docs/superpowers/specs/`：对应日期的功能决策和验收记录，不能单凭旧文档推断当前实现。
 - `docs/learning/`、`docs/integration/`：学习与对接资料；部分早期内容保留旧接口和路径，使用前与当前源码核对。
+
+
+会话分享新增 `V21__chat_share.sql`（含中文表/字段注释），需按现有手动迁移流程应用。分享链接允许免登录只读查看；创建、更新和停止仍需登录。部署时将 `/share/` 转发到应用后端，使用接收方可访问的域名；本机 `localhost` 链接只能用于本地验证。分享快照不自动追加后续消息；更新轮换链接，停止或从目录删除会话后原链接失效。
+
+登录页使用手机号、密码和图形验证码，不提供二维码入口。上线前须手动执行 `ag-ui/src/main/resources/db/mysql/V22__login_captcha_remember.sql`（先确认 V5 已应用，V22 的 ALTER 仅执行一次），再同步更新前后端。当前代码中的 V5 建表启动器不会升级已有表，也不会自动执行 V22；未迁移的数据库不能直接运行新版登录链路。
+
+`GET /api/auth/captcha` 返回编号、PNG 图片和 120 秒有效期；刷新可传 `previousId` 撤销旧码。`POST /api/auth/login` 新增必填 `captchaId`、`captchaCode` 和可选 `rememberMe`（默认 false）。验证码错误、过期、已消费或缺失均拒绝登录，每次尝试消费一次，密码错误也需刷新；答案仅保存摘要，验证码存储支持多实例共享。旧的手机号密码调用方需同时适配验证码。
+
+“记住我”勾选后使用持久 Cookie，绝对有效期沿用 `chat.auth.absolute-ttl=7d`；不勾选使用会话 Cookie，服务端最长 `chat.auth.session-ttl=8h`。续写 Cookie 不延长绝对过期时间，也不把会话 Cookie 转成持久 Cookie。浏览器的会话恢复设置可能恢复会话 Cookie，服务端 8 小时上限仍有效。前端不保存密码；退出成功撤销服务端会话并清除当前对话选择，失败则保留页面并提示重试。
+
+侧栏账户区仅保留齿轮按钮：菜单提供“切换深色模式／切换浅色模式”和“退出登录”，管理员额外显示“管理界面”。主题偏好保存到当前浏览器，刷新及退出后的登录页继续使用所选主题；切换不重置当前会话或输入草稿。深色样式覆盖 PC 聊天、过程详情、技能列表、账户和会话菜单、确认弹窗及分享提示，管理端和 H5 保持各自配色。分享成功显示顶部居中的“对话链接已复制”轻提示，3 秒自动消失。

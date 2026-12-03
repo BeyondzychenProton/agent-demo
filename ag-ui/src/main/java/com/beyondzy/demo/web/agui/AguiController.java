@@ -26,7 +26,7 @@ import reactor.core.publisher.Mono;
  * CopilotKit / AG-UI 协议面（薄外壳）。
  *
  * <p>只实现最小聊天所需端点：info 探测、线程列表/创建、历史消息、connect 握手、run 流式。
- * 线程的重命名/归档/删除仍只回显成功；真正的数据权威是 SessionLog。
+ * 名称和侧栏状态独立持久化；执行数据权威仍是 SessionLog，归档保留兼容回显。
  * 原有 /api 最小闭环接口保持不变，两套接口并存。
  */
 @Tag(name = "AG-UI", description = "CopilotKit 协议的薄外壳")
@@ -79,6 +79,7 @@ public final class AguiController {
         return AuthRequests.call(() -> {
             try { return agui.renameThread(id, body == null ? Map.of() : body); }
             catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
+            catch (IllegalStateException error) { throw new ResponseStatusException(HttpStatus.CONFLICT, error.getMessage(), error); }
         });
     }
 
@@ -90,11 +91,15 @@ public final class AguiController {
         return AuthRequests.call(() -> agui.noopThread(id, body == null ? Map.of() : body));
     }
 
-    /** DELETE /agui/run/threads/{id}：删除（不删日志，仅回显成功）。 */
+    /** DELETE /agui/run/threads/{id}：从当前用户目录移除，保留原始执行记录。 */
     @DeleteMapping("/threads/{id}")
     @Operation(summary = "删除线程")
     public Mono<Map<String, Object>> deleteThread(@PathVariable String id) {
-        return AuthRequests.call(() -> Map.of("deleted", true, "threadId", id));
+        return AuthRequests.call(() -> {
+            try { return agui.deleteThread(id); }
+            catch (IllegalArgumentException error) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, error.getMessage(), error); }
+            catch (IllegalStateException error) { throw new ResponseStatusException(HttpStatus.CONFLICT, error.getMessage(), error); }
+        });
     }
 
     /** GET /agui/run/threads/{id}/messages：历史消息。 */

@@ -21,12 +21,21 @@ export async function fetchMe(): Promise<AuthUser | null> {
   return parseJson<AuthUser>(response);
 }
 
-export async function login(phone: string, password: string): Promise<AuthUser> {
+export type LoginCaptcha = { id: string; image: string; expiresInSeconds: number };
+
+export async function fetchCaptcha(previousId?: string, signal?: AbortSignal): Promise<LoginCaptcha> {
+  const query = previousId ? `?previousId=${encodeURIComponent(previousId)}` : "";
+  const response = await fetch(`/api/auth/captcha${query}`, { credentials: "include", cache: "no-store", signal });
+  if (!response.ok) throw new Error("验证码加载失败，请点击重试");
+  return parseJson<LoginCaptcha>(response);
+}
+
+export async function login(phone: string, password: string, captchaId: string, captchaCode: string, rememberMe: boolean): Promise<AuthUser> {
   const response = await fetch("/api/auth/login", {
     method: "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone, password }),
+    body: JSON.stringify({ phone, password, captchaId, captchaCode, rememberMe }),
   });
   if (response.status === 401) throw new Error("手机号或密码错误");
   if (!response.ok) {
@@ -37,7 +46,8 @@ export async function login(phone: string, password: string): Promise<AuthUser> 
 }
 
 export async function logout(): Promise<void> {
-  await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+  const response = await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+  if (!response.ok && response.status !== 401) throw new Error("退出登录失败，请重试");
 }
 
 /** 带 Cookie 的 fetch；401 时抛出 AuthExpiredError。 */

@@ -52,8 +52,8 @@ test("窄屏可发送且会话切换后旧响应不能覆盖新会话", async ({
     await new Promise(resolve => setTimeout(resolve, 500)); await route.continue();
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "新会话", exact: true }).click();
-  await expect(page.getByPlaceholder("输入消息，回车发送…")).toBeVisible();
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await expect(page.getByPlaceholder("向海豚提问，或按@调用技能")).toBeVisible();
   await expect(page.getByText("发送一条消息，开始会话。", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "展开正文", exact: false })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -64,7 +64,7 @@ test("新会话发送和审批答复跟随增量更新", async ({ page }) => {
   const thread = "browser-" + Date.now();
   await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
   await page.goto("/");
-  const input = page.getByPlaceholder("输入消息，回车发送…");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await expect(input).toBeVisible({ timeout: 30000 });
   await input.fill("请写入审批测试笔记"); await input.press("Enter");
   const bar = page.getByRole("region", { name: "审批", exact: true });

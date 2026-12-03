@@ -72,6 +72,7 @@ public class SessionTokenAuthenticationManager implements ReactiveAuthentication
             org.springframework.web.server.ServerWebExchange exchange, AuthOutcome outcome) {
         if (outcome == null || !outcome.validated().renewed()) return;
         cookies.write(exchange.getResponse(), outcome.rawToken(),
-                sessions.remainingMaxAgeSeconds(outcome.validated().row()));
+                Boolean.FALSE.equals(outcome.validated().row().getRememberMe()) ? -1
+                        : sessions.remainingMaxAgeSeconds(outcome.validated().row()));
     }
 }

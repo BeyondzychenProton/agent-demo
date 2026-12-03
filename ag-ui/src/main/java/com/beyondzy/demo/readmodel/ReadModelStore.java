@@ -69,6 +69,10 @@ public final class ReadModelStore implements AutoCloseable {
         return payload == null ? null : decode(payload, ChatItems.Item.class);
     }
 
+    public synchronized List<ChatItems.Item> raws(String thread, List<String> ids) {
+        return persistence.raws(thread, ids).stream().map(payload -> decode(payload, ChatItems.Item.class)).toList();
+    }
+
     public synchronized Long order(String thread, String id) {
         return persistence.order(thread, id);
     }

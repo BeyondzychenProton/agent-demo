@@ -1,6 +1,7 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CopilotChatAssistantMessage } from "@copilotkit/react-core/v2";
+import { AnswerActionsProvider, AssistantAnswer } from "@/components/chat/AnswerActions";
 import { SoftMessageBubble } from "@/components/chat/SoftMessageBubble";
 import { groupTranscriptRows, type TranscriptRow } from "@/components/chat/groupTranscriptRows";
 import { messageChrome } from "@/components/chat/messageChrome";
@@ -8,6 +9,8 @@ import { ProcessGroup } from "@/components/chat/ProcessGroup";
 import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollow";
 import { ToolCardView } from "@/components/ToolCardView";
 import { useThreadView, type ViewItem } from "@/readmodel/threadStore";
+
+const ProcessDisclosures = createContext(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
 
 /** 两个展示面消费同一个状态仓库；只挂载视口附近的动态高度消息行。 */
 export function WindowedTranscript({ threadId, diagnostic = false, emptyState }: {
@@ -29,6 +32,11 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     overscan: 4, getItemKey: index => rowKey(rows[index]!),
   });
   const totalHeight = virtual.getTotalSize();
+  const disclosures = useRef(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
+  const visibleMessages = virtual.getVirtualItems().flatMap(row => {
+    const value = rows[row.index];
+    return value?.kind === "item" && value.entry.item.kind === "message" && value.entry.item.role === "assistant" && !value.entry.item.partial ? [value.entry.item.messageId] : [];
+  });
   const tail = view.items.length ? view.items[view.items.length - 1] : undefined;
   const tailVersion = tail?.contentVersion ?? 0;
   useEffect(() => {
@@ -73,11 +81,11 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
       return () => cancelAnimationFrame(frame);
     }
   }, [rows, view.fetching, virtual, totalHeight, tailVersion]);
-  return <div className="flex h-full min-h-0 flex-col gap-1">
+  return <ProcessDisclosures.Provider value={disclosures.current}><AnswerActionsProvider threadId={threadId} messageIds={visibleMessages}><div className="flex h-full min-h-0 flex-col gap-1">
     {!showWelcome && <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
       {view.hasMore && <button onClick={() => void load()} disabled={view.fetching} className="underline underline-offset-2">{view.fetching ? "加载中…" : "加载更早"}</button>}
-      <span>{view.status?.activeRun ? "正在执行" : view.status?.syncState === "syncing" ? "正在同步" : "已同步"}</span>
-      {view.trimmed && <span>已释放远处历史，可重新加载</span>}
+      {view.status?.activeRun && <span>正在执行</span>}
+      {view.trimmed && <span>更早的消息可重新加载</span>}
     </div>}
     {diagnostic && <p className="break-all font-mono text-[10px] text-muted-foreground">
       执行水位 {view.status?.execSeq ?? 0} / 输入水位 {view.status?.inboxSeq ?? 0} / 展示版本 {view.status?.revision ?? 0}
@@ -106,7 +114,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
         </div>)}
       </div>
     </div>
-  </div>;
+  </div></AnswerActionsProvider></ProcessDisclosures.Provider>;
 }
 
 function rowKey(row: TranscriptRow): string {
@@ -118,11 +126,14 @@ const TranscriptRowView = memo(function TranscriptRowView({
 }: {
   row: TranscriptRow; threadId: string; onChanged: () => Promise<void>;
 }) {
+  const disclosures = useContext(ProcessDisclosures);
   if (row.kind === "item") {
     return <TranscriptItem entry={row.entry} threadId={threadId} onChanged={onChanged} />;
   }
   return (
     <ProcessGroup
+      saved={disclosures.get(row.key)}
+      onDisclosure={state => disclosures.set(row.key, state)}
       title={row.title}
       closed={row.closed}
       activity={row.activity}
@@ -150,6 +161,13 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
         <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
     </div>;
   }
+  if (item.role === "assistant") return <>
+    <AssistantAnswer entry={entry}>{text => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+      {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
+        : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+    </SoftMessageBubble>}</AssistantAnswer>
+    {Object.entries(entry.details).map(([field, detail]) => <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
+  </>;
   const chrome = messageChrome({ role: item.role, partial: item.partial, localPhase: entry.localPhase });
   return (
     <div>

@@ -68,6 +68,11 @@ public final class ChatSessions implements AutoCloseable {
     private final ThreadCatalog catalog;
     private final DisplayViewStore displayViews;
     private final ProjectionService projection;
+    private final VersionedSkillRepository chatSkills;
+    private final Model model;
+    public Model model() { return model; }
+    private final java.util.Set<String> rewriting = new java.util.HashSet<>();
+    public record SkillOption(String name, String description, String contentHash) {}
 
     public ProjectionService projection() { return projection; }
     private final java.util.concurrent.atomic.LongAdder viewIndexHits = new java.util.concurrent.atomic.LongAdder();
@@ -191,6 +196,8 @@ public final class ChatSessions implements AutoCloseable {
         if (readModelPersistence == null)
             throw new IllegalArgumentException("ChatSessions 需要读模型持久化服务");
         modelName = model.getModelName();
+        this.model = model;
+        chatSkills = skillRepository instanceof VersionedSkillRepository v ? v : null;
         this.defaultUserId = userId;
         this.agentSessions = agentSessionService;
         // 未指定外部日志后端时，使用官方 WorkspaceSessionLogStore，并按用户分桶。
@@ -204,6 +211,7 @@ public final class ChatSessions implements AutoCloseable {
         // 时钟用于将会议中的相对日期转换为绝对时间。
         Toolkit toolkit = new Toolkit();
         toolkit.registerTool(new ClockTools());
+        toolkit.registerTool(new com.beyondzy.demo.tools.UserChoiceTools());
         if (users != null) toolkit.registerAgentTool(new CurrentUserTool(users));
         List<McpServer> servers = mcpServers == null ? List.of() : mcpServers;
         List<McpBoundTool> mcpTools = new ArrayList<>();
@@ -226,7 +234,7 @@ public final class ChatSessions implements AutoCloseable {
                         .agentId(AGENT)
                         .model(model)
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
-                                skillRepository instanceof VersionedSkillRepository versioned ? versioned : null))
+                                chatSkills, this::selectedSkillMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
@@ -284,6 +292,8 @@ public final class ChatSessions implements AutoCloseable {
      */
     private static PermissionContextState approvalPermissions(List<McpBoundTool> mcpTools) {
         var rules = PermissionContextState.builder()
+                .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.NAME, new PermissionRule(
+                        com.beyondzy.demo.tools.UserChoiceTools.NAME, null, PermissionBehavior.ALLOW, "用户业务选择"))
                 .addAllowRule("get_current_user", new PermissionRule(
                         "get_current_user", null, PermissionBehavior.ALLOW, "读取当前登录用户"))
                 .addAllowRule("get_current_time", new PermissionRule(
@@ -308,7 +318,9 @@ public final class ChatSessions implements AutoCloseable {
      * 未挂上本地 MCP 时保持原提示词。工具真正挂上之后才补充确认和失败说明。
      */
     public static String systemPrompt(boolean mcpTools) {
-        String base = "你是一个简洁的聊天助手，始终用与用户相同的语言回复。不要编造工具返回的数据。";
+        String base = "你是一个简洁的聊天助手，始终用与用户相同的语言回复。不要编造工具返回的数据。"
+                + "缺少普通信息时直接聊天提问并结束本轮，用户补充后继续办理，不要重复询问已知信息。"
+                + "需要用户选择有限方案或确认对象时，调用 request_user_choice；选项必须有唯一id和label。用户选择不替代写工具审批。";
         if (!mcpTools) return base;
         return base
                 + "已挂载满天星会议工具。根据当前可用工具的描述和参数选择适合的能力，不要猜测工具名称或参数。"
@@ -391,12 +403,70 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     public ThreadCatalog.Page threads(int limit, String cursor) {
-        var page = catalog.page(limit, cursor);
+        var page = catalog.page(limit, cursor, sidebar());
         return new ThreadCatalog.Page(page.threads().stream().map(this::withCustomTitle).toList(), page.nextCursor());
     }
 
     public ThreadCatalog.Summary thread(String id) {
-        return withCustomTitle(catalog.get(id));
+        var preferences = sidebar();
+        if (preferences.hidden().contains(id)) return null;
+        var summary = withCustomTitle(catalog.get(id));
+        return summary == null ? null : new ThreadCatalog.Summary(summary.id(), summary.title(), summary.createdAt(), summary.updatedAt(), summary.seq(), summary.named(), preferences.pinned().contains(id));
+    }
+
+    private AgentSessionService.Sidebar sidebar() {
+        if (agentSessions == null) return AgentSessionService.Sidebar.empty();
+        var value = agentSessions.sidebar(Long.parseLong(activeUserId()), AGENT);
+        return value == null ? AgentSessionService.Sidebar.empty() : value;
+    }
+
+    public java.util.Set<String> pinnedThreads() { return sidebar().pinned(); }
+
+    public record SharedMessage(String role, String text) {}
+    public record ShareSnapshot(String title, long seq, List<SharedMessage> messages) {}
+
+    /** 只导出已提交的用户问题和最终回答，禁止混入系统指令、工具结果或流式草稿。 */
+    public synchronized ShareSnapshot shareSnapshot(String sessionId) {
+        assertAccessible(sessionId);
+        var summary = thread(sessionId);
+        if (summary == null) throw new SessionNotFoundException("会话不存在");
+        var log = log(sessionId); var head = log.head();
+        if (pendingTask(sessionId) != null || head.leaseUntil() > System.currentTimeMillis()
+                || !snapshot(sessionId).pending().isEmpty() || rewriting.contains(activeUserId() + ":" + sessionId))
+            throw new IllegalStateException("请先完成当前对话中的任务，再分享");
+        var messages = new java.util.LinkedHashMap<String, SharedMessage>();
+        int size = 0;
+        for (var event : log.scan(0, head.seq())) {
+            if (!java.util.Set.of("message/user", "turn/output").contains(event.type()) || event.data().get("message") == null) continue;
+            var msg = io.agentscope.core.util.JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
+            if (!(event.type().equals("message/user") && msg.getRole() == MsgRole.USER
+                    || event.type().equals("turn/output") && msg.getRole() == MsgRole.ASSISTANT)) continue;
+            String text = msg.getTextContent(); if (text.isBlank()) continue;
+            size += text.length();
+            if (size > 1000000 || messages.size() >= 2000) throw new IllegalArgumentException("对话过长，暂不支持完整分享");
+            messages.put(msg.getId(), new SharedMessage(msg.getRole() == MsgRole.USER ? "user" : "assistant", text));
+        }
+        if (messages.isEmpty()) throw new IllegalArgumentException("暂无可分享的对话正文");
+        if (head.seq() != log.head().seq()) throw new IllegalStateException("对话已变化，请重新预览");
+        return new ShareSnapshot(summary.title(), head.seq(), List.copyOf(messages.values()));
+    }
+
+    public ThreadCatalog.Summary pinThread(String sessionId, boolean pinned) {
+        assertAccessible(sessionId);
+        if (thread(sessionId) == null || agentSessions == null) throw new SessionNotFoundException("会话不存在");
+        agentSessions.pin(Long.parseLong(activeUserId()), AGENT, sessionId, pinned);
+        return thread(sessionId);
+    }
+
+    /** 删除只隐藏用户目录，不清除执行日志；运行中的任务须先结束。 */
+    public synchronized void hideThread(String sessionId) {
+        assertAccessible(sessionId);
+        if (sidebar().hidden().contains(sessionId)) return;
+        if (thread(sessionId) == null || agentSessions == null) throw new SessionNotFoundException("会话不存在");
+        var state = snapshot(sessionId);
+        if (pendingTask(sessionId) != null || state.activeRun() != null || !state.pending().isEmpty()
+                || rewriting.contains(activeUserId() + ":" + sessionId)) throw new IllegalStateException("请先结束当前任务，再删除对话");
+        agentSessions.hide(Long.parseLong(activeUserId()), AGENT, sessionId);
     }
 
     public ThreadCatalog.Summary renameThread(String sessionId, String title) {
@@ -408,14 +478,14 @@ public final class ChatSessions implements AutoCloseable {
         if (summary == null || agentSessions == null)
             throw new SessionNotFoundException("会话不存在");
         agentSessions.rename(Long.parseLong(activeUserId()), AGENT, checkedId, title.strip());
-        return withCustomTitle(summary);
+        return thread(checkedId);
     }
 
     private ThreadCatalog.Summary withCustomTitle(ThreadCatalog.Summary summary) {
         if (summary == null || agentSessions == null) return summary;
         String title = agentSessions.title(Long.parseLong(activeUserId()), AGENT, summary.id());
         if (title == null || title.isBlank()) return summary;
-        return new ThreadCatalog.Summary(summary.id(), title, summary.createdAt(), summary.updatedAt(), summary.seq(), true);
+        return new ThreadCatalog.Summary(summary.id(), title, summary.createdAt(), summary.updatedAt(), summary.seq(), true, summary.pinned());
     }
 
     /** 现算快照：从已提交日志前缀重建消息/卡片视图（大纲 5.4.1，读日志现算，不另存状态）。 */
@@ -509,6 +579,10 @@ public final class ChatSessions implements AutoCloseable {
     /** 审批入口只负责接入：持久接收由 HitlService 转交框架，工具仍由 Harness 调度。 */
     public HitlService.AnswerReceipt answer(String id, String requestId, String decision, String reason) {
         return hitl.answer(session(id(id)), requestId, decision, reason);
+    }
+
+    public HitlService.AnswerReceipt choose(String id, String requestId, String optionId) {
+        return hitl.choose(session(id), requestId, optionId);
     }
     /** 等待阶段取消；仅作用于指定 turn，不删除会话历史。 */
     public Map<String, String> cancelPending(String id, String turnId) {
@@ -672,13 +746,60 @@ public final class ChatSessions implements AutoCloseable {
 
     /** 提交一次新任务：一条用户消息触发一次 run。 */
     public AgentSession.Task submit(String session, String requestId, String text) {
+        return submit(session, requestId, text, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+                                                 com.beyondzy.demo.contract.SelectedChatSkill selected) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
         assertAccessible(checked);
+        if (rewriting.contains(activeUserId() + ":" + checked)) throw new IllegalStateException("正在重写回答，请稍候");
         claim(checked);
+        if (selected != null) {
+            // 已持久接收的同请求按原输入查回；新提交才重新校验当前目录。
+            var option = skillOptions().stream().filter(s -> s.name().equals(selected.name())
+                    && s.contentHash().equals(selected.contentHash())).findFirst();
+            boolean accepted = false;
+            for (var event : log(checked).inbox().scan(0, log(checked).inbox().head().seq()))
+                if (event.type().equals("inbox/accepted") && request.equals(event.payload(SessionInbox.Command.class).id())) accepted = true;
+            if (!accepted && option.isEmpty()) throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
+            var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
+                    .content(io.agentscope.core.message.TextBlock.builder().text(text).build())
+                    .metadata(Map.of("selected_skill_name", selected.name(), "selected_skill_hash", selected.contentHash())).build();
+            return session(checked).submit(request, List.of(message));
+        }
         return session(checked).submit(request, text);
     }
+
+    public List<SkillOption> skillOptions() {
+        return chatSkills == null ? List.of() : chatSkills.capture(AGENT, activeUserId()).skills().stream()
+                .map(s -> new SkillOption(s.getName(), s.getDescription(), VersionedSkillRepository.fingerprint(s))).toList();
+    }
+
+    private Map<String, Object> selectedSkillMetadata(RuntimeContext context) {
+        var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
+        var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
+        if (turn == null) return Map.of();
+        for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
+            if (!event.type().equals("inbox/accepted")) continue;
+            var command = event.payload(SessionInbox.Command.class);
+            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId()))
+                return command.messages().stream().map(Msg::getMetadata)
+                        .filter(m -> m.containsKey("selected_skill_name")).findFirst().orElse(Map.of());
+        }
+        return Map.of();
+    }
+
+    /** 与正常提交串行取得本进程重写资格，调用方在 finally 中释放。 */
+    public synchronized void beginRewrite(String id) {
+        assertAccessible(id);
+        if (pendingTask(id) != null || hitl.interactions(session(id)).values().stream().anyMatch(i -> i.hitl().canRespond()))
+            throw new IllegalStateException("当前任务尚未结束");
+        if (!rewriting.add(activeUserId() + ":" + id)) throw new IllegalStateException("正在重写回答");
+    }
+    public synchronized void endRewrite(String id) { rewriting.remove(activeUserId() + ":" + id); }
 
     /** 持久命令在接收时即有 commandId；runId 允许等调度启动后才生成。 */
     public AgentSession.Task task(String sessionId, String commandId) {

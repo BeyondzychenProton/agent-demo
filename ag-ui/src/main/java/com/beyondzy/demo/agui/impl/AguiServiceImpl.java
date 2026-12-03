@@ -122,9 +122,20 @@ public final class AguiServiceImpl implements AguiService {
     }
 
     public Map<String, Object> renameThread(String threadId, Map<String, Object> request) {
+        if (request.containsKey("pinned")) {
+            if (!(request.get("pinned") instanceof Boolean pinned) || request.containsKey("name"))
+                throw new IllegalArgumentException("每次仅修改名称或置顶状态");
+            return threadInfo(threadId, sessions.pinThread(threadId, pinned));
+        }
         Object value = request.get("name");
         if (!(value instanceof String name)) throw new IllegalArgumentException("会话名称不能为空");
         return threadInfo(threadId, sessions.renameThread(threadId, name));
+    }
+
+    @Override
+    public Map<String, Object> deleteThread(String threadId) {
+        sessions.hideThread(threadId);
+        return Map.of("deleted", true, "threadId", threadId);
     }
 
     /** 把会话摘要转换为 CopilotKit 线程描述。 */
@@ -142,6 +153,7 @@ public final class AguiServiceImpl implements AguiService {
         info.put("name", name);
         info.put("agentId", AGENT_ID);
         info.put("archived", false);
+        info.put("metadata", Map.of("pinned", summary != null && summary.pinned()));
         info.put("createdAt", createdAt);
         info.put("updatedAt", updatedAt);
         info.put("lastRunAt", updatedAt);

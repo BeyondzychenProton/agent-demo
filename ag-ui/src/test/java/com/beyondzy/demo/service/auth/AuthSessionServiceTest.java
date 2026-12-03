@@ -32,7 +32,7 @@ class AuthSessionServiceTest {
     @BeforeEach
     void setUp() {
         mapper = mock(AuthSessionMapper.class);
-        service = new AuthSessionServiceImpl(mapper, Duration.ofDays(7), Duration.ofDays(1));
+        service = new AuthSessionServiceImpl(mapper, Duration.ofDays(7), Duration.ofDays(1), Duration.ofHours(8));
     }
 
     @Test

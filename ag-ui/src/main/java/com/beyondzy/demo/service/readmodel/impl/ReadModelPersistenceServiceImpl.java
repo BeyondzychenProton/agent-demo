@@ -37,6 +37,13 @@ public class ReadModelPersistenceServiceImpl implements ReadModelPersistenceServ
 
     @Override
     @Transactional(readOnly = true)
+    public List<String> raws(String thread, List<String> ids) {
+        if (ids.size() > 40) throw new IllegalArgumentException("一次最多读取40条原始条目");
+        return ids.isEmpty() ? List.of() : mapper.findRaws(thread, ids);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Long order(String thread, String id) {
         return mapper.findCurrentOrder(thread, id);
     }

@@ -19,12 +19,16 @@ import java.util.List;
 
 /** 从 SessionLog 和 Inbox 派生会话目录；已完成会话的展示快照仍保存在 MySQL。 */
 public final class ThreadCatalog {
-    public record Summary(String id, String title, long createdAt, long updatedAt, long seq, boolean named) {}
+    public record Summary(String id, String title, long createdAt, long updatedAt, long seq, boolean named, boolean pinned) {
+        public Summary(String id, String title, long createdAt, long updatedAt, long seq, boolean named) {
+            this(id, title, createdAt, updatedAt, seq, named, false);
+        }
+    }
     public record Page(List<Summary> threads, String nextCursor) {}
     public record DisplayMessage(String id, String role, String text) {}
     public record DisplayTurn(String runId, String status) {}
     public record DisplaySnapshot(long seq, List<DisplayMessage> messages, List<DisplayTurn> turns) {}
-    private record Position(long updatedAt, String id, long expires) {}
+    private record Position(long updatedAt, String id, long expires, boolean pinned) {}
 
     private record Cached(Summary summary, long inboxSeq) {}
 
@@ -107,13 +111,19 @@ public final class ThreadCatalog {
     }
 
     synchronized Page page(int requestedLimit, String cursor) {
+        return page(requestedLimit, cursor, com.beyondzy.demo.service.session.AgentSessionService.Sidebar.empty());
+    }
+
+    synchronized Page page(int requestedLimit, String cursor, com.beyondzy.demo.service.session.AgentSessionService.Sidebar sidebar) {
         int limit = requestedLimit <= 0 ? 20 : Math.min(requestedLimit, 100);
         Position after = decode(cursor);
-        List<Summary> rows = ids.get().stream().map(id -> sync(id, logs.apply(id)))
+        List<Summary> rows = ids.get().stream().filter(id -> !sidebar.hidden().contains(id)).map(id -> sync(id, logs.apply(id)))
                 .filter(java.util.Objects::nonNull)
-                .filter(value -> after == null || value.updatedAt() < after.updatedAt()
-                        || value.updatedAt() == after.updatedAt() && value.id().compareTo(after.id()) < 0)
-                .sorted(Comparator.comparingLong(Summary::updatedAt).reversed()
+                .map(value -> new Summary(value.id(), value.title(), value.createdAt(), value.updatedAt(), value.seq(), value.named(), sidebar.pinned().contains(value.id())))
+                .filter(value -> after == null || after.pinned() && !value.pinned()
+                        || value.pinned() == after.pinned() && (value.updatedAt() < after.updatedAt()
+                        || value.updatedAt() == after.updatedAt() && value.id().compareTo(after.id()) < 0))
+                .sorted(Comparator.comparing(Summary::pinned).reversed().thenComparing(Comparator.comparingLong(Summary::updatedAt).reversed())
                         .thenComparing(Summary::id, Comparator.reverseOrder()))
                 .limit(limit + 1L).toList();
         boolean more = rows.size() > limit;
@@ -151,7 +161,7 @@ public final class ThreadCatalog {
     public static String iso(long epochMillis) { return Instant.ofEpochMilli(epochMillis).toString(); }
 
     private static String encode(Summary value, long expires) {
-        String plain = expires + ":" + value.updatedAt() + ":" + value.id();
+        String plain = expires + ":" + value.updatedAt() + ":" + value.id() + ":" + (value.pinned() ? "1" : "0");
         return Base64.getUrlEncoder().withoutPadding().encodeToString(plain.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -160,12 +170,13 @@ public final class ThreadCatalog {
         try {
             String plain = new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8);
             String[] parts = plain.split(":", -1);
-            if (parts.length != 3) throw new IllegalArgumentException();
+            if (parts.length != 3 && parts.length != 4) throw new IllegalArgumentException();
+            if (parts.length == 4 && !parts[3].matches("[01]")) throw new IllegalArgumentException();
             long expires = Long.parseLong(parts[0]), time = Long.parseLong(parts[1]);
             String id = parts[2];
             if (expires < System.currentTimeMillis() || time < 0 || !id.matches("[A-Za-z0-9_-]{1,80}"))
                 throw new IllegalArgumentException();
-            return new Position(time, id, expires);
+            return new Position(time, id, expires, parts.length == 4 && "1".equals(parts[3]));
         } catch (RuntimeException error) { throw new IllegalArgumentException("非法的会话列表游标", error); }
     }
 }

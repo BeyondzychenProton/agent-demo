@@ -19,7 +19,7 @@ export function ToolCardView({ card }: {
     return (
       <div className="flex h-6 max-w-[92%] items-center text-[13px] leading-6 text-muted-foreground">
         <PauseCircle className="mr-1.5 size-3.5 shrink-0 text-primary" />
-        <span className="shrink-0">等待你确认</span>
+        <span className="shrink-0">{card.name === "request_user_choice" ? "等待你选择" : "等待你确认"}</span>
         <span className="mx-2 size-0.5 shrink-0 rounded-full bg-muted-foreground/70" aria-hidden />
         <span className="min-w-0 truncate">{card.displayTitle}</span>
       </div>
@@ -145,6 +145,7 @@ function stateStatus(state: "preparing" | "running" | "error" | "stopped" | "ok"
 }
 
 function toolTitle(card: ToolCardViewModel): string {
+  if (card.name === "request_user_choice") return "选择方案";
   if (card.name === "web_search") return "网页搜索";
   if (card.name === "web_fetch" || card.name === "fetch_url") return "网页获取";
   if (/bash|shell|command|pwsh|exec/i.test(card.name)) return "运行命令";

@@ -38,11 +38,21 @@ public final class ChatTestDatabase implements AutoCloseable {
     public final JdbcTemplate jdbc;
     public final DisplayIndexService display;
     public final ReadModelPersistenceService readModels;
+    public final com.beyondzy.demo.mapper.chat.ChatAnswerVariantMapper answerVersions;
+    public final com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper answerFeedback;
+    public final com.beyondzy.demo.mapper.chat.ChatShareMapper shares;
+    public final com.beyondzy.demo.service.session.AgentSessionService agentSessions;
 
     public ChatTestDatabase() {
         var source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:chat_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(source);
+        try (var input = getClass().getResourceAsStream("/db/mysql/V3__agent_session.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^--[^\\r\\n]*", "").replaceAll("(?i)\\) ENGINE=InnoDB[^;]*", ")")
+                    .replaceAll("(?i)UNIQUE KEY \\w+\\s*\\(", "UNIQUE (").replaceAll(",\\s*KEY \\w+ \\([^)]*\\)", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
         try (var input = getClass().getResourceAsStream("/db/mysql/V4__session_read_models.sql")) {
             String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
                     .replaceAll("(?m)^--[^\\r\\n]*", "")
@@ -51,12 +61,40 @@ public final class ChatTestDatabase implements AutoCloseable {
                     .replaceAll(",\\s*KEY \\w+ \\([^)]*\\)", "");
             for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
-        var configuration = new Configuration(new Environment("chat-test", new SpringManagedTransactionFactory(), source));
+        try (var input = getClass().getResourceAsStream("/db/mysql/V20__chat_answer_actions.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replaceAll("(?m)^--[^\\r\\n]*", "").replaceAll("(?i)\\) ENGINE=InnoDB[^;]*", ")")
+                    .replaceAll("(?i)UNIQUE KEY \\w+\\s*\\(", "UNIQUE (").replaceAll(",\\s*KEY \\w+ \\([^)]*\\)", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V21__chat_share.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET ascii COLLATE ascii_bin", "")
+                    .replaceAll("(?m)^--[^\\r\\n]*", "").replaceAll("(?i)\\) ENGINE=InnoDB[^;]*", ")")
+                    .replaceAll("(?i)UNIQUE KEY \\w+\\s*\\(", "UNIQUE (");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        var configuration = new com.baomidou.mybatisplus.core.MybatisConfiguration(new Environment("chat-test", new SpringManagedTransactionFactory(), source));
+        var global = new com.baomidou.mybatisplus.core.config.GlobalConfig();
+        global.setBanner(false); global.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());
+        global.setMetaObjectHandler(new com.beyondzy.demo.config.mybatis.MybatisPlusMetaObjectHandler());
+        com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils.setGlobalConfig(configuration, global);
         configuration.setMapUnderscoreToCamelCase(true);
         configuration.addMapper(DisplayMapper.class);
         configuration.addMapper(ReadModelMapper.class);
-        var session = new SqlSessionTemplate(new SqlSessionFactoryBuilder().build(configuration));
+        configuration.addMapper(com.beyondzy.demo.mapper.chat.ChatAnswerVariantMapper.class);
+        configuration.addMapper(com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper.class);
+        configuration.addMapper(com.beyondzy.demo.mapper.chat.ChatShareMapper.class);
+        configuration.addMapper(com.beyondzy.demo.mapper.session.AgentSessionMapper.class);
+        configuration.addMapper(com.beyondzy.demo.mapper.session.SessionObjectMapper.class);
+        var session = new SqlSessionTemplate(new com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder().build(configuration));
+        answerVersions = session.getMapper(com.beyondzy.demo.mapper.chat.ChatAnswerVariantMapper.class);
+        answerFeedback = session.getMapper(com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper.class);
+        shares = session.getMapper(com.beyondzy.demo.mapper.chat.ChatShareMapper.class);
         var tx = new DataSourceTransactionManager(source);
+        agentSessions = new com.beyondzy.demo.service.session.impl.AgentSessionServiceImpl(
+                session.getMapper(com.beyondzy.demo.mapper.session.AgentSessionMapper.class),
+                new com.beyondzy.demo.service.session.impl.SessionObjectServiceImpl(session.getMapper(com.beyondzy.demo.mapper.session.SessionObjectMapper.class)));
         display = proxy(new DisplayIndexServiceImpl(session.getMapper(DisplayMapper.class)), tx);
         readModels = proxy(new ReadModelPersistenceServiceImpl(session.getMapper(ReadModelMapper.class)), tx);
     }
@@ -64,6 +102,11 @@ public final class ChatTestDatabase implements AutoCloseable {
     public ChatSessions sessions(Path workspace, Model model) {
         var logs = new WorkspaceSessionLogStore(new LocalFilesystem(workspace));
         return new ChatSessions(workspace, model, logs, "1", display, readModels, null, List.of(noteTool(workspace)));
+    }
+
+    public ChatSessions sessionsWithDirectory(Path workspace, Model model) {
+        return new ChatSessions(workspace, model, new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),
+                "1", display, readModels, agentSessions, List.of(noteTool(workspace)));
     }
 
     private static McpServer noteTool(Path workspace) {

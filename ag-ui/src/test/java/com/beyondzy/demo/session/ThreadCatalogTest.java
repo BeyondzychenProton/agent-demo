@@ -37,6 +37,13 @@ final class ThreadCatalogTest {
         assertEquals("second", firstPage.threads().getFirst().id());
         assertNotNull(firstPage.nextCursor());
         assertEquals("first", catalog.page(1, firstPage.nextCursor()).threads().getFirst().id());
+        var pinned = new com.beyondzy.demo.service.session.AgentSessionService.Sidebar(java.util.Set.of("first"), java.util.Set.of());
+        var pinnedPage = catalog.page(1, null, pinned);
+        assertEquals("first", pinnedPage.threads().getFirst().id());
+        assertTrue(pinnedPage.threads().getFirst().pinned());
+        assertEquals("second", catalog.page(1, pinnedPage.nextCursor(), pinned).threads().getFirst().id());
+        var hidden = new com.beyondzy.demo.service.session.AgentSessionService.Sidebar(java.util.Set.of(), java.util.Set.of("second"));
+        assertEquals(List.of("first"), catalog.page(20, null, hidden).threads().stream().map(ThreadCatalog.Summary::id).toList());
         assertThrows(IllegalArgumentException.class, () -> catalog.page(1, "bad"));
 
         var reopened = new ThreadCatalog(() -> ids, logs::get, null);

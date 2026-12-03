@@ -1,0 +1,107 @@
+/* 用户端主题同时覆盖挂在 body 下的菜单/弹窗，不改管理端或 H5 的配色。 */
+:is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice) {
+  --background: #f7f9fc;
+  --card: #fff;
+  --card-foreground: #283347;
+  --primary: #4968f4;
+  --primary-foreground: #fff;
+  --border: #e1e7f0;
+  --foreground: #283347;
+  --muted-foreground: #718098;
+  --chat-surface: #fff;
+  --chat-sidebar: #f2f5fb;
+  --chat-text-secondary: #526175;
+  --chat-hover: #edf1f8;
+  --chat-selected: #eef2ff;
+  --chat-link: #4968f4;
+  --chat-warning: #a35035;
+  --chat-overlay: #17243c45;
+  color-scheme: light;
+}
+
+html[data-user-theme="dark"]:not([data-view="h5"]) :is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice) {
+  --background: #191c23;
+  --card: #232832;
+  --card-foreground: #e6e9ef;
+  --popover: #232832;
+  --popover-foreground: #e6e9ef;
+  --primary: #4968f4;
+  --primary-foreground: #fff;
+  --secondary: #2c3648;
+  --secondary-foreground: #e6e9ef;
+  --muted: #242a35;
+  --muted-foreground: #a0aabb;
+  --accent: #2b3342;
+  --accent-foreground: #e6e9ef;
+  --border: #363e4d;
+  --input: #363e4d;
+  --ring: #819bff;
+  --foreground: #e6e9ef;
+  --destructive: #ff929b;
+  --chat-surface: #232832;
+  --chat-sidebar: #12151c;
+  --chat-text-secondary: #b6c0d0;
+  --chat-hover: #2b3342;
+  --chat-selected: #29364e;
+  --chat-link: #98adff;
+  --chat-warning: #efc184;
+  --chat-overlay: #07090db3;
+  color-scheme: dark;
+}
+
+html[data-user-theme="dark"]:not([data-view="h5"]) body:not(:has(.admin-app, .h5-shell)) { background: #191c23; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell { scrollbar-color: #4b5567 #191c23; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-main > header { background: #1b1f28; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-thread-row.is-active { background: #2c3648; color: #e6e9ef; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-new-thread { --primary: #2d3d68; --primary-foreground: #dbe4ff; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-new-thread:hover { --primary: #374b7f; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .dsh-io-card { background: var(--card); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .dsh-io-text { color: var(--foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .dsh-io-text[data-error] { color: var(--destructive); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .dsh-shimmer-sweep { color: #e0e8ff; }
+html[data-user-theme="dark"]:not([data-view="h5"]) :is(.pc-chat-shell, .chat-dialog-overlay) :is(.text-amber-700, .text-amber-800\/70) { color: var(--chat-warning); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell :is(.text-red-700, .text-red-600) { color: var(--destructive); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .text-emerald-700 { color: #8ed9b5; }
+html[data-user-theme="dark"]:not([data-view="h5"]) :is(.pc-chat-shell, .chat-dialog-overlay) ::selection { background: #3e5285; color: #fff; }
+
+/* CopilotKit 内层容器须继承页面令牌，避免其默认黑白主题覆盖发送按钮等元素。 */
+html[data-user-theme] .pc-chat-shell [data-copilotkit] {
+  --background: inherit;
+  --foreground: inherit;
+  --card: inherit;
+  --card-foreground: inherit;
+  --popover: inherit;
+  --popover-foreground: inherit;
+  --primary: inherit;
+  --primary-foreground: inherit;
+  --secondary: inherit;
+  --secondary-foreground: inherit;
+  --muted: inherit;
+  --muted-foreground: inherit;
+  --accent: inherit;
+  --accent-foreground: inherit;
+  --destructive: inherit;
+  --border: inherit;
+  --input: inherit;
+  --ring: inherit;
+}
+
+/* Streamdown 提供 Shiki 双主题令牌；显式应用深色值，覆盖其行内浅色高亮。 */
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript pre { background: var(--card) !important; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript pre [style*="--shiki-dark"] { color: var(--shiki-dark) !important; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript :is(a) { color: var(--chat-link); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript :is(blockquote, th, td, hr) { border-color: var(--border); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript :is(th, blockquote) { background: var(--card); color: var(--foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .pc-chat-shell .chat-transcript :not(pre) > code { background: var(--card); color: #c4d0ff; }
+
+/* 退出后的登录/首次改密继续使用当前主题，验证码图片保持原始颜色以保证辨识度。 */
+html[data-user-theme="dark"]:not([data-view="h5"]) :is(.login-screen, .auth-screen) { background: var(--background); color: var(--foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-decoration-blue { background: #24304c; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-decoration-mint { background: #1c3338; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-card { background: var(--card); border-color: var(--border); box-shadow: 0 12px 40px #0003; }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-card input:not([type="checkbox"]) { background: var(--background); border-color: var(--border); color: var(--foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-card input:not([type="checkbox"]):focus { background: #1d222e; border-color: var(--chat-link); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-screen :is(.login-brand p, .login-field, .login-remember) { color: var(--chat-text-secondary); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-screen :is(.login-description, .login-password button, .login-help, .login-remember span, .login-footer) { color: var(--muted-foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-card input::placeholder { color: var(--muted-foreground); }
+html[data-user-theme="dark"]:not([data-view="h5"]) .login-error { color: var(--destructive); }

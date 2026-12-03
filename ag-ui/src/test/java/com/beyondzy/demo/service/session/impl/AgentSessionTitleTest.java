@@ -12,6 +12,25 @@ import org.junit.jupiter.api.Test;
 
 class AgentSessionTitleTest {
     @Test
+    void sidebarSurvivesReopeningAndHidingDoesNotChangeTitlesOrOtherUsers() {
+        var objects = new MemoryObjects();
+        var service = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);
+        service.rename(1, "agent", "session", "原名称");
+        service.pin(1, "agent", "session", true);
+        service.pin(1, "agent", "other", true);
+        var reopened = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);
+        assertEquals(java.util.Set.of("session", "other"), reopened.sidebar(1, "agent").pinned());
+        reopened.pin(1, "agent", "other", false);
+        reopened.hide(1, "agent", "session");
+        reopened.hide(1, "agent", "session");
+        assertTrue(service.sidebar(1, "agent").pinned().isEmpty());
+        assertEquals(java.util.Set.of("session"), service.sidebar(1, "agent").hidden());
+        assertEquals("原名称", service.title(1, "agent", "session"));
+        assertEquals(com.beyondzy.demo.service.session.AgentSessionService.Sidebar.empty(), service.sidebar(2, "agent"));
+        assertThrows(IllegalArgumentException.class, () -> reopened.pin(1, "agent", "session", true));
+    }
+
+    @Test
     void storesAndReplacesTitlesIndependentlyForEachUser() {
         var objects = new MemoryObjects();
         var service = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);

@@ -93,6 +93,7 @@ class ProjectionTickUserContextTest {
             return row;
         }
         @Override public String raw(String thread, String id) { return null; }
+        @Override public List<String> raws(String thread, List<String> ids) { return List.of(); }
         @Override public Long order(String thread, String id) { return null; }
         @Override public long maxOrder(String thread) { return 0; }
         @Override public List<String> pending(String thread, long after, int limit) { return List.of(); }

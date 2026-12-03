@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -49,8 +49,10 @@ export function ProcessGroup({
   durationMs,
   failed,
   stopped,
-  children,
+  children, saved, onDisclosure,
 }: {
+  saved?: { turnOpen: boolean; groupOpen: boolean; closed?: boolean };
+  onDisclosure?: (state: { turnOpen: boolean; groupOpen: boolean; closed?: boolean }) => void;
   title: string;
   closed?: boolean;
   activity?: ProcessTitleActivity;
@@ -59,13 +61,17 @@ export function ProcessGroup({
   stopped?: boolean;
   children: ReactNode;
 }) {
-  const [turnOpen, setTurnOpen] = useState(true);
-  const [groupOpen, setGroupOpen] = useState(!closed);
+  const [turnOpen, setTurnOpen] = useState(saved?.turnOpen ?? true);
+  const [groupOpen, setGroupOpen] = useState(saved && saved.closed === closed ? saved.groupOpen : !closed);
+  const previousClosed = useRef(closed);
   const bodyId = useId();
 
   useEffect(() => {
-    if (closed) setGroupOpen(false);
-  }, [closed]);
+    if (closed && !previousClosed.current && !failed) setGroupOpen(false);
+    previousClosed.current = closed;
+  }, [closed, failed]);
+
+  useEffect(() => { onDisclosure?.({ turnOpen, groupOpen, closed }); }, [turnOpen, groupOpen, closed]);
 
   if (!closed) {
     return (

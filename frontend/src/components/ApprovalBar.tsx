@@ -32,11 +32,12 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
   const [busy, setBusy] = useState(false);
   const [reason, setReason] = useState("");
   const [notice, setNotice] = useState("");
-  const [retry, setRetry] = useState<{ decision: "approve" | "reject" | "cancel"; reason: string } | null>(null);
+  const [retry, setRetry] = useState<{ decision: "approve" | "reject" | "cancel"; reason: string; option?: string } | null>(null);
   const [error, setError] = useState("");
   const shownId = useRef<string | null>(null);
-  const composing = useRef(false);
-  const compositionEnded = useRef(false);
+  const [open, setOpen] = useState(true);
+  const [chosen, setChosen] = useState("");
+  const dialog = useRef<HTMLDivElement>(null);
 
   const reload = async (signal?: AbortSignal) => {
     if (!pendingCount) {
@@ -65,7 +66,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
   useEffect(() => {
     const id = entry?.itemId ?? null;
     if (id !== shownId.current) {
-      shownId.current = id;
+      shownId.current = id; setOpen(true); setChosen("");
       setBusy(false);
       setReason("");
       setNotice("");
@@ -73,28 +74,37 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
     }
   }, [entry?.itemId]);
 
+  useEffect(() => {
+    if (!open || !pendingCount) return;
+    const previous = document.activeElement;
+    dialog.current?.focus();
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
+  }, [open, pendingCount]);
   if (!pendingCount) return null;
   const card = entry?.item.kind === "tool-card" ? entry.item as ToolCardViewModel : null;
 
+  const payload = card?.hitl?.payload as { interactionType?: string; options?: { id: string; label: string }[] } | undefined;
+  const isChoice = payload?.interactionType === "choice";
   const act = async (decision: "approve" | "reject" | "cancel", retrying = false) => {
     if (!card?.hitl?.canRespond || (busy && !retrying)) return;
     const submittedReason = retrying && retry ? retry.reason : reason;
     setRetry(null);
     setBusy(true);
     setNotice(decision === "cancel" ? "正在取消" : "正在提交");
+    const option = retrying ? retry?.option : decision === "reject" ? "__decline" : chosen;
     const path = decision === "cancel"
       ? `/api/threads/${encodeURIComponent(threadId)}/turns/${encodeURIComponent(card.turnId)}/cancel`
-      : `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/answer`;
+      : `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/${isChoice ? "choice" : "answer"}`;
     try {
       const response = await fetch(path, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: decision === "cancel" ? undefined : JSON.stringify({ decision, reason: submittedReason }),
+        body: decision === "cancel" ? undefined : JSON.stringify(isChoice ? { option_id: option } : { decision, reason: submittedReason }),
         signal: AbortSignal.timeout(15000),
         credentials: "include",
       });
       if (!response.ok) {
         setNotice(response.status === 409 ? "状态已变化，请重新查询当前结果" : "未能确认提交结果，请重新查询");
-        if (response.status >= 500) setRetry({ decision, reason: submittedReason });
+        if (response.status >= 500) setRetry({ decision, reason: submittedReason, option });
         if (response.status === 400) setBusy(false);
       } else {
         setNotice(decision === "cancel" ? "取消结果已记录" : "答复已接收，正在确认处理进度");
@@ -103,23 +113,19 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
       await reload();
     } catch {
       setNotice("正在确认提交结果，请先查询；如需重试，只能重发同一决定");
-      setRetry({ decision, reason: submittedReason });
+      setRetry({ decision, reason: submittedReason, option });
       void getThreadStore(threadId).refresh();
     }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!card?.hitl?.canRespond || busy) return;
-    const element = event.target as Element;
-    if (event.defaultPrevented || !event.currentTarget.contains(document.activeElement)) return;
-    if (element.closest("input, textarea, select, [contenteditable=\"true\"], [contenteditable=\"\"]")) return;
-    if (event.key !== "Enter" && event.key !== "Escape") return;
-    if (event.key === "Enter" && element.closest("button, a[href], [role=\"button\"]")) return;
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.repeat || composing.current || compositionEnded.current || event.nativeEvent.isComposing) return;
-    void act(event.key === "Enter" ? "approve" : "reject");
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); return; }
+    if (event.key !== "Tab") return;
+    const focusable = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)');
+    if (!focusable?.length) { event.preventDefault(); return; }
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
   };
 
   return (
@@ -128,12 +134,14 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
       aria-label="审批"
       aria-busy={busy}
       className="mb-3"
-      onKeyDown={onKeyDown}
-      onKeyUpCapture={() => { compositionEnded.current = false; }}
-      onCompositionStartCapture={() => { composing.current = true; }}
-      onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true; }}
+
     >
-      <div className="dsh-approval-card">
+      <div className="chat-pending-entry"><span>等待你{isChoice ? "选择方案" : "确认操作"}</span>
+        <button type="button" onClick={() => setOpen(true)}>{isChoice ? "继续选择" : "查看并确认"}</button></div>
+      {open && <div className="chat-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
+      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isChoice ? "选择方案" : "确认操作"}
+        className="dsh-approval-card chat-confirmation" onKeyDown={onKeyDown}>
+        <button type="button" aria-label="关闭确认弹窗" className="chat-dialog-close" onClick={() => setOpen(false)}>×</button>
         <div className="dsh-approval-strip">
           <span className="inline-block size-2 rounded-full bg-amber-500" aria-hidden />
           {busy ? "处理中" : "等待确认"}
@@ -145,7 +153,10 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
           {card?.hitl ? (
             <>
               <div className="text-[15px] font-medium leading-6 text-foreground">{card.hitl.askPrompt}</div>
-              <p className="text-[13px] leading-5 text-muted-foreground">{card.displayTitle}</p>
+              <p className="text-[13px] leading-5 text-muted-foreground">{isChoice ? "请选择一项，确认后继续。" : card.displayTitle}</p>
+              {isChoice ? <div className="chat-choice-options">{payload?.options?.slice(0, 20).map(option =>
+                <label key={option.id}><input type="radio" name="business-choice" value={option.id} checked={chosen === option.id}
+                  disabled={busy} onChange={() => setChosen(option.id)} />{option.label}</label>)}</div> :
               <label className="mt-1 block text-xs text-muted-foreground">说明（可选）
                 <input
                   aria-label="审批说明"
@@ -155,7 +166,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
                   onChange={event => setReason(event.target.value)}
                   className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
                 />
-              </label>
+              </label>}
             </>
           ) : null}
         </div>
@@ -171,11 +182,11 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
             </button>
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || (isChoice && !chosen)}
               onClick={() => void act("approve")}
               className="rounded-xl bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
             >
-              批准
+              {isChoice ? "确认选择" : "批准"}
             </button>
             <button
               type="button"
@@ -196,7 +207,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
             重试同一提交
           </button>
         ) : null}
-      </div>
+      </div></div>}
     </div>
   );
 }

@@ -6,7 +6,7 @@ import com.beyondzy.demo.domain.user.UserBean;
 public interface AuthService {
     record LoginResult(UserBean user, AuthSessionService.CreatedSession session) {}
 
-    LoginResult login(String phone, String password);
+    LoginResult login(String phone, String password, boolean rememberMe);
 
     void logout(String rawToken);
 

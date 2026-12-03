@@ -7,6 +7,9 @@ import com.beyondzy.demo.support.DbTimes;
 import io.agentscope.core.session.SessionKey;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.HashSet;
+import java.util.function.UnaryOperator;
+import io.agentscope.core.util.JsonUtils;
 import org.springframework.stereotype.Service;
 
 /** 用户会话目录服务实现。 */
@@ -35,6 +38,48 @@ public class AgentSessionServiceImpl implements AgentSessionService {
     @Override
     public Long findUserId(String agentId, String sessionId) {
         return mapper.findUserId(agentId, sessionId);
+    }
+
+    @Override
+    public Sidebar sidebar(long userId, String agentId) {
+        return decodeSidebar(objects.read(userId, "thread-sidebar/" + agentId));
+    }
+
+    @Override
+    public void pin(long userId, String agentId, String sessionId, boolean pinned) {
+        changeSidebar(userId, agentId, old -> {
+            if (old.hidden().contains(sessionId)) throw new IllegalArgumentException("会话已从列表移除");
+            var ids = new HashSet<>(old.pinned());
+            if (pinned) ids.add(sessionId); else ids.remove(sessionId);
+            return new Sidebar(ids, old.hidden());
+        });
+    }
+
+    @Override
+    public void hide(long userId, String agentId, String sessionId) {
+        changeSidebar(userId, agentId, old -> {
+            var pinned = new HashSet<>(old.pinned()); pinned.remove(sessionId);
+            var hidden = new HashSet<>(old.hidden()); hidden.add(sessionId);
+            return new Sidebar(pinned, hidden);
+        });
+    }
+
+    /** 沿用已有用户对象存储与 CAS，不新增业务表或改动会话执行事实。 */
+    private void changeSidebar(long userId, String agentId, UnaryOperator<Sidebar> change) {
+        String path = "thread-sidebar/" + agentId;
+        for (int attempt = 0; attempt < 16; attempt++) {
+            var current = objects.read(userId, path);
+            var old = decodeSidebar(current);
+            var updated = change.apply(old);
+            if (old.equals(updated)) return;
+            byte[] bytes = JsonUtils.getJsonCodec().toJson(updated).getBytes(StandardCharsets.UTF_8);
+            if (objects.compareAndSet(userId, path, current == null ? 0 : current.version(), bytes)) return;
+        }
+        throw new IllegalStateException("会话列表更新冲突，请重试");
+    }
+
+    private static Sidebar decodeSidebar(io.agentscope.core.session.AtomicSessionStorage.Value value) {
+        return value == null ? Sidebar.empty() : JsonUtils.getJsonCodec().fromJson(new String(value.bytes(), StandardCharsets.UTF_8), Sidebar.class);
     }
 
     @Override

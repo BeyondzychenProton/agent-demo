@@ -26,6 +26,15 @@ import java.util.Set;
 
 /** 共享仓库不缓存用户目录。每轮在 RuntimeContext 中保存固定版本内容快照。 */
 public final class VersionedSkillRepository implements RuntimeContextSkillRepository {
+    /** 内容变化时要求用户重新选择，避免目录和实际执行静默漂移。 */
+    public static String fingerprint(AgentSkill skill) {
+        try {
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            String identity = skill.getMetadataValue("chat_bound_version") + "\n" + skill.getSkillContent()
+                    + "\n" + new java.util.TreeMap<>(skill.getResources());
+            return java.util.HexFormat.of().formatHex(digest.digest(identity.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
     public record Snapshot(List<AgentSkill> skills) {
         public Snapshot { skills = List.copyOf(skills); }
     }
@@ -106,6 +115,7 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
             }
             metadata.put("name", version.getSkillName());
             metadata.put("description", version.getDescription());
+            metadata.put("chat_bound_version", version.getId());
             result.add(new AgentSkill(metadata, version.getSkillContent(), resources, getSource()));
         }
         return new Snapshot(result);

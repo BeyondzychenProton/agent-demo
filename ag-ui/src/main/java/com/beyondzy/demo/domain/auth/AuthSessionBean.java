@@ -29,4 +29,6 @@ public class AuthSessionBean extends BaseAuditBean {
     private LocalDateTime expiresAt;
     @Schema(description = "上次滑动续期时间")
     private LocalDateTime renewedAt;
+    @Schema(description = "是否使用持久登录 Cookie")
+    private Boolean rememberMe;
 }

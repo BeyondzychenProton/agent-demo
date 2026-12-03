@@ -25,7 +25,7 @@ async function mount(page: Page, snapshot = fixture()) {
   await page.route("**/api/auth/me", route => route.fulfill({ json: { userId: 1, name: "管理员", phone: "000", admin: true } }));
   await page.route("**/api/admin/permissions", route => route.fulfill({ json: snapshot }));
   await page.goto("/");
-  await page.getByRole("button", { name: "管理界面" }).click();
+  await page.getByRole("button", { name: "账户菜单" }).click(); await page.getByRole("menuitem", { name: "管理界面" }).click();
   await expect(page.getByRole("row", { name: /张三/ })).toBeVisible();
   return snapshot;
 }
@@ -90,7 +90,7 @@ test("配置权限必填原因并通过真实保存接口提交个人授权与�
   await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
   expect(saved).toEqual({ expectedRevision: "1", role: "1", status: "0", overrides: { "1": "GRANT", "2": "INHERIT" }, reason: "为项目开通会议能力" });
   await page.reload();
-  await page.getByRole("button", { name: "管理界面" }).click();
+  await page.getByRole("button", { name: "账户菜单" }).click(); await page.getByRole("menuitem", { name: "管理界面" }).click();
   await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
 });
 test("过期配置保存失败时保留输入，不伪造成功提示或关闭抽屉", async ({ page }) => {
@@ -153,7 +153,7 @@ test("取消个人配置不会提交，读取失败可重试且不使用浏览�
   await page.route("**/api/auth/me", route => route.fulfill({ json: { userId: 1, name: "管理员", phone: "000", admin: true } }));
   await page.route("**/api/admin/permissions", route => { return failReads ? route.fulfill({ status: 503, json: { error: "数据库暂时不可用" } }) : route.fulfill({ json: data }); });
   await page.route("**/api/admin/permissions/users/*", route => { writes++; return route.fulfill({ status: 200, body: "" }); });
-  await page.goto("/"); await page.getByRole("button", { name: "管理界面" }).click();
+  await page.goto("/"); await page.getByRole("button", { name: "账户菜单" }).click(); await page.getByRole("menuitem", { name: "管理界面" }).click();
   await expect(page.getByText("数据库暂时不可用")).toBeVisible();
   failReads = false;
   await page.getByRole("button", { name: "重新加载" }).click();

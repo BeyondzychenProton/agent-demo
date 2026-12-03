@@ -23,13 +23,13 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public LoginResult login(String phone, String password) {
+    public LoginResult login(String phone, String password, boolean rememberMe) {
         if (phone == null || phone.isBlank() || password == null || password.isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "手机号和密码不能为空");
         UserBean user = users.findByPhone(phone.strip());
         if (user == null || !users.matchesPassword(user, password))
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "手机号或密码错误");
-        return new LoginResult(user, sessions.create(user.getId()));
+        return new LoginResult(user, sessions.create(user.getId(), rememberMe));
     }
 
     @Override

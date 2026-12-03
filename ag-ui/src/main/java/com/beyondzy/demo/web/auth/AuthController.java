@@ -7,6 +7,8 @@ import com.beyondzy.demo.handler.admin.AuthCookieSupport;
 import com.beyondzy.demo.handler.admin.CurrentUser;
 import com.beyondzy.demo.service.auth.AuthService;
 import com.beyondzy.demo.service.auth.AuthSessionService;
+import com.beyondzy.demo.service.auth.LoginCaptchaService;
+import com.beyondzy.demo.web.auth.res.LoginCaptchaResponse;
 import com.beyondzy.demo.service.user.UserService;
 import com.beyondzy.demo.web.auth.req.LoginRequest;
 import com.beyondzy.demo.web.auth.res.AuthUserResponse;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
@@ -30,25 +33,40 @@ public class AuthController {
     private final AuthSessionService sessions;
     private final AuthCookieSupport cookies;
     private final UserService users;
+    private final LoginCaptchaService captchas;
 
     public AuthController(AuthService auth, AuthSessionService sessions, AuthCookieSupport cookies,
-                          UserService users) {
+                          UserService users, LoginCaptchaService captchas) {
         this.auth = auth;
         this.sessions = sessions;
         this.cookies = cookies;
         this.users = users;
+        this.captchas = captchas;
+    }
+
+    @GetMapping("/captcha")
+    @Operation(summary = "获取或刷新一次性图形验证码")
+    public Mono<ResponseEntity<LoginCaptchaResponse>> captcha(
+            @RequestParam(required = false) String previousId) {
+        return Mono.fromCallable(() -> captchas.issue(previousId))
+                .subscribeOn(Schedulers.boundedElastic())
+                .map(value -> ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                        .body(new LoginCaptchaResponse(value.id(), value.image(), value.expiresInSeconds())));
     }
 
     @PostMapping("/login")
     @Operation(summary = "登录")
     public Mono<ResponseEntity<AuthUserResponse>> login(
             @RequestBody LoginRequest body, ServerWebExchange exchange) {
-        return Mono.fromCallable(() -> auth.login(body.phone(), body.password()))
+        return Mono.fromCallable(() -> {
+                    captchas.verifyAndConsume(body.captchaId(), body.captchaCode());
+                    return auth.login(body.phone(), body.password(), Boolean.TRUE.equals(body.rememberMe()));
+                })
                 .subscribeOn(Schedulers.boundedElastic())
                 .map(result -> {
                     cookies.write(exchange.getResponse(), result.session().rawToken(),
-                            sessions.remainingMaxAgeSeconds(result.session().row()));
-                    return ResponseEntity.ok(AuthUserResponse.of(
+                            Boolean.TRUE.equals(body.rememberMe()) ? sessions.remainingMaxAgeSeconds(result.session().row()) : -1);
+                    return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(AuthUserResponse.of(
                             result.user(),
                             result.session().row().getExpiresAt(),
                             result.session().rawToken(), result.user().isAdministrator()));

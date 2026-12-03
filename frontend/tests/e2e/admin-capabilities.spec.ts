@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 test("管理端 mock 流程支持导入、连接验证、依赖和未保存保护", async ({ page }) => {
   await page.route("**/api/auth/me", route => route.fulfill({ json: { userId: 1, name: "管理员", phone: "000", admin: true } }));
   await page.goto("/");
-  await page.getByRole("button", { name: "管理界面" }).click();
+  await page.getByRole("button", { name: "账户菜单" }).click(); await page.getByRole("menuitem", { name: "管理界面" }).click();
   await page.getByRole("button", { name: "Skills 管理" }).click();
   await page.getByRole("button", { name: "导入 Skill 包" }).click();
   await page.getByRole("button", { name: "使用示例包" }).click();

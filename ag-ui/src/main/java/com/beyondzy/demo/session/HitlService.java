@@ -132,7 +132,8 @@ public final class HitlService {
         Set<String> cancelled = new HashSet<>(), rejected = new HashSet<>();
         Map<String, String> commandRuns = new HashMap<>(), runEnds = new HashMap<>();
         for (var event : facts) {
-            if (event.type().equals("interaction/requested") && "confirmation".equals(event.data().get("kind")))
+            if (event.type().equals("interaction/requested") && ("confirmation".equals(event.data().get("kind"))
+                    || isChoice(event)))
                 requests.put((String) event.data().get("requestId"), event);
             if (event.type().equals("interaction/resolved"))
                 resolved.put((String) event.data().get("requestId"), event);
@@ -159,15 +160,19 @@ public final class HitlService {
             var call = JsonUtils.getJsonCodec().convertValue(request.data().get("call"), ToolUseBlock.class);
             var command = answers.get(id);
             var resolution = resolved.get(id);
+            boolean choice = isChoice(request);
             ConfirmResult decision = command == null ? null : confirmation(command, id);
             String state = command == null ? "pending" : "processing";
             String value = decision == null ? null : decision.isConfirmed() ? "approved" : "rejected";
             String reason = decision == null ? null : decision.getReason();
-            if (command != null && (decision == null || runEnds.containsKey(commandRuns.get(command.id()))))
+            String option = command == null ? null : selectedOption(command, id);
+            if (choice) { value = option == null ? null : "selected"; reason = option; }
+            if (command != null && ((!choice && decision == null) || runEnds.containsKey(commandRuns.get(command.id()))))
                 state = "reconciling"; // 执行已结束却没有确认事实，不能冒充仍在正常处理。
             // resolved 也可能代表取消，不能一概翻译成“已批准”。
             if (resolution != null) {
                 if ("cancelled".equals(resolution.data().get("status"))) state = "cancelled";
+                else if (choice) { state = "selected"; value = "selected"; }
                 else if (resolution.data().get("result") != null) {
                     decision = JsonUtils.getJsonCodec().convertValue(resolution.data().get("result"), ConfirmResult.class);
                     state = decision.isConfirmed() ? "approved" : "rejected";
@@ -177,7 +182,15 @@ public final class HitlService {
             }
             if (cancelled.contains(request.turnId())) state = "cancelled";
             boolean canRespond = state.equals("pending");
-            var hitl = new ThreadView.HitlBlock(id, "请确认是否执行：" + call.getName(), call.getInput(),
+            Object payload = call.getInput();
+            String prompt = "请确认是否执行：" + call.getName();
+            if (choice) {
+                var data = new LinkedHashMap<String, Object>(call.getInput());
+                data.put("options", choiceOptions(call));
+                data.put("interactionType", "choice"); payload = data;
+                prompt = String.valueOf(data.getOrDefault("question", "请选择方案"));
+            }
+            var hitl = new ThreadView.HitlBlock(id, prompt, payload,
                     value, resolution == null ? null : Instant.ofEpochMilli(resolution.occurredAt()).toString(),
                     request.eventId(), state, reason, command == null ? null : command.id(),
                     command == null ? null : commandRuns.get(command.id()), canRespond,
@@ -249,6 +262,8 @@ public final class HitlService {
         return coordinated(session.sessionId(), () -> {
             Interaction current = interactions(session).get(requestId);
             if (current == null) throw new IllegalArgumentException("未找到该审批请求");
+            if (com.beyondzy.demo.tools.UserChoiceTools.NAME.equals(current.call().getName()))
+                throw new IllegalArgumentException("业务选择请使用选项答复接口");
             var h = current.hitl();
             if (h.interactionStatus().equals("cancelled") || h.interactionStatus().equals("reconciling"))
                 throw new IllegalStateException("该请求已取消或需要核对，请重新查询");
@@ -273,6 +288,63 @@ public final class HitlService {
      */
     private static AnswerReceipt receipt(boolean created, String id, AgentSession.Task task) {
         return new AnswerReceipt(created, id, task.commandId(), task.turnId(), task.runId(), task.status());
+    }
+
+    private static boolean isChoice(SessionEvent event) {
+        if (!"external_execution".equals(event.data().get("kind"))) return false;
+        Object call = event.data().get("call");
+        return call != null && com.beyondzy.demo.tools.UserChoiceTools.NAME.equals(
+                JsonUtils.getJsonCodec().convertValue(call, ToolUseBlock.class).getName());
+    }
+
+    private static String selectedOption(SessionInbox.Command command, String requestId) {
+        for (var message : command.messages()) for (var block : message.getContentBlocks(io.agentscope.core.message.ToolResultBlock.class)) {
+            if (!requestId.equals(block.getId())) continue;
+            for (var output : block.getOutput()) if (output instanceof io.agentscope.core.message.TextBlock text) {
+                try {
+                    var data = JsonUtils.getJsonCodec().fromJson(text.getText(), Map.class);
+                    return String.valueOf(data.get("optionId"));
+                } catch (RuntimeException invalid) { return null; }
+            }
+        }
+        return null;
+    }
+
+    private static List<Map<String, String>> choiceOptions(ToolUseBlock call) {
+        Object value = call.getInput().get("options");
+        if (!(value instanceof List<?> list) || list.size() > 20) return List.of();
+        var options = new LinkedHashMap<String, Map<String, String>>();
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> m) || !(m.get("id") instanceof String id)
+                    || id.isBlank() || id.length() > 200 || id.startsWith("__")
+                    || !(m.get("label") instanceof String label) || label.isBlank() || label.length() > 1000) continue;
+            options.putIfAbsent(id, Map.of("id", id, "label", label));
+        }
+        return List.copyOf(options.values());
+    }
+
+    /** 只接收原保存选项的标识，不能由浏览器构造工具执行结果。 */
+    public AnswerReceipt choose(AgentSession session, String requestId, String optionId) {
+        return coordinated(session.sessionId(), () -> {
+            var current = interactions(session).get(requestId);
+            if (current == null || !com.beyondzy.demo.tools.UserChoiceTools.NAME.equals(current.call().getName()))
+                throw new IllegalArgumentException("未找到业务选择请求");
+            if (optionId == null || optionId.length() > 200) throw new IllegalArgumentException("请选择有效选项");
+            var h = current.hitl();
+            if (h.commandId() != null) {
+                if (!optionId.equals(h.reason())) throw new IllegalStateException("已有不同选择，请刷新");
+                return receipt(false, requestId, session.task(h.commandId()));
+            }
+            if (!h.canRespond()) throw new IllegalStateException("选择已失效，请刷新当前状态");
+            String label = "不采用这些方案";
+            if (!optionId.equals("__decline")) {
+                var option = choiceOptions(current.call()).stream().filter(o -> optionId.equals(o.get("id")))
+                        .findFirst().orElseThrow(() -> new IllegalArgumentException("选项不在原始方案中"));
+                label = option.get("label");
+            }
+            return receipt(true, requestId, session.respond(requestId, SessionAnswer.text(JsonUtils.getJsonCodec()
+                    .toJson(Map.of("optionId", optionId, "label", label, "declined", optionId.equals("__decline"))))));
+        });
     }
 
     /**

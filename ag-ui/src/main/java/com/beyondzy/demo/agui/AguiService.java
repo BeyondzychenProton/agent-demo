@@ -30,6 +30,8 @@ public interface AguiService {
 
     Map<String, Object> renameThread(String threadId, Map<String, Object> request);
 
+    Map<String, Object> deleteThread(String threadId);
+
     Map<String, Object> messages(String threadId);
 
     Flux<ServerSentEvent<String>> connect(String threadId, String runId);

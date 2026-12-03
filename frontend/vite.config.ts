@@ -21,6 +21,7 @@ export default defineConfig(({ command, mode }) => {
     server: {
       port: 5173,
       proxy: demo ? undefined : {
+        "/share/": { target: process.env.AGENT_SCOPE_BACKEND ?? "http://127.0.0.1:8087", changeOrigin: true },
         "/agui": {
           target: process.env.AGENT_SCOPE_BACKEND ?? "http://127.0.0.1:8087",
           changeOrigin: true,

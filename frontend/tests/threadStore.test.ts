@@ -20,6 +20,33 @@ function ready(): ThreadState {
   return { items: [], loading: false, fetching: false, trimmed: false, hasMore: false,
     status: { syncState: "ready", activeRun: null, execSeq: 0, inboxSeq: 0, revision: 0, pendingCount: 0, busy: false, commands: [] } };
 }
+
+test("显式技能在网络重试中不丢失，重写期间不能提交新任务", () => {
+  const store = getThreadStore("unit-selected-skill"); store.state = ready();
+  const selected = { name: "meeting-booking", contentHash: "hash" };
+  const command = store.beginSubmission("安排会议", selected)!;
+  store.uncertain(command.requestId, "网络中断");
+  assert.deepEqual(store.retrySubmission()?.selectedSkill, selected);
+  store.state = ready(); store.setRewriting(true);
+  assert.equal(store.beginSubmission("不应提交"), undefined);
+  store.setRewriting(false); assert.ok(store.beginSubmission("可以提交"));
+});
+
+test("已接收任务执行失败时仍保留消息与技能草稿供修正", async () => {
+  const store = getThreadStore("unit-run-failed"); store.state = ready();
+  const selected = { name: "skill", contentHash: "hash" };
+  const command = store.beginSubmission("保留草稿", selected)!;
+  store.accepted(command.requestId, command.requestId, "turn");
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ page: { items: [{ ...item("real", 1, 1),
+    item: { kind: "message", role: "user", messageId: "real", turnId: "turn", runId: "run", text: "保留草稿" } }] },
+    status: { ...ready().status, commands: [{ commandId: command.requestId, turnId: "turn", runId: "run", status: "failed", reason: "技能已不可用" }] } }));
+  try { await store.refresh(); } finally { globalThis.fetch = previousFetch; }
+  assert.equal(store.state.submission?.phase, "rejected");
+  assert.deepEqual(store.state.submission?.selectedSkill, selected);
+  assert.equal(store.state.submission?.text, "保留草稿"); assert.equal(displayItems(store.state).length, 1);
+  assert.equal(submissionBlocked(store.state), false);
+});
 test("已接收但尚未生成run时显示本地消息且提交锁不释放", () => {
   const store = getThreadStore("unit-submit"); store.state = ready();
   const submission = store.beginSubmission("立即回显")!;

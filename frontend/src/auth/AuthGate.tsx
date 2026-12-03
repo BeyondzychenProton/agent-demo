@@ -13,6 +13,7 @@ export function AuthGate({ children, demoLogin }: {
   demoLogin?: Promise<AuthUser | null>;
 }) {
   const [state, setState] = useState<AuthState>({ status: "loading" });
+  const [logoutError, setLogoutError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
@@ -38,9 +39,14 @@ export function AuthGate({ children, demoLogin }: {
   }, []);
 
   const onLogout = async () => {
-    await logout();
-    sessionStorage.removeItem("session-chat.active-thread");
-    setState({ status: "anonymous" });
+    setLogoutError("");
+    try {
+      await logout();
+      sessionStorage.removeItem("session-chat.active-thread");
+      setState({ status: "anonymous" });
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "退出登录失败，请重试");
+    }
   };
 
   if (state.status === "loading") {
@@ -58,5 +64,7 @@ export function AuthGate({ children, demoLogin }: {
   if (state.user.mustChangePassword) {
     return <RequiredPasswordChange onComplete={refresh} onLogout={() => void onLogout()} />;
   }
-  return <>{children(state.user, () => void onLogout())}</>;
+  return <>{logoutError && <div role="alert" className="auth-notice fixed top-4 left-1/2 z-[250] -translate-x-1/2 rounded-xl border border-border bg-card px-5 py-3 text-sm text-destructive shadow-lg">
+    {logoutError}<button type="button" className="ml-4" onClick={() => setLogoutError("")}>关闭</button>
+  </div>}{children(state.user, () => void onLogout())}</>;
 }

@@ -33,6 +33,11 @@ public interface ReadModelMapper {
     @Select("SELECT payload FROM rm_raw WHERE thread=#{thread} AND id=#{id}")
     String findRaw(@Param("thread") String thread, @Param("id") String id);
 
+    /** 按当前窗口稳定键批量读取，避免逐条查询或重扫历史日志。 */
+    @Select("<script>SELECT payload FROM rm_raw WHERE thread=#{thread} AND id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach></script>")
+    List<String> findRaws(@Param("thread") String thread, @Param("ids") List<String> ids);
+
     /** 读取当前版本条目的 order_key。 */
     @Select("SELECT order_key FROM rm_item WHERE thread=#{thread} AND id=#{id} AND until_revision IS NULL")
     Long findCurrentOrder(@Param("thread") String thread, @Param("id") String id);

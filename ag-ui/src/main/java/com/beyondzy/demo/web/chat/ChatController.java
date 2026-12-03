@@ -81,9 +81,17 @@ public class ChatController {
     @PostMapping("/sessions/{id}/turns")
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
-            @PathVariable String id, @RequestBody Map<String, String> body) {
-        return json(() -> sessions.submit(id, body.get("request_id"), body.get("message")));
+            @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
+        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill()));
     }
+
+    @GetMapping("/chat/skills")
+    @Operation(summary = "当前用户可选择的聊天技能")
+    public Mono<String> chatSkills() { return json(sessions::skillOptions); }
+
+    @GetMapping("/chat/sidebar")
+    @Operation(summary = "查询当前用户的会话侧栏置顶状态")
+    public Mono<String> chatSidebar() { return json(() -> Map.of("pinned", sessions.pinnedThreads())); }
 
     /**
      * GET /api/sessions/{id}/stream：SSE 增量通道（大纲 5.4.2 第 2 步）。
@@ -215,6 +223,17 @@ public class ChatController {
     }
 
     /** 取消逻辑任务而非关闭页面；只支持等待阶段，重复取消返回已记录的结果。 */
+    @PostMapping("/threads/{id}/interactions/{requestId}/choice")
+    @Operation(summary = "提交业务选项答复")
+    public Mono<ResponseEntity<String>> choice(@PathVariable String id, @PathVariable String requestId,
+            @RequestBody com.beyondzy.demo.web.chat.req.ChoiceAnswerRequest body) {
+        return AuthRequests.call(() -> {
+            var receipt = sessions.choose(id, requestId, body.option_id());
+            return ResponseEntity.status(receipt.created() ? 202 : 200).body(JsonUtils.getJsonCodec().toJson(receipt));
+        }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));
+    }
+
+    /** 只取消尚未答复的当前任务。 */
     @PostMapping("/threads/{id}/turns/{turnId}/cancel")
     @Operation(summary = "取消一轮对话")
     public Mono<ResponseEntity<String>> cancel(@PathVariable String id, @PathVariable String turnId) {

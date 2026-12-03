@@ -8,6 +8,7 @@ import { CHAT_AGENT_ID } from "@/copilot/constants";
 
 import App from "./App";
 import "./styles.css";
+import "./theme/user-theme.css";
 
 const h5 = new URLSearchParams(window.location.search).get("view") === "h5";
 const demo = h5 && import.meta.env.MODE === "h5-demo";

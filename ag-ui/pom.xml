@@ -51,6 +51,8 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- 分享页以安全模式渲染Markdown，不允许消息中的原始HTML。 -->
+        <dependency><groupId>org.commonmark</groupId><artifactId>commonmark</artifactId><version>0.24.0</version></dependency>
         <!-- Harness 运行时：HarnessAgent / SessionLog / 视图原语 -->
         <dependency>
             <groupId>io.agentscope</groupId>

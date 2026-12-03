@@ -10,6 +10,8 @@ public interface AuthSessionService {
 
     CreatedSession create(long userId);
 
+    CreatedSession create(long userId, boolean rememberMe);
+
     AuthSessionBean findValidByRawToken(String rawToken);
 
     /**

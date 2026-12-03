@@ -7,7 +7,7 @@ test("提交已接收但展示流延迟时立即显示消息并禁止再次提�
     contentType: "application/json", body: JSON.stringify({ commandId: "accepted-command", turnId: "turn", runId: null, status: "queued" }),
   }));
   await page.goto("/");
-  const input = page.getByPlaceholder("输入消息，回车发送…");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await expect(page.getByText("发送一条消息，开始会话。", { exact: true })).toBeVisible();
   await input.fill("提交后应立即可见的消息");
   await input.press("Enter");
@@ -23,7 +23,7 @@ test("真实慢速回复期间锁定直到完成且本地消息与权威消息�
   const thread = "submit-running-" + Date.now();
   await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
   await page.goto("/");
-  const input = page.getByPlaceholder("输入消息，回车发送…");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await input.fill("慢速验证消息"); await input.press("Enter");
   const bubble = page.getByLabel("会话消息").getByText("慢速验证消息", { exact: true });
   await expect(bubble).toBeVisible(); await expect(input).toBeDisabled();
@@ -41,7 +41,7 @@ test("网络结果不明时保留消息和锁且只重试同一请求", async ({
     return bodies.length === 1 ? route.abort("failed") : route.fulfill({ contentType: "application/json",
       body: JSON.stringify({ commandId: "retried", turnId: "same-turn", runId: null, status: "queued" }) });
   });
-  await page.goto("/"); const input = page.getByPlaceholder("输入消息，回车发送…");
+  await page.goto("/"); const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await input.fill("网络异常测试消息"); await input.press("Enter");
   await expect(page.getByLabel("会话消息").getByText("网络异常测试消息", { exact: true })).toBeVisible();
   await expect(input).toBeDisabled(); await page.getByRole("button", { name: "重试同一请求" }).click();
@@ -57,7 +57,7 @@ test("阅读旧历史时主动发送也能立即看到自己的消息", async ({
   const transcript = page.getByLabel("会话消息");
   await transcript.hover(); await page.mouse.wheel(0, -100000);
   await expect(page.getByText("历史消息 71", { exact: true })).toBeVisible();
-  const input = page.getByPlaceholder("输入消息，回车发送…");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await input.fill("从旧历史发送的新消息"); await input.press("Enter");
   await expect(transcript.getByText("从旧历史发送的新消息", { exact: true })).toBeVisible();
   await expect(input).toBeDisabled();
