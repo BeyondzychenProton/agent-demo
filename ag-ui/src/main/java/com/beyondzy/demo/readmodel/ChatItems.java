@@ -1,6 +1,8 @@
 package com.beyondzy.demo.readmodel;
 
 import com.beyondzy.demo.support.Payloads;
+import com.beyondzy.demo.enums.chat.MessagePurpose;
+import com.beyondzy.demo.enums.chat.MessageCompletion;
 import io.agentscope.core.agent.accumulator.TextAccumulator;
 import io.agentscope.core.agent.accumulator.ThinkingAccumulator;
 import io.agentscope.core.agent.accumulator.ToolCallsAccumulator;
@@ -29,6 +31,12 @@ import java.util.Set;
  * 按 toolCallId 聚合成卡片、run/end 时收口中间态。支持全量重放和持久化增量投影。
  */
 public final class ChatItems {
+    public static final int CHECKPOINT_FORMAT = 3;
+
+    /** 只有明确完整的 turn/output 可以成为可复制、评价和重写的源回答。 */
+    public static boolean isCompletedOutput(SessionEvent event) {
+        return "turn/output".equals(event.type()) && "completed".equals(event.data().get("status"));
+    }
 
     /**
      * 一条页面项：消息或工具卡片。
@@ -47,7 +55,13 @@ public final class ChatItems {
             List<ContentBlock> progress,
             ToolUseBlock call,
             ToolResultBlock result,
-            String arguments) {
+            String arguments,
+            MessagePurpose purpose,
+            MessageCompletion completion) {
+        public boolean isCompletedAnswer() {
+            return "assistant".equals(role) && purpose == MessagePurpose.FINAL
+                    && completion == MessageCompletion.COMPLETED;
+        }
     }
 
     /**
@@ -63,6 +77,9 @@ public final class ChatItems {
         final long startedAt;
         long endedAt;
         String status;
+        MessagePurpose purpose;
+        MessageCompletion completion;
+        boolean awaitingOutput;
         List<ContentBlock> content = List.of();
         final List<ContentBlock> progress = new ArrayList<>();
         final StringBuilder arguments = new StringBuilder();
@@ -78,12 +95,19 @@ public final class ChatItems {
             seq = event.seq();
             startedAt = event.occurredAt();
             this.status = status;
+            if ("message".equals(kind)) {
+                purpose = "assistant".equals(role) ? MessagePurpose.UNCONFIRMED : null;
+                completion = "generating".equals(status) ? MessageCompletion.STREAMING : MessageCompletion.COMPLETED;
+                awaitingOutput = purpose != null && !"migration/baseline".equals(event.type());
+            }
         }
 
         Entry(Item saved) {
             id = saved.id(); kind = saved.kind(); role = saved.role(); turn = saved.turnId();
             run = saved.runId(); seq = saved.seq(); startedAt = saved.startedAt();
             endedAt = saved.endedAt(); status = saved.status(); call = saved.call(); result = saved.result();
+            purpose = saved.purpose(); completion = saved.completion();
+            awaitingOutput = purpose == MessagePurpose.UNCONFIRMED;
             content = saved.content().stream().filter(block -> !(block instanceof ToolUseBlock)
                     && !(block instanceof ToolResultBlock)).toList();
             progress.addAll(saved.progress()); arguments.append(saved.arguments());
@@ -96,7 +120,7 @@ public final class ChatItems {
             return new Item(
                     id, kind, role, turn, run, seq, startedAt, endedAt, status,
                     List.copyOf(blocks), List.copyOf(progress), call, result,
-                    arguments.toString());
+                    arguments.toString(), purpose, completion);
         }
     }
 
@@ -154,12 +178,12 @@ public final class ChatItems {
             return new DraftState(entry.getKey(), draft.item.id, draft.item.content, tools,
                     draft.tools.getCurrentToolCallId(), draft.committed);
         }).toList();
-        return new Checkpoint(1, open, aliases, drafts, Set.copyOf(auxiliaryCalls));
+        return new Checkpoint(CHECKPOINT_FORMAT, open, aliases, drafts, Set.copyOf(auxiliaryCalls));
     }
 
     public void restore(Checkpoint saved) {
         if (saved == null) return;
-        if (saved.format() != 1) throw new IllegalArgumentException("展示累加器检查点格式已变更");
+        if (saved.format() != CHECKPOINT_FORMAT) throw new IllegalArgumentException("展示累加器检查点格式已变更");
         saved.openItems().forEach(item -> items.put(item.id(), new Entry(item)));
         saved.aliases().forEach((key, id) -> messages.put(key, items.get(id)));
         for (var savedDraft : saved.drafts()) {
@@ -183,6 +207,7 @@ public final class ChatItems {
         models.entrySet().removeIf(entry -> entry.getValue().committed);
         var modelItems = models.values().stream().map(draft -> draft.item.id).collect(java.util.stream.Collectors.toSet());
         items.entrySet().removeIf(entry -> !modelItems.contains(entry.getKey())
+                && !(entry.getValue().purpose == MessagePurpose.UNCONFIRMED && entry.getValue().awaitingOutput)
                 && Set.of("completed", "failed", "interrupted", "success", "error").contains(entry.getValue().status));
         messages.entrySet().removeIf(entry -> !items.containsKey(entry.getValue().id));
     }
@@ -250,6 +275,7 @@ public final class ChatItems {
                     if (block instanceof TextBlock text) draft.text.add(text);
                     else if (block instanceof ThinkingBlock thinking) draft.thinking.add(thinking);
                     else if (block instanceof ToolUseBlock use) {
+                        draft.item.purpose = MessagePurpose.COMMENTARY;
                         // 工具参数分片合并，与运行时使用同一套累加器处理交错参数
                         draft.tools.add(use);
                         String fragmentId =
@@ -343,6 +369,21 @@ public final class ChatItems {
                 }
             }
             case "run/end" -> {
+                for (var entry : items.values()) {
+                    if (!Objects.equals(event.executionRunId(), entry.run) || !"message".equals(entry.kind)) continue;
+                    // 未获得 turn/output 的文本不能因 run 结束自动升级为最终回答。
+                    if (entry.purpose == MessagePurpose.UNCONFIRMED && entry.awaitingOutput) {
+                        entry.purpose = MessagePurpose.COMMENTARY;
+                        if (!Set.of("completed", "suspended").contains(String.valueOf(data.get("status")))) {
+                            entry.completion = MessageCompletion.INCOMPLETE;
+                        }
+                    }
+                    entry.awaitingOutput = false;
+                    if (entry.completion == MessageCompletion.STREAMING) {
+                        entry.completion = MessageCompletion.INCOMPLETE;
+                    }
+                    dirty.add(entry.id);
+                }
                 // run 结束时把仍停在中间态的本 run 卡片统一收口，避免刷新后永远转圈
                 for (var entry : items.values())
                     if (Objects.equals(event.executionRunId(), entry.run)
@@ -396,8 +437,20 @@ public final class ChatItems {
         }
         if (entry != null) {
             dirty.add(entry.id);
+            // 最终输出事实优先于普通消息和历史基线的重放，不能被其覆盖为完整回答。
+            if (entry.purpose == MessagePurpose.FINAL && !"turn/output".equals(event.type())) return;
+            entry.awaitingOutput = "assistant".equals(entry.role) && "message/assistant".equals(event.type());
             entry.content = content;
             entry.status = "completed";
+            entry.completion = MessageCompletion.COMPLETED;
+            if ("assistant".equals(entry.role)) {
+                if ("turn/output".equals(event.type())) {
+                    entry.purpose = MessagePurpose.FINAL;
+                    entry.completion = isCompletedOutput(event) ? MessageCompletion.COMPLETED : MessageCompletion.INCOMPLETE;
+                } else if (message.hasContentBlocks(ToolUseBlock.class)) {
+                    entry.purpose = MessagePurpose.COMMENTARY;
+                }
+            }
             entry.endedAt = event.occurredAt();
             for (var draft : models.values()) if (draft.item == entry) draft.committed = true;
         }

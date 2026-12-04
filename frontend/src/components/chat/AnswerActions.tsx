@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Copy, ThumbsUp, ThumbsDown, RotateCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiFetch } from "@/auth/api";
 import { getThreadStore, useThreadView, type ViewItem } from "@/readmodel/threadStore";
+import { isCompletedAnswer } from "@/types/chat";
 
 interface Feedback { rating: "up" | "down" | null; reason: string; revision: number }
 interface Version { id: string; status: string; error?: string }
@@ -12,7 +13,7 @@ interface State {
   choose: (message: string, version: string) => Promise<void>; refresh: () => Promise<void>;
   setRating: (message: string, version: string, rating: Feedback["rating"], reason: string) => Promise<void>;
   regenerate: (message: string) => Promise<void>; copy: (message: string, version: string) => Promise<void>;
-  busy: boolean; error: string;
+  busy: boolean; error: string; activeRun: string | null;
 }
 const Context = createContext<State | null>(null);
 async function json<T>(url: string, init?: RequestInit): Promise<T> {
@@ -139,7 +140,7 @@ export function AnswerActionsProvider({ threadId, messageIds, children }: { thre
     void check();
     return () => { active = false; clearTimeout(timer); };
   }, [data, poll, threadId]);
-  return <Context.Provider value={{ threadId, data, selected, text, choose, copy, refresh, setRating, regenerate, busy, error }}>
+  return <Context.Provider value={{ threadId, data, selected, text, choose, copy, refresh, setRating, regenerate, busy, error, activeRun: view.status?.activeRun ?? null }}>
     {children}
   </Context.Provider>;
 }
@@ -167,10 +168,11 @@ export function AssistantAnswer({ entry, children }: { entry: ViewItem; children
   };
   return <div>
     {children(selected === "original" ? item.text : state?.text[selected] ?? item.text)}
+    {item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
     {selected !== "original" && <p className="chat-version-notice">仅重写展示，后续对话以原始回答为准。
       <button type="button" onClick={() => void state?.choose(message, "original")}>查看原回答</button></p>}
     {selected === "original" && Object.entries(entry.details).length > 0 && <p className="chat-action-notice">完整内容可在下方展开。</p>}
-    {!item.partial && state && <>
+    {isCompletedAnswer(item) && state && state.activeRun !== item.runId && <>
       <div className="chat-message-actions" aria-label="回答操作">
         <button type="button" aria-label="复制回答" title="复制" disabled={busy} onClick={() => void run(() => state.copy(message, selected), "已复制")}><Copy size={14}/></button>
         <button type="button" aria-label="赞" title="赞" aria-pressed={rating?.rating === "up"} disabled={busy || !answer}

@@ -65,6 +65,16 @@ public final class ReadModelTestServer {
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            if (text.contains("过程说明验证")) {
+                boolean checked = messages.stream().flatMap(message -> message.getContentBlocks(ToolResultBlock.class).stream())
+                        .anyMatch(result -> "check-time".equals(result.getId()));
+                return Flux.just(ChatResponse.builder().id(checked ? "narration-final" : "narration-preamble")
+                        .content(checked ? List.of(TextBlock.builder().text("查到参会人了，请补充会议时长。").build())
+                                : List.of(TextBlock.builder().text("我先看下预约流程和当前时间。").build(),
+                                        ToolUseBlock.builder().id("check-time").name("get_current_time").input(Map.of("timezone", "Asia/Shanghai"))
+                                                .content("{\"timezone\":\"Asia/Shanghai\"}").build()))
+                        .finishReason(checked ? "stop" : "tool_calls").build());
+            }
             if (text.contains("审批") && messages.stream().noneMatch(message -> message.hasContentBlocks(ToolUseBlock.class)))
                 return Flux.just(ChatResponse.builder().id("approval-response").content(List.of(ToolUseBlock.builder()
                         .id("test-write").name("write_note").input(Map.of("path", "notes/联调.md", "content", "联调记录"))

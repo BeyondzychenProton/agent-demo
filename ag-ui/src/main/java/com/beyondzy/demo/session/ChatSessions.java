@@ -440,7 +440,7 @@ public final class ChatSessions implements AutoCloseable {
             if (!java.util.Set.of("message/user", "turn/output").contains(event.type()) || event.data().get("message") == null) continue;
             var msg = io.agentscope.core.util.JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
             if (!(event.type().equals("message/user") && msg.getRole() == MsgRole.USER
-                    || event.type().equals("turn/output") && msg.getRole() == MsgRole.ASSISTANT)) continue;
+                    || com.beyondzy.demo.readmodel.ChatItems.isCompletedOutput(event) && msg.getRole() == MsgRole.ASSISTANT)) continue;
             String text = msg.getTextContent(); if (text.isBlank()) continue;
             size += text.length();
             if (size > 1000000 || messages.size() >= 2000) throw new IllegalArgumentException("对话过长，暂不支持完整分享");

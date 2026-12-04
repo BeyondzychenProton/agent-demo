@@ -88,7 +88,7 @@ class ProjectionTickUserContextTest {
             row.setInboxSeq(0L);
             row.setGmtModified(DbTimes.now());
             row.setLeaseTag(":false");
-            row.setCheckpoint("{}");
+            row.setCheckpoint(ReadModelStore.json(new ChatItems().checkpoint()));
             row.setControl("{\"facts\":[],\"inputs\":[],\"commands\":{\"commands\":[],\"runEnds\":{}}}");
             return row;
         }

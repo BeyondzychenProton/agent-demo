@@ -1,12 +1,13 @@
 package com.beyondzy.demo.readmodel;
 
 import com.beyondzy.demo.contract.ThreadView;
+import com.beyondzy.demo.enums.chat.MessageCompletion;
+import com.beyondzy.demo.enums.chat.MessagePurpose;
 import com.beyondzy.demo.support.ContentValues;
 import com.beyondzy.demo.support.Payloads;
 import io.agentscope.core.agent.accumulator.ToolCallsAccumulator;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ToolResultBlock;
 import io.agentscope.core.message.ToolUseBlock;
@@ -38,6 +39,7 @@ public final class IncrementalEventProjection {
     private final Map<String, CardState> cards = new LinkedHashMap<>();
     private final Set<String> completed = new HashSet<>();
     private final ToolCallsAccumulator toolFragments = new ToolCallsAccumulator();
+    private final ChatItems messageItems = new ChatItems();
 
     public List<ThreadView.IncrementalEvent> apply(List<SessionEvent> events) {
         List<ThreadView.IncrementalEvent> out = new ArrayList<>();
@@ -49,49 +51,39 @@ public final class IncrementalEventProjection {
 
     private void apply(SessionEvent event, List<ThreadView.IncrementalEvent> out) {
         Map<String, Object> data = event.data();
+        messageItems.apply(event);
+        var changed = messageItems.drainChanges();
         switch (event.type()) {
-            case "message/user" -> message(event, data, out);
-            case "message/assistant" -> message(event, data, out);
-            case "model/chunk" -> modelChunk(event, data, out);
+            case "message/user", "message/assistant", "turn/output" -> messages(changed, out);
+            case "model/chunk" -> modelChunk(event, data, changed, out);
             case "tool/requested" -> requested(event, data, out);
             case "tool/dispatch" -> dispatch(event, data, out);
             case "tool/chunk" -> progress(event, data, out);
             case "action/end" -> ended(event, data, out);
             case "tool/result" -> toolResult(event, data, out);
-            case "run/end" ->
-                    out.add(
-                            new ThreadView.RunFinished(
-                                    "run-finished",
-                                    event.executionRunId(),
-                                    String.valueOf(data.get("status"))));
+            case "run/end" -> {
+                messages(changed, out);
+                out.add(new ThreadView.RunFinished("run-finished", event.executionRunId(), String.valueOf(data.get("status"))));
+            }
             case "interaction/requested" -> hitlPending(event, data, out);
             case "interaction/resolved" -> hitlDecided(event, data, out);
             default -> {
                 // 其余事件最小闭环不外发
             }
         }
+        messageItems.compact();
     }
 
-    private void message(
-            SessionEvent event, Map<String, Object> data, List<ThreadView.IncrementalEvent> out) {
-        if (data.get("message") == null) return;
-        Msg message = Payloads.message(data.get("message"));
-        if (message.getRole() == MsgRole.SYSTEM) return;
-        String text = message.getTextContent();
-        if (text == null || text.isBlank()) return;
-        out.add(
-                new ThreadView.MessageDelta(
-                        "message-delta",
-                        message.getId(),
-                        event.turnId(),
-                        event.executionRunId(),
-                        message.getRole().name().toLowerCase(),
-                        text,
-                        false));
+    private void messages(List<ChatItems.Item> changed, List<ThreadView.IncrementalEvent> out) {
+        for (var item : changed) {
+            if (!(ThreadViewAssembler.item(item) instanceof ThreadView.MessageItem message)) continue;
+            out.add(new ThreadView.MessageDelta("message-delta", message.messageId(), message.turnId(), message.runId(),
+                    message.role(), message.text(), false, message.purpose(), message.completion()));
+        }
     }
 
     private void modelChunk(
-            SessionEvent event, Map<String, Object> data, List<ThreadView.IncrementalEvent> out) {
+            SessionEvent event, Map<String, Object> data, List<ChatItems.Item> changed, List<ThreadView.IncrementalEvent> out) {
         if (!(data.get("chunk") instanceof Map<?, ?> chunk)) return;
         if (!(chunk.get("content") instanceof List<?> blocks)) return;
         String messageId = chunk.get("id") instanceof String id ? id : null;
@@ -108,7 +100,10 @@ public final class IncrementalEventProjection {
                                 event.executionRunId(),
                                 "assistant",
                                 text.getText(),
-                                true));
+                                true,
+                                changed.stream().filter(item -> item.id().equals("message:" + messageId))
+                                        .map(ChatItems.Item::purpose).findFirst().orElse(MessagePurpose.UNCONFIRMED),
+                                MessageCompletion.STREAMING));
             } else if (block instanceof ToolUseBlock use) {
                 toolFragment(event, use, out);
             }

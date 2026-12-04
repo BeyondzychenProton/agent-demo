@@ -9,6 +9,72 @@ function item(chat: ChatItem, orderKey: number): ViewItem {
   return { itemId, orderKey, contentVersion: 1, item: chat, details: {} };
 }
 
+test("tool preamble belongs to the process and only the final answer stays standalone", () => {
+  const items = [
+    item({ kind: "message", messageId: "u1", turnId: "t1", runId: "r1", role: "user", text: "帮我预约会议" }, 1),
+    item({ kind: "message", messageId: "preamble", turnId: "t1", runId: "r1", role: "assistant", purpose: "commentary", completion: "completed", text: "我先看下预约流程和当前时间。" }, 2),
+    item({ kind: "tool-card", toolCallId: "c1", turnId: "t1", runId: "r1", name: "get_current_time", displayTitle: "查询时间", status: "completed" }, 3),
+    item({ kind: "message", messageId: "final", turnId: "t1", runId: "r1", role: "assistant", purpose: "final", completion: "completed", text: "查到参会人了，请补充会议时长。" }, 4),
+  ];
+  const rows = groupTranscriptRows(items, null);
+  assert.deepEqual(rows.map(row => row.kind), ["item", "process", "item"]);
+  const process = rows[1];
+  assert.equal(process?.kind, "process");
+  if (process?.kind !== "process") throw new Error("expected process");
+  assert.deepEqual(process.members.map(member => member.itemId), ["preamble", "c1"]);
+  assert.deepEqual(rows.flatMap(row => row.kind === "item" && row.entry.item.kind === "message" && row.entry.item.role === "assistant" ? [row.entry.item.messageId] : []), ["final"]);
+});
+
+test("narration between tools stays in one process across continuation runs", () => {
+  const items = [
+    item({ kind: "message", messageId: "reason", turnId: "t1", runId: "r1", role: "reasoning", text: "思考" }, 1),
+    item({ kind: "message", messageId: "before", turnId: "t1", runId: "r1", role: "assistant", purpose: "commentary", text: "先查时间" }, 2),
+    item({ kind: "tool-card", toolCallId: "c1", turnId: "t1", runId: "r1", name: "time", displayTitle: "时间", status: "completed" }, 3),
+    item({ kind: "message", messageId: "between", turnId: "t1", runId: "r2", role: "assistant", purpose: "commentary", text: "再查参会人" }, 4),
+    item({ kind: "tool-card", toolCallId: "c2", turnId: "t1", runId: "r2", name: "people", displayTitle: "参会人", status: "running" }, 5),
+    item({ kind: "message", messageId: "final", turnId: "t1", runId: "r2", role: "assistant", text: "请补充时长", partial: true }, 6),
+  ];
+  const rows = groupTranscriptRows(items, "r2");
+  assert.equal(rows.length, 2);
+  const process = rows[0];
+  if (process?.kind !== "process") throw new Error("expected process");
+  assert.deepEqual(process.members.map(member => member.itemId), ["reason", "before", "c1", "between", "c2"]);
+  assert.equal(process.closed, false);
+  assert.equal(rows[1]?.kind, "item");
+});
+
+test("plain answers and earlier turns do not become narration for later tools", () => {
+  const answer = item({ kind: "message", messageId: "a1", turnId: "t1", runId: "r1", role: "assistant", text: "你好" }, 1);
+  const user = item({ kind: "message", messageId: "u2", turnId: "t2", runId: "r2", role: "user", text: "帮我查询" }, 2);
+  const tool = item({ kind: "tool-card", toolCallId: "c2", turnId: "t2", runId: "r2", name: "lookup", displayTitle: "查询", status: "completed" }, 3);
+  assert.deepEqual(groupTranscriptRows([answer], null), [{ kind: "item", entry: answer }]);
+  const rows = groupTranscriptRows([answer, user, tool], null);
+  assert.deepEqual(rows.slice(0, 2), [{ kind: "item", entry: answer }, { kind: "item", entry: user }]);
+  // An explicit user boundary also protects a final answer if a turn identifier is reused.
+  const sameTurn = { ...user, item: { ...user.item, turnId: "t1" } };
+  assert.equal(groupTranscriptRows([answer, sameTurn, { ...tool, item: { ...tool.item, turnId: "t1" } }], null)[0]?.kind, "item");
+});
+
+test("server commentary stays grouped even when the next tool is outside the loaded page", () => {
+  const preamble = item({ kind: "message", messageId: "p", turnId: "t1", runId: "r1", role: "assistant", purpose: "commentary", completion: "completed", text: "我先查询。", partial: false }, 1);
+  const tool = item({ kind: "tool-card", toolCallId: "c1", turnId: "t1", runId: "r1", name: "lookup", displayTitle: "查询", status: "running" }, 2);
+  assert.equal(groupTranscriptRows([preamble], "r1")[0]?.kind, "process");
+  const rows = groupTranscriptRows([preamble, tool], "r1");
+  assert.equal(rows.length, 1);
+  const process = rows[0];
+  if (process?.kind !== "process") throw new Error("expected process");
+  assert.equal(process.closed, false);
+  assert.deepEqual(process.members, [preamble, tool]);
+});
+
+test("explicit final and unknown messages are not reclassified by a following tool", () => {
+  for (const purpose of ["final", "unconfirmed", undefined] as const) {
+    const answer = item({ kind: "message", messageId: "a", turnId: "t", runId: "r", role: "assistant", purpose, completion: "completed", text: "内容" }, 1);
+    const tool = item({ kind: "tool-card", toolCallId: "c", turnId: "t", runId: "r", name: "lookup", displayTitle: "查询", status: "completed" }, 2);
+    assert.deepEqual(groupTranscriptRows([answer, tool], null)[0], { kind: "item", entry: answer });
+  }
+});
+
 test("wraps live process members under an open process group", () => {
   const items = [
     item({ kind: "message", messageId: "u1", turnId: "t1", runId: "r1", role: "user", text: "hi" }, 1),

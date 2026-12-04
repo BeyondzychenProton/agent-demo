@@ -63,7 +63,7 @@ class ChatShareTest {
                     Map.entry("message/assistant", Msg.builder().role(MsgRole.ASSISTANT).textContent("工具秘密").build()),
                     Map.entry("turn/output", Msg.builder().role(MsgRole.ASSISTANT).textContent(answer).build())))
                 facts.add(new SessionEvent(1, UUID.randomUUID().toString(), ++seq, System.currentTimeMillis(), entry.getKey(), "seed", "turn" + seq, true,
-                        JsonUtils.getJsonCodec().toJson(Map.of("message", entry.getValue()))));
+                        JsonUtils.getJsonCodec().toJson(Map.of("message", entry.getValue(), "status", "completed"))));
             log.commit(writer, UUID.randomUUID().toString(), log.head().seq(), facts);
         } finally { log.release(writer); }
     }

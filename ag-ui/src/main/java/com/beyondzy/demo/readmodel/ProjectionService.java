@@ -114,7 +114,7 @@ public final class ProjectionService implements AutoCloseable {
         observations.put(thread, new Observation(head, inputHead, System.currentTimeMillis()));
         var persisted = store.state(thread);
         if (persisted != null && !commands(thread, persisted).currentFormat()) {
-            // 旧展示检查点没有命令阶段，只重建派生索引，不把未知状态误判成可继续发送。
+            // 命令或消息语义格式升级时只重建派生索引，权威日志不变。
             store.invalidate(thread); contexts.remove(thread); commandViews.remove(thread); persisted = null;
         }
         String lease = leaseTag(head);
@@ -246,7 +246,9 @@ public final class ProjectionService implements AutoCloseable {
         var cached = commandViews.get(thread);
         if (cached != null && cached.execSeq() == state.execSeq() && cached.inboxSeq() == state.inboxSeq()) return cached;
         var control = ReadModelStore.decode(state.control(), Control.class);
-        var value = new CachedCommands(state.execSeq(), state.inboxSeq(), control.commands() != null,
+        var checkpoint = ReadModelStore.decode(state.checkpoint(), ChatItems.Checkpoint.class);
+        var value = new CachedCommands(state.execSeq(), state.inboxSeq(), control.commands() != null
+                && checkpoint.format() == ChatItems.CHECKPOINT_FORMAT,
                 control.commands() == null ? List.of() : control.commands().commands());
         commandViews.put(thread, value);
         return value;

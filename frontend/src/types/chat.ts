@@ -66,6 +66,14 @@ export interface MessageItem {
   role: "user" | "assistant" | "reasoning";
   text: string;
   partial?: boolean;
+  /** 服务端日志投影确认的用途；缺省时不视为最终回答。 */
+  purpose?: "unconfirmed" | "commentary" | "final" | null;
+  completion?: "streaming" | "completed" | "incomplete";
+}
+
+export function isCompletedAnswer(item: ChatItem): item is MessageItem {
+  return item.kind === "message" && item.role === "assistant" && item.purpose === "final"
+    && item.completion === "completed" && !item.partial;
 }
 
 export type ChatItem = MessageItem | ToolCardViewModel;
@@ -103,6 +111,8 @@ export type IncrementalEvent =
       role?: "user" | "assistant" | "reasoning";
       chunk: string;
       partial: boolean;
+      purpose?: MessageItem["purpose"];
+      completion?: MessageItem["completion"];
     }
   | {
       type: "card-args";
@@ -200,7 +210,9 @@ export function upsertChatItem(items: ChatItem[], event: IncrementalEvent): Chat
             runId: event.runId,
             role: event.role ?? "assistant",
             text: event.chunk,
-            partial: event.partial,
+            partial: event.completion ? event.completion === "streaming" : event.partial,
+            purpose: event.purpose,
+            completion: event.completion,
           },
         ];
       }
@@ -208,7 +220,9 @@ export function upsertChatItem(items: ChatItem[], event: IncrementalEvent): Chat
       const next: MessageItem = {
         ...current,
         text: event.partial ? `${current.text}${event.chunk}` : event.chunk,
-        partial: event.partial,
+        partial: event.completion ? event.completion === "streaming" : event.partial,
+        purpose: event.purpose ?? current.purpose,
+        completion: event.completion ?? current.completion,
       };
       return items.map((item, position) => (position === index ? next : item));
     }

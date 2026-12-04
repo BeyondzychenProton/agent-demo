@@ -54,4 +54,13 @@ class DisplayViewStoreTest {
         database.jdbc.update("UPDATE display_view SET format=999");
         assertNull(store.read("test", 12));
     }
+
+    @Test void 升级前缺少消息分类的缓存即使水位相同也须重建() {
+        var store = new DisplayViewStore(database.display);
+        store.save("test", 12, false, view(12));
+        database.jdbc.update("UPDATE display_view SET format=1");
+        assertNull(new DisplayViewStore(database.display).read("test", 12));
+        store.save("test", 12, false, view(12));
+        assertNotNull(new DisplayViewStore(database.display).read("test", 12));
+    }
 }

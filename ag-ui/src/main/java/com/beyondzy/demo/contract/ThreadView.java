@@ -1,6 +1,8 @@
 package com.beyondzy.demo.contract;
 
 import java.util.List;
+import com.beyondzy.demo.enums.chat.MessagePurpose;
+import com.beyondzy.demo.enums.chat.MessageCompletion;
 
 /**
  * 前端视图对象与接口契约（对应大纲 6.1.7 / 6.1.8）。
@@ -63,8 +65,17 @@ public final class ThreadView {
             String runId,
             String role,
             String text,
-            Boolean partial)
-            implements ChatItem {}
+            Boolean partial,
+            MessagePurpose purpose,
+            MessageCompletion completion)
+            implements ChatItem {
+        /** 兼容旧构造调用；未知用途不授予最终回答资格。 */
+        public MessageItem(String kind, String messageId, String turnId, String runId, String role, String text, Boolean partial) {
+            this(kind, messageId, turnId, runId, role, text, partial,
+                    "assistant".equals(role) ? MessagePurpose.UNCONFIRMED : null,
+                    Boolean.TRUE.equals(partial) ? MessageCompletion.STREAMING : MessageCompletion.COMPLETED);
+        }
+    }
 
     /** 工具卡片统一 ViewModel：live 帧流、snapshot 重建、HITL 三条路径归一。 */
     public record ToolCardViewModel(
@@ -123,7 +134,9 @@ public final class ThreadView {
             String runId,
             String role,
             String chunk,
-            boolean partial)
+            boolean partial,
+            MessagePurpose purpose,
+            MessageCompletion completion)
             implements IncrementalEvent {}
 
     public record CardArgs(

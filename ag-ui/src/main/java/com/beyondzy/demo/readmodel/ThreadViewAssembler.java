@@ -1,6 +1,7 @@
 package com.beyondzy.demo.readmodel;
 
 import com.beyondzy.demo.contract.ThreadView;
+import com.beyondzy.demo.enums.chat.MessageCompletion;
 import com.beyondzy.demo.support.ContentValues;
 import com.beyondzy.demo.support.Payloads;
 import io.agentscope.core.message.ToolUseBlock;
@@ -67,7 +68,8 @@ public final class ThreadViewAssembler {
                 item.runId(),
                 item.role(),
                 text,
-                !"completed".equals(item.status()));
+                item.completion() == MessageCompletion.STREAMING,
+                item.purpose(), item.completion());
     }
 
     private static ThreadView.ToolCardViewModel toolCard(ChatItems.Item item) {

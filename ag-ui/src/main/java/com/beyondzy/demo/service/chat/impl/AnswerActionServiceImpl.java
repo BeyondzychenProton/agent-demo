@@ -7,6 +7,7 @@ import com.beyondzy.demo.domain.chat.ChatAnswerVariantBean;
 import com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper;
 import com.beyondzy.demo.mapper.chat.ChatAnswerVariantMapper;
 import com.beyondzy.demo.readmodel.ChatHistory;
+import com.beyondzy.demo.readmodel.ChatItems;
 import com.beyondzy.demo.service.chat.AnswerActionService;
 import com.beyondzy.demo.session.ChatSessions;
 import io.agentscope.core.message.*;
@@ -54,11 +55,14 @@ public class AnswerActionServiceImpl implements AnswerActionService, AutoCloseab
         long lastUser = 0;
         for (var event : log.scan(0, log.head().seq())) {
             if (event.type().equals("message/user")) lastUser = event.seq();
-            if (!Set.of("message/assistant", "turn/output").contains(event.type()) || event.data().get("message") == null) continue;
+            if (!"turn/output".equals(event.type()) || event.data().get("message") == null) continue;
             Msg msg = JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
+            if (!ChatItems.isCompletedOutput(event)) {
+                result.remove(msg.getId()); finalId = null; continue;
+            }
             if (msg.getRole() != MsgRole.ASSISTANT || msg.getTextContent().isBlank()) continue;
             result.put(msg.getId(), new Source(msg, event.turnId(), event.seq(), false));
-            if (event.type().equals("turn/output")) finalId = msg.getId();
+            finalId = msg.getId();
         }
         if (finalId != null && result.get(finalId).seq() > lastUser) {
             var source = result.get(finalId);
@@ -107,7 +111,7 @@ public class AnswerActionServiceImpl implements AnswerActionService, AutoCloseab
                 .put(row.getVersionKey(), view(row));
         Map<String, Answer> result = new LinkedHashMap<>();
         for (var original : originals) {
-            if (!"assistant".equals(original.role()) || !"completed".equals(original.status())) continue;
+            if (!original.isCompletedAnswer()) continue;
             String text = Msg.builder().role(MsgRole.ASSISTANT).content(original.content()).build().getTextContent();
             if (text.isBlank()) continue;
             String id = original.id().substring("message:".length());

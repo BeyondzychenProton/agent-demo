@@ -9,6 +9,7 @@ import { ProcessGroup } from "@/components/chat/ProcessGroup";
 import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollow";
 import { ToolCardView } from "@/components/ToolCardView";
 import { useThreadView, type ViewItem } from "@/readmodel/threadStore";
+import { isCompletedAnswer } from "@/types/chat";
 
 const ProcessDisclosures = createContext(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
 
@@ -35,7 +36,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
   const disclosures = useRef(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
   const visibleMessages = virtual.getVirtualItems().flatMap(row => {
     const value = rows[row.index];
-    return value?.kind === "item" && value.entry.item.kind === "message" && value.entry.item.role === "assistant" && !value.entry.item.partial ? [value.entry.item.messageId] : [];
+    return value?.kind === "item" && isCompletedAnswer(value.entry.item) ? [value.entry.item.messageId] : [];
   });
   const tail = view.items.length ? view.items[view.items.length - 1] : undefined;
   const tailVersion = tail?.contentVersion ?? 0;
@@ -142,14 +143,14 @@ const TranscriptRowView = memo(function TranscriptRowView({
       stopped={row.stopped}
     >
       {row.members.map((entry) => (
-        <TranscriptItem key={entry.itemId} entry={entry} threadId={threadId} onChanged={onChanged} />
+        <TranscriptItem key={entry.itemId} entry={entry} threadId={threadId} onChanged={onChanged} inProcess />
       ))}
     </ProcessGroup>
   );
 });
 
-export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, onChanged }: {
-  entry: ViewItem; threadId: string; onChanged: () => Promise<void>;
+export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, onChanged, inProcess = false }: {
+  entry: ViewItem; threadId: string; onChanged: () => Promise<void>; inProcess?: boolean;
 }) {
   const item = entry.item;
   // 普通文本及巨大正文预览无需进入 Markdown 解析/代码高亮链，减少滚动时新行的挂载成本。
@@ -161,13 +162,17 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
         <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
     </div>;
   }
-  if (item.role === "assistant") return <>
-    <AssistantAnswer entry={entry}>{text => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+  if (item.role === "assistant") {
+    const body = (text: string) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
       {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
         : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
-    </SoftMessageBubble>}</AssistantAnswer>
-    {Object.entries(entry.details).map(([field, detail]) => <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
-  </>;
+    </SoftMessageBubble>;
+    return <>
+      {inProcess ? body(item.text) : <AssistantAnswer entry={entry}>{body}</AssistantAnswer>}
+      {inProcess && item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
+      {Object.entries(entry.details).map(([field, detail]) => <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
+    </>;
+  }
   const chrome = messageChrome({ role: item.role, partial: item.partial, localPhase: entry.localPhase });
   return (
     <div>

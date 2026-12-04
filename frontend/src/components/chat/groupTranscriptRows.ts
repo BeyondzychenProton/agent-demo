@@ -24,7 +24,7 @@ export type TranscriptRow =
 function isProcessMember(entry: ViewItem): boolean {
   const item = entry.item;
   if (item.kind === "tool-card") return true;
-  return item.kind === "message" && item.role === "reasoning";
+  return item.kind === "message" && (item.role === "reasoning" || item.purpose === "commentary");
 }
 
 function isLiveMember(entry: ViewItem): boolean {
@@ -64,7 +64,7 @@ function processDurationMs(members: readonly ViewItem[]): number | undefined {
 }
 
 /**
- * Wrap consecutive reasoning+tool items for a turn into one harness-style process row.
+ * Wrap reasoning, tools and intervening assistant narration for a turn into one process row.
  * Closed vs live only changes the header title / fold policy — members stay grouped.
  */
 export function groupTranscriptRows(
@@ -91,7 +91,7 @@ export function groupTranscriptRows(
     const closed = processClosed(members, activeRun);
     const summary = processActivityFromItems(members);
     const failed = members.some(
-      (member) => member.item.kind === "tool-card" && member.item.status === "failed",
+      (member) => member.item.kind === "tool-card" ? member.item.status === "failed" : member.item.completion === "incomplete",
     );
     const stopped = members.some(
       (member) => member.item.kind === "tool-card" && member.item.status === "interrupted",
