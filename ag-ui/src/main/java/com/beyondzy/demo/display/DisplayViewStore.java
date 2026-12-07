@@ -12,7 +12,7 @@ import java.util.Map;
 
 /** 完整基础视图的派生读索引；只保存展示数据，不保存审批授权与执行状态。 */
 public final class DisplayViewStore {
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
     public record Saved(long seq, boolean hasInteractions, ThreadView.SnapshotResponse view) {}
     private final DisplayIndexService displayIndex;
 

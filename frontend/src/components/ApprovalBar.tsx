@@ -83,11 +83,12 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
   if (!pendingCount) return null;
   const card = entry?.item.kind === "tool-card" ? entry.item as ToolCardViewModel : null;
 
-  const payload = card?.hitl?.payload as { interactionType?: string; options?: { id: string; label: string }[] } | undefined;
+  const payload = card?.hitl?.payload as { interactionType?: string; options?: { id: string; label: string }[]; approvalSummary?: Record<string, string> } | undefined;
   const isChoice = payload?.interactionType === "choice";
+  const meeting = !!payload?.approvalSummary;
   const act = async (decision: "approve" | "reject" | "cancel", retrying = false) => {
     if (!card?.hitl?.canRespond || (busy && !retrying)) return;
-    const submittedReason = retrying && retry ? retry.reason : reason;
+    const submittedReason = retrying && retry ? retry.reason : meeting && decision === "reject" ? "用户需要修改预约信息，请询问要修改的字段并等待补充，不要重复申请相同预约。" : reason;
     setRetry(null);
     setBusy(true);
     setNotice(decision === "cancel" ? "正在取消" : "正在提交");
@@ -107,6 +108,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
         if (response.status >= 500) setRetry({ decision, reason: submittedReason, option });
         if (response.status === 400) setBusy(false);
       } else {
+        setOpen(false);
         setNotice(decision === "cancel" ? "取消结果已记录" : "答复已接收，正在确认处理进度");
       }
       await getThreadStore(threadId).refresh();
@@ -152,8 +154,10 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
           {!error && !card ? <p className="text-sm text-muted-foreground">正在加载待确认操作…</p> : null}
           {card?.hitl ? (
             <>
-              <div className="text-[15px] font-medium leading-6 text-foreground">{card.hitl.askPrompt}</div>
-              <p className="text-[13px] leading-5 text-muted-foreground">{isChoice ? "请选择一项，确认后继续。" : card.displayTitle}</p>
+              <div className="text-[15px] font-medium leading-6 text-foreground">{meeting ? (card.name === "room_reserve" ? "确认会议室预约" : "确认取消预约") : card.hitl.askPrompt}</div>
+              {meeting ? <dl className="my-2 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">{Object.entries(payload!.approvalSummary!).map(([label, value]) =>
+                <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl> :
+              <p className="text-[13px] leading-5 text-muted-foreground">{isChoice ? "请选择一项，确认后继续。" : card.displayTitle}</p>}
               {isChoice ? <div className="chat-choice-options">{payload?.options?.slice(0, 20).map(option =>
                 <label key={option.id}><input type="radio" name="business-choice" value={option.id} checked={chosen === option.id}
                   disabled={busy} onChange={() => setChosen(option.id)} />{option.label}</label>)}</div> :
@@ -178,7 +182,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
               onClick={() => void act("reject")}
               className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground disabled:opacity-50"
             >
-              拒绝
+              {meeting ? "修改信息" : "拒绝"}
             </button>
             <button
               type="button"
@@ -186,7 +190,7 @@ export function ApprovalBar({ threadId }: { threadId: string }) {
               onClick={() => void act("approve")}
               className="rounded-xl bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
             >
-              {isChoice ? "确认选择" : "批准"}
+              {isChoice ? "确认选择" : meeting ? (card.name === "room_reserve" ? "确认预约" : "确认取消") : "批准"}
             </button>
             <button
               type="button"

@@ -182,7 +182,7 @@ public final class HitlService {
             }
             if (cancelled.contains(request.turnId())) state = "cancelled";
             boolean canRespond = state.equals("pending");
-            Object payload = call.getInput();
+            Object payload = MeetingApprovalSummary.payload(call, request.turnId(), facts);
             String prompt = "请确认是否执行：" + call.getName();
             if (choice) {
                 var data = new LinkedHashMap<String, Object>(call.getInput());
@@ -385,10 +385,11 @@ public final class HitlService {
             var h = interaction.hitl();
             String status = h.interactionStatus().equals("cancelled") || h.interactionStatus().equals("rejected")
                     ? "interrupted" : h.interactionStatus().equals("pending") || h.interactionStatus().equals("processing")
-                    ? "suspended" : card.status();
+                    ? "suspended" : h.interactionStatus().equals("selected") ? "completed" : card.status();
+            String endedAt = h.interactionStatus().equals("selected") ? h.decideAt() : card.endedAt();
             return (ThreadView.ChatItem) new ThreadView.ToolCardViewModel(card.kind(), card.toolCallId(), card.turnId(),
                     card.runId(), card.name(), card.displayTitle(), status, card.arguments(), card.result(), card.error(),
-                    card.progress(), card.diffStats(), card.evictionRef(), h, card.startedAt(), card.endedAt(), card.durationMs());
+                    card.progress(), card.diffStats(), card.evictionRef(), h, card.startedAt(), endedAt, card.durationMs());
         }).toList();
         return new ThreadView.SnapshotResponse(snapshot.threadId(), items, snapshot.pendingInteractions(),
                 snapshot.asOfSeq(), snapshot.cursor(), snapshot.activeRun());

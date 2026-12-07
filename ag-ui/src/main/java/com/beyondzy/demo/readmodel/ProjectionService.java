@@ -95,7 +95,8 @@ public final class ProjectionService implements AutoCloseable {
         // 同一会话的多个连接只续期订阅；后台投影统一读取日志，不在每次 SSE 轮询重复初始化。
         if (previous == null || !previous.userId().equals(userId)) logs.apply(thread);
         watched.put(thread, new Watch(userId, System.currentTimeMillis()));
-        if (previous == null && store.state(thread) == null) sync(thread);
+        // 首次订阅也校验已存在的展示格式，避免先返回旧代游标和错误卡片状态。
+        if (previous == null) sync(thread);
     }
 
     public synchronized void sync(String thread) {
@@ -137,7 +138,7 @@ public final class ProjectionService implements AutoCloseable {
             for (var fact : log.scan(after, head.seq())) {
                 context.reducer.apply(fact); context.events++;
                 context.commands.execution(fact);
-                if (Set.of("interaction/requested", "interaction/resolved", "turn/cancelled", "inbox/started", "run/end").contains(fact.type())) {
+                if (Set.of("tool/result", "interaction/requested", "interaction/resolved", "turn/cancelled", "inbox/started", "run/end").contains(fact.type())) {
                     context.facts.add(fact);
                     interactionChanged = true;
                 }

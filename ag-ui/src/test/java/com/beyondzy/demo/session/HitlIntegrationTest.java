@@ -37,6 +37,32 @@ class HitlIntegrationTest {
                     .finishReason(asked ? "stop" : "tool_calls").build());
         }
     }
+    @Test void 业务选择答复后卡片完成且刷新投影一致() throws Exception {
+        Model model = new ScriptModel() {
+            @Override public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                boolean answered = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream())
+                        .anyMatch(r -> "choice-001".equals(r.getId()) && !r.isSuspended());
+                ContentBlock block = answered ? TextBlock.builder().text("选择完成").build()
+                        : ToolUseBlock.builder().id("choice-001").name("request_user_choice")
+                        .input(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "1801", "label", "蒲公英"))))
+                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "1801", "label", "蒲公英"))))).build();
+                return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString()).content(List.of(block))
+                        .finishReason(answered ? "stop" : "tool_calls").build());
+            }
+        };
+        try (var sessions = database.sessions(workspace, model)) {
+            sessions.submit("test", "choice-test", "选择会议室");
+            waitFor(() -> !sessions.snapshot("test").pending().isEmpty() && sessions.snapshot("test").activeRun() == null);
+            sessions.choose("test", card(sessions).hitl().requestId(), "1801");
+            waitFor(() -> "selected".equals(card(sessions).hitl().interactionStatus()) && sessions.snapshot("test").activeRun() == null);
+            assertEquals("completed", card(sessions).status(), "选择已解决后不能继续显示正在运行");
+            assertNotNull(card(sessions).endedAt());
+            sessions.projection().sync("test");
+            var saved = sessions.projection().store().page("test", 50, null).items().stream()
+                    .filter(i -> "tool-card".equals(i.item().get("kind"))).findFirst().orElseThrow();
+            assertEquals("completed", saved.item().get("status"));
+        }
+    }
     @Test void 重开后基础视图命中持久索引且答复仍联合最新Inbox() throws Exception {
         try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);
