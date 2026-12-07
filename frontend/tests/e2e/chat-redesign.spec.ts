@@ -25,33 +25,32 @@ test("@技能可键盘选择且同请求发送结构化引用，没有附件与�
   await expect(page.getByRole("button", { name: /附件|语音|麦克风|上传/ })).toHaveCount(0);
 });
 
-test("Escape和遮罩关闭审批不提交拒绝，可重开后显式拒绝", async ({ page }) => {
+test("收起审批不提交拒绝，可展开后显式拒绝", async ({ page }) => {
   let answers = 0;
   page.on("request", request => { if (request.url().endsWith("/answer")) answers++; });
   await start(page, "dialog");
   await page.getByPlaceholder(placeholder).fill("请写入审批测试笔记"); await page.getByPlaceholder(placeholder).press("Enter");
-  const dialog = page.getByRole("dialog", { name: "确认操作", exact: true });
-  await expect(dialog.getByRole("button", { name: "批准", exact: true })).toBeEnabled({ timeout: 30000 });
-  await dialog.press("Escape"); await expect(dialog).toBeHidden(); expect(answers).toBe(0);
-  await page.getByRole("button", { name: "查看并确认", exact: true }).click();
-  await expect(dialog).toBeVisible();
-  await page.locator(".chat-dialog-overlay").click({ position: { x: 4, y: 4 } });
-  await expect(dialog).toBeHidden(); expect(answers).toBe(0);
-  await page.reload(); await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "拒绝", exact: true }).click();
-  await expect(dialog).toBeHidden({ timeout: 30000 }); expect(answers).toBe(1);
+  const dialog = page.getByRole("region", { name: "审批", exact: true });
+  await expect(dialog.getByRole("button", { name: "确认执行", exact: true })).toBeEnabled({ timeout: 30000 });
+  await dialog.getByRole("button", { name: "收起审批卡片" }).click();
+  await expect(dialog.getByRole("button", { name: "确认执行", exact: true })).toBeHidden(); expect(answers).toBe(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "展开审批卡片" }).click();
+  await page.reload(); await expect(dialog.getByRole("button", { name: "不执行", exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "不执行", exact: true }).click();
+  await expect(dialog).toContainText("已停止提交", { timeout: 30000 }); expect(answers).toBe(1);
 });
 
 test("业务选择通过真实挂起接口恢复，普通聊天继续可用", async ({ page }) => {
   await start(page, "choice");
   const input = page.getByPlaceholder(placeholder);
   await input.fill("请选择方案"); await input.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "选择方案", exact: true });
+  const dialog = page.getByRole("region", { name: "审批", exact: true });
   await expect(dialog.getByText("选择会议室", { exact: true })).toBeVisible({ timeout: 30000 });
   await page.screenshot({ path: "test-results/chat-redesign-confirmation.png", fullPage: true });
   await dialog.getByLabel("A会议室", { exact: true }).check();
   await dialog.getByRole("button", { name: "确认选择", exact: true }).click();
-  await expect(dialog).toBeHidden({ timeout: 30000 }); await expect(input).toBeEnabled({ timeout: 30000 });
+  await expect(dialog).toContainText("已选择", { timeout: 30000 }); await expect(input).toBeEnabled({ timeout: 30000 });
 });
 
 test("反馈持久化、重写版本切换，继续发送回到原版", async ({ page }) => {

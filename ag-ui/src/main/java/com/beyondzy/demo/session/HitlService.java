@@ -182,7 +182,8 @@ public final class HitlService {
             }
             if (cancelled.contains(request.turnId())) state = "cancelled";
             boolean canRespond = state.equals("pending");
-            Object payload = MeetingApprovalSummary.payload(call, request.turnId(), facts);
+            // 审批摘要只使用请求产生之前的查询事实，后续取消结果或空列表不能改写已审批的内容。
+            Object payload = MeetingApprovalSummary.payload(call, request.turnId(), facts.stream().filter(f -> f.seq() < request.seq()).toList());
             String prompt = "请确认是否执行：" + call.getName();
             if (choice) {
                 var data = new LinkedHashMap<String, Object>(call.getInput());

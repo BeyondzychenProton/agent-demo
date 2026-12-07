@@ -83,12 +83,12 @@ test("深色审批与技能列表可操作，Markdown表格和代码在两种主
   await expect(page.getByRole("option")).toBeVisible();
   await expect(page.locator(".chat-skill-picker")).toHaveCSS("background-color", "rgb(35, 40, 50)");
   await input.press("Escape"); await input.fill("请写入审批测试笔记"); await input.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "确认操作", exact: true });
-  await expect(dialog.getByRole("button", { name: "批准", exact: true })).toBeEnabled({ timeout: 30000 });
+  const dialog = page.getByRole("region", { name: "审批", exact: true });
+  await expect(dialog.getByRole("button", { name: "确认执行", exact: true })).toBeEnabled({ timeout: 30000 });
   await expect(dialog).toHaveCSS("background-color", "rgb(35, 40, 50)");
   await page.screenshot({ path: "test-results/chat-dark-approval.png", fullPage: true });
-  await dialog.getByRole("button", { name: "拒绝", exact: true }).click();
-  await expect(dialog).toBeHidden({ timeout: 30000 });
+  await dialog.getByRole("button", { name: "不执行", exact: true }).click();
+  await expect(dialog).toContainText("已停止提交", { timeout: 30000 });
   await expect(page.getByRole("button", { name: "重新生成回答", exact: true })).toBeVisible({ timeout: 30000 });
   // 复用真实会话响应，仅替换回答正文以覆盖富文本渲染。
   await page.route(`**/api/v2/threads/${thread}/view`, async route => {

@@ -12,17 +12,18 @@ import type { ToolCardViewModel } from "@/types/chat";
  * collapsed `工具调用 · summary` (kept while open via keepContentWhenOpen),
  * expand → IO card with sticky 输入/输出 gutters.
  */
-export function ToolCardView({ card }: {
+export function ToolCardView({ card, threadId }: {
   card: ToolCardViewModel; threadId?: string | null; onChanged?: () => void;
 }) {
   if (card.status === "suspended") {
     return (
-      <div className="flex h-6 max-w-[92%] items-center text-[13px] leading-6 text-muted-foreground">
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("chat-approval-focus", { detail: { threadId } }))}
+        className="flex h-6 max-w-[92%] items-center text-[13px] leading-6 text-muted-foreground hover:text-primary" title="查看输入框上方的审批卡片">
         <PauseCircle className="mr-1.5 size-3.5 shrink-0 text-primary" />
         <span className="shrink-0">{card.name === "request_user_choice" ? "等待你选择" : "等待你确认"}</span>
         <span className="mx-2 size-0.5 shrink-0 rounded-full bg-muted-foreground/70" aria-hidden />
         <span className="min-w-0 truncate">{card.displayTitle}</span>
-      </div>
+      </button>
     );
   }
 

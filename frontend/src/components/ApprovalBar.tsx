@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, CheckCircle2, LoaderCircle, ShieldCheck, X } from "lucide-react";
 
 import { apiFetch } from "@/auth/api";
 import { pickOldestPending } from "@/components/chat/pickOldestPending";
@@ -8,210 +9,159 @@ import type { ToolCardViewModel } from "@/types/chat";
 async function loadOldestActionable(threadId: string, signal?: AbortSignal): Promise<ViewItem | null> {
   let after = "0";
   for (;;) {
-    const response = await apiFetch(
-      `/api/v2/threads/${encodeURIComponent(threadId)}/interactions?after=${encodeURIComponent(after)}`,
-      { signal },
-    );
+    const response = await apiFetch(`/api/v2/threads/${encodeURIComponent(threadId)}/interactions?after=${encodeURIComponent(after)}`, { signal });
     if (!response.ok) throw new Error("读取待确认操作失败");
     const data = await response.json() as { items: ViewItem[]; nextCursor?: string | null };
     const picked = pickOldestPending(data.items ?? []);
     if (picked) return picked;
-    if (!data.nextCursor || !(data.items?.length)) return null;
+    if (!data.nextCursor || !data.items?.length) return null;
     after = data.nextCursor;
   }
 }
 
-/**
- * Approval surface styled after deepseek-harness ApprovalCard
- * (warn strip + body + reject/allow action row), keeping existing APIs.
- */
 export function ApprovalBar({ threadId }: { threadId: string }) {
+  return <ApprovalPanel key={threadId} threadId={threadId} />;
+}
+
+/** 与输入框一起固定在底部；答复回执只表示已接收，执行结果仍跟随服务端工具卡片。 */
+function ApprovalPanel({ threadId }: { threadId: string }) {
   const view = useThreadView(threadId);
   const pendingCount = view.status?.pendingCount ?? 0;
   const [entry, setEntry] = useState<ViewItem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [reason, setReason] = useState("");
-  const [notice, setNotice] = useState("");
-  const [retry, setRetry] = useState<{ decision: "approve" | "reject" | "cancel"; reason: string; option?: string } | null>(null);
-  const [error, setError] = useState("");
-  const shownId = useRef<string | null>(null);
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState("");
-  const dialog = useRef<HTMLDivElement>(null);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState<{ decision: "approve" | "reject" | "cancel"; reason: string; option?: string } | null>(null);
+  const shownId = useRef<string | null>(null);
+  const submitting = useRef(false);
+  const panel = useRef<HTMLElement>(null);
 
   const reload = async (signal?: AbortSignal) => {
-    if (!pendingCount) {
-      setEntry(null);
-      return null;
-    }
     const next = await loadOldestActionable(threadId, signal);
-    if (signal?.aborted) return null;
-    setEntry(next);
-    return next;
+    if (signal?.aborted) return;
+    // 已接收的请求保留在原位置，直到工具结果到达，避免闪回“等待确认”。
+    if (next) setEntry(next);
+    setError("");
   };
 
   useEffect(() => {
-    if (!pendingCount) {
-      setEntry(null); setBusy(false); setNotice(""); setRetry(null); setReason("");
-      shownId.current = null;
-      return;
-    }
+    if (!pendingCount) return;
     const abort = new AbortController();
-    void reload(abort.signal)
-      .then(() => { if (!abort.signal.aborted) setError(""); })
-      .catch(caught => { if (!abort.signal.aborted) setError(caught instanceof Error ? caught.message : "读取失败"); });
+    void reload(abort.signal).catch(caught => {
+      if (!abort.signal.aborted) setError(caught instanceof Error ? caught.message : "读取失败");
+    });
     return () => abort.abort();
   }, [threadId, pendingCount, view.status?.inboxSeq, view.status?.revision, view.status?.activeRun]);
 
   useEffect(() => {
-    const id = entry?.itemId ?? null;
-    if (id !== shownId.current) {
-      shownId.current = id; setOpen(true); setChosen("");
-      setBusy(false);
-      setReason("");
-      setNotice("");
-      setRetry(null);
-    }
+    if (!entry || shownId.current === entry.itemId) return;
+    shownId.current = entry.itemId;
+    setBusy(false); submitting.current = false; setOpen(true); setChosen(""); setNotice(""); setRetry(null);
   }, [entry?.itemId]);
 
   useEffect(() => {
-    if (!open || !pendingCount) return;
-    const previous = document.activeElement;
-    dialog.current?.focus();
-    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus(); };
-  }, [open, pendingCount]);
-  if (!pendingCount) return null;
-  const card = entry?.item.kind === "tool-card" ? entry.item as ToolCardViewModel : null;
+    const focus = (event: Event) => {
+      const detail = (event as CustomEvent).detail;
+      if (detail?.threadId !== threadId) return;
+      setOpen(true);
+      panel.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      panel.current?.focus({ preventScroll: true });
+    };
+    window.addEventListener("chat-approval-focus", focus);
+    return () => window.removeEventListener("chat-approval-focus", focus);
+  }, [threadId]);
 
-  const payload = card?.hitl?.payload as { interactionType?: string; options?: { id: string; label: string }[]; approvalSummary?: Record<string, string> } | undefined;
+  const current = view.items.find(item => item.itemId === entry?.itemId);
+  const card = (current?.item.kind === "tool-card" && current.contentVersion >= (entry?.contentVersion ?? 0) ? current.item : entry?.item.kind === "tool-card" ? entry.item : null) as ToolCardViewModel | null;
+  const payload = card?.hitl?.payload as { interactionType?: string; options?: { id: string; label: string }[]; approvalSummary?: Record<string, string>; approvalSummaryIncomplete?: boolean } | undefined;
   const isChoice = payload?.interactionType === "choice";
-  const meeting = !!payload?.approvalSummary;
+  const summary = payload?.approvalSummary;
+  const booking = !!summary && card?.name === "room_reserve";
+  const cancelling = !!summary && card?.name === "meeting_cancel";
+  const missingDetails = cancelling && payload?.approvalSummaryIncomplete === true;
+  const finished = !!card && (["completed", "failed", "interrupted"].includes(card.status) || card.hitl?.interactionStatus === "selected");
+  const failed = card?.status === "failed";
+  const stopped = card?.status === "interrupted";
+  const working = !finished && (busy || !!card && !card.hitl?.canRespond);
+  const title = finished ? failed ? "操作未完成" : stopped ? "已停止提交" : isChoice ? "已选择" : booking ? "预约成功" : summary ? "预约已取消" : "操作已完成"
+    : working ? isChoice ? "正在处理选择" : booking ? "正在提交预约" : "正在处理" : isChoice ? "请选择方案" : booking ? "确认会议室预约" : summary ? "取消会议预约" : "确认执行操作";
+
+  useEffect(() => { if (finished) setOpen(false); }, [finished]);
+
+  if (!pendingCount && !entry) return null;
+
   const act = async (decision: "approve" | "reject" | "cancel", retrying = false) => {
-    if (!card?.hitl?.canRespond || (busy && !retrying)) return;
-    const submittedReason = retrying && retry ? retry.reason : meeting && decision === "reject" ? "用户需要修改预约信息，请询问要修改的字段并等待补充，不要重复申请相同预约。" : reason;
-    setRetry(null);
-    setBusy(true);
-    setNotice(decision === "cancel" ? "正在取消" : "正在提交");
+    if (!card?.hitl?.canRespond || finished || (submitting.current && !retrying)) return;
+    if (decision === "approve" && missingDetails) return;
+    const reason = retrying && retry ? retry.reason : decision === "cancel" ? "用户取消本次操作，请结束办理，不再申请执行。" : cancelling && decision === "reject"
+      ? missingDetails ? "请先在本轮查询我的会议列表，按原预约编号补齐会议主题、时间、会议室和参会人，再重新发起取消工具审批；查询不到目标时停止取消。"
+        : "用户需要选择其他会议，请查询我的会议列表并等待用户选择新的目标，不要自动再次申请取消原会议。" : summary && decision === "reject"
+      ? "用户需要修改预约信息，请询问要修改的字段并等待补充，不要重复申请相同预约。" : "";
     const option = retrying ? retry?.option : decision === "reject" ? "__decline" : chosen;
-    const path = decision === "cancel"
-      ? `/api/threads/${encodeURIComponent(threadId)}/turns/${encodeURIComponent(card.turnId)}/cancel`
-      : `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/${isChoice ? "choice" : "answer"}`;
+    submitting.current = true; setBusy(true); setRetry(null); setNotice("正在提交…");
+    const path = `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/${isChoice ? "choice" : "answer"}`;
     try {
-      const response = await fetch(path, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: decision === "cancel" ? undefined : JSON.stringify(isChoice ? { option_id: option } : { decision, reason: submittedReason }),
-        signal: AbortSignal.timeout(15000),
-        credentials: "include",
-      });
+      const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isChoice ? { option_id: option } : { decision: decision === "cancel" ? "reject" : decision, reason }),
+        signal: AbortSignal.timeout(15000), credentials: "include" });
       if (!response.ok) {
-        setNotice(response.status === 409 ? "状态已变化，请重新查询当前结果" : "未能确认提交结果，请重新查询");
-        if (response.status >= 500) setRetry({ decision, reason: submittedReason, option });
-        if (response.status === 400) setBusy(false);
-      } else {
-        setOpen(false);
-        setNotice(decision === "cancel" ? "取消结果已记录" : "答复已接收，正在确认处理进度");
-      }
+        setNotice(response.status === 409 ? "状态已变化，请核对当前结果" : "暂时无法确认提交结果，请核对后再操作");
+        if (response.status >= 500) setRetry({ decision, reason, option });
+        if (response.status === 400) { submitting.current = false; setBusy(false); }
+      } else setNotice("答复已接收，正在等待执行结果…");
       await getThreadStore(threadId).refresh();
       await reload();
     } catch {
-      setNotice("正在确认提交结果，请先查询；如需重试，只能重发同一决定");
-      setRetry({ decision, reason: submittedReason, option });
+      setNotice("提交结果尚未确认，请先核对状态");
+      setRetry({ decision, reason, option });
       void getThreadStore(threadId).refresh();
     }
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); return; }
-    if (event.key !== "Tab") return;
-    const focusable = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),select:not(:disabled)');
-    if (!focusable?.length) { event.preventDefault(); return; }
-    const first = focusable[0], last = focusable[focusable.length - 1];
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.current)) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialog.current)) { event.preventDefault(); first.focus(); }
-  };
-
-  return (
-    <div
-      role="region"
-      aria-label="审批"
-      aria-busy={busy}
-      className="mb-3"
-
-    >
-      <div className="chat-pending-entry"><span>等待你{isChoice ? "选择方案" : "确认操作"}</span>
-        <button type="button" onClick={() => setOpen(true)}>{isChoice ? "继续选择" : "查看并确认"}</button></div>
-      {open && <div className="chat-dialog-overlay" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
-      <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label={isChoice ? "选择方案" : "确认操作"}
-        className="dsh-approval-card chat-confirmation" onKeyDown={onKeyDown}>
-        <button type="button" aria-label="关闭确认弹窗" className="chat-dialog-close" onClick={() => setOpen(false)}>×</button>
-        <div className="dsh-approval-strip">
-          <span className="inline-block size-2 rounded-full bg-amber-500" aria-hidden />
-          {busy ? "处理中" : "等待确认"}
-          {pendingCount > 1 ? <span className="text-amber-800/70">· 还有 {pendingCount - 1} 条</span> : null}
-        </div>
-        <div className="flex flex-col gap-1.5 px-4 pb-0 pt-3">
-          {error ? <p className="text-sm text-amber-700">{error}</p> : null}
-          {!error && !card ? <p className="text-sm text-muted-foreground">正在加载待确认操作…</p> : null}
-          {card?.hitl ? (
-            <>
-              <div className="text-[15px] font-medium leading-6 text-foreground">{meeting ? (card.name === "room_reserve" ? "确认会议室预约" : "确认取消预约") : card.hitl.askPrompt}</div>
-              {meeting ? <dl className="my-2 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-2 text-sm">{Object.entries(payload!.approvalSummary!).map(([label, value]) =>
-                <div key={label} className="contents"><dt className="text-muted-foreground">{label}</dt><dd className="break-words">{value}</dd></div>)}</dl> :
-              <p className="text-[13px] leading-5 text-muted-foreground">{isChoice ? "请选择一项，确认后继续。" : card.displayTitle}</p>}
-              {isChoice ? <div className="chat-choice-options">{payload?.options?.slice(0, 20).map(option =>
-                <label key={option.id}><input type="radio" name="business-choice" value={option.id} checked={chosen === option.id}
-                  disabled={busy} onChange={() => setChosen(option.id)} />{option.label}</label>)}</div> :
-              <label className="mt-1 block text-xs text-muted-foreground">说明（可选）
-                <input
-                  aria-label="审批说明"
-                  value={reason}
-                  maxLength={2000}
-                  disabled={busy}
-                  onChange={event => setReason(event.target.value)}
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-ring/30"
-                />
-              </label>}
-            </>
-          ) : null}
-        </div>
-        {card?.hitl ? (
-          <div className="mt-3 flex flex-wrap items-center gap-2 px-4 pb-4">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void act("reject")}
-              className="rounded-xl border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground disabled:opacity-50"
-            >
-              {meeting ? "修改信息" : "拒绝"}
-            </button>
-            <button
-              type="button"
-              disabled={busy || (isChoice && !chosen)}
-              onClick={() => void act("approve")}
-              className="rounded-xl bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
-            >
-              {isChoice ? "确认选择" : meeting ? (card.name === "room_reserve" ? "确认预约" : "确认取消") : "批准"}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void act("cancel")}
-              className="rounded-xl px-3 py-1.5 text-sm text-muted-foreground underline-offset-2 hover:underline disabled:opacity-50"
-            >
-              取消任务
-            </button>
-            <button type="button" onClick={() => void reload()} className="ml-auto text-xs text-muted-foreground underline">
-              查询当前结果
-            </button>
-          </div>
-        ) : null}
-        {notice ? <p className="px-4 pb-3 text-xs text-muted-foreground" role="status">{notice}</p> : null}
-        {retry && card?.hitl?.canRespond ? (
-          <button type="button" onClick={() => void act(retry.decision, true)} className="px-4 pb-3 text-xs underline">
-            重试同一提交
-          </button>
-        ) : null}
-      </div></div>}
-    </div>
-  );
+  const disabled = busy || !card?.hitl?.canRespond;
+  const compact = { ...summary };
+  const start = summary?.["开始时间"]?.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}):\d{2}/);
+  const end = summary?.["结束时间"]?.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}):\d{2}/);
+  if (start && end) {
+    delete compact["开始时间"]; delete compact["结束时间"]; delete compact["时长"];
+    compact["时间"] = `${start[1]} ${start[2]}–${start[1] === end[1] ? end[2] : `${end[1]} ${end[2]}`} · ${summary?.["时长"] ?? ""}（北京时间）`;
+  }
+  const rows = Object.entries(compact).filter(([label, value]) => label !== "备注" || !!value && value !== "无")
+    .sort(([a], [b]) => ["会议主题", "会议室", "时间", "参会人", "备注", "预约编号"].indexOf(a) - ["会议主题", "会议室", "时间", "参会人", "备注", "预约编号"].indexOf(b));
+  return <section ref={panel} tabIndex={-1} aria-label="审批" aria-busy={working} className="chat-approval" data-operation={cancelling ? "cancel" : "other"} data-state={finished ? "finished" : working ? "working" : "pending"}>
+    <header className="chat-approval-header">
+      <span className="chat-approval-icon" aria-hidden>{finished ? <CheckCircle2 size={18} /> : working ? <LoaderCircle size={18} className="animate-spin" /> : <ShieldCheck size={18} />}</span>
+      <button type="button" className="chat-approval-heading" aria-expanded={open} onClick={() => setOpen(value => !value)}>
+        <strong>{title}</strong>{!open && <span>{summary?.["会议主题"] ?? summary?.["预约编号"] ?? card?.hitl?.askPrompt ?? "有操作等待确认"}</span>}
+      </button>
+      {pendingCount > 1 && <span className="chat-approval-queue">还有 {pendingCount - 1} 项</span>}
+      <button type="button" className="chat-approval-icon-button" aria-label={open ? "收起审批卡片" : "展开审批卡片"} onClick={() => setOpen(value => !value)}>{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}</button>
+      {finished && <button type="button" className="chat-approval-icon-button" aria-label="收起审批结果" onClick={() => { setEntry(null); setBusy(false); submitting.current = false; }}><X size={17} /></button>}
+    </header>
+    {open && <div className="chat-approval-body">
+      {error && <p role="alert" className="chat-approval-notice">{error}</p>}
+      {error && !card && <button type="button" onClick={() => void reload().catch(() => setError("暂时无法读取，请稍后重试"))}>重新读取</button>}
+      {!card && !error && <p className="chat-approval-notice">正在读取操作内容…</p>}
+      {cancelling && !finished && <p className="chat-approval-context">{missingDetails ? "尚未获取这场会议的完整详情，请先补齐信息再确认取消。" : "即将取消以下会议，确认后将释放该会议室时段。"}</p>}
+      {summary ? <dl className="chat-approval-summary">{rows.map(([label, value]) => <div key={label} className={label === "时间" ? "chat-approval-time" : undefined}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        : card?.hitl && <p className="chat-approval-question">{card.hitl.askPrompt}</p>}
+      {isChoice && !finished && <div className="chat-choice-options">{payload?.options?.slice(0, 20).map(option => <label key={option.id}>
+        <input type="radio" name="business-choice" checked={chosen === option.id} disabled={disabled} onChange={() => setChosen(option.id)} />{option.label}</label>)}</div>}
+      {card?.hitl && !finished && <div className="chat-approval-actions">
+        <button type="button" className="chat-approval-primary" disabled={disabled || missingDetails || isChoice && !chosen} onClick={() => void act("approve")}>{working ? "处理中…" : isChoice ? "确认选择" : booking ? "确认预约" : cancelling ? "确认取消预约" : "确认执行"}</button>
+        {!isChoice && <button type="button" disabled={disabled} onClick={() => void act("reject")}>{cancelling ? missingDetails ? "补齐会议详情" : "选择其他会议" : summary ? "修改信息" : "不执行"}</button>}
+        {(isChoice || summary) && <button type="button" disabled={disabled} onClick={() => void act(isChoice ? "reject" : "cancel")} className="chat-approval-cancel">{isChoice ? "都不合适" : cancelling ? "保留预约" : "取消"}</button>}
+      </div>}
+      {notice && !finished && <p role="status" className="chat-approval-notice">{notice}</p>}
+      {stopped && <p className="chat-approval-notice">请在输入框补充修改要求，或开始新的请求。</p>}
+      {failed && <p role="alert" className="chat-approval-notice">{card?.error ?? "请查看工具执行结果后再重试。"}</p>}
+      {card && <details className="chat-approval-details"><summary>查看执行详情</summary>
+        <p>工具：{card.name}</p><pre>{JSON.stringify(card.arguments ?? card.hitl?.payload, null, 2)}</pre>
+        <button type="button" onClick={() => void getThreadStore(threadId).refresh().then(() => reload()).catch(() => setError("状态暂时不可读，请稍后重试"))}>核对当前状态</button>
+        {retry && card.hitl?.canRespond && <button type="button" onClick={() => void act(retry.decision, true)}>重试同一提交</button>}
+      </details>}
+    </div>}
+  </section>;
 }

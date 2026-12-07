@@ -16,7 +16,10 @@ final class MeetingApprovalSummary {
         var objects = new ArrayList<Map<?, ?>>();
         for (var fact : facts) if (Objects.equals(turn, fact.turnId()) && "tool/result".equals(fact.type()))
             collect(fact.data(), objects);
-        if (call.getName().equals("meeting_cancel")) rows.put("预约编号", String.valueOf(result.get("meetingId")));
+        if (call.getName().equals("meeting_cancel")) {
+            cancellation(rows, result.get("meetingId"), objects);
+            result.put("approvalSummaryIncomplete", !rows.keySet().containsAll(List.of("会议主题", "会议室", "开始时间", "结束时间", "参会人")));
+        }
         else {
             rows.put("会议主题", String.valueOf(result.get("meetingTheme")));
             String room = "会议室 ID " + result.get("roomId");
@@ -48,6 +51,44 @@ final class MeetingApprovalSummary {
         }
         result.put("approvalSummary", rows);
         return result;
+    }
+
+    /** 只取本轮成功查询里与实际取消参数相同的预约，不使用助手文本或其他轮次的旧资料。 */
+    private static void cancellation(Map<String, String> rows, Object meetingId, List<Map<?, ?>> objects) {
+        Map<?, ?> target = null;
+        for (var envelope : objects) {
+            if (!"meeting.list_mine".equals(envelope.get("tool")) || !(envelope.get("result") instanceof Map<?, ?> body)
+                    || !"SUCCESS".equals(body.get("status")) || !(body.get("meetings") instanceof List<?> meetings)) continue;
+            // 后续分页不覆盖前页找到的目标；同页重新查询时以最新事实为准。
+            if (!body.containsKey("pageNum") || "1".equals(String.valueOf(body.get("pageNum")))) target = null;
+            for (Object value : meetings) if (value instanceof Map<?, ?> meeting && meetingId != null
+                    && String.valueOf(meetingId).equals(String.valueOf(meeting.get("meetingId")))) target = meeting;
+        }
+        if (target != null) {
+            putText(rows, "会议主题", target.get("meetingTheme"));
+            putText(rows, "会议室", target.get("roomName"));
+            if (target.get("startTime") instanceof String start) {
+                rows.put("开始时间", start + "（北京时间）");
+                try {
+                    var format = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+                    long minutes = Long.parseLong(String.valueOf(target.get("durationMinutes")));
+                    if (minutes > 0) {
+                        rows.put("结束时间", java.time.LocalDateTime.parse(start, format).plusMinutes(minutes).format(format));
+                        rows.put("时长", minutes + " 分钟");
+                    }
+                } catch (RuntimeException ignored) { /* 不编造无效时间，详情标记为待补齐。 */ }
+            }
+            if (target.get("attendeeNames") instanceof List<?> names) {
+                var display = names.stream().filter(String.class::isInstance).map(String.class::cast)
+                        .filter(name -> !name.isBlank()).map(name -> name.replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2")).toList();
+                if (!display.isEmpty()) rows.put("参会人", String.join("、", display) + "（" + display.size() + " 人）");
+            }
+        }
+        rows.put("预约编号", meetingId == null ? "未获取" : String.valueOf(meetingId));
+    }
+
+    private static void putText(Map<String, String> rows, String label, Object value) {
+        if (value instanceof String text && !text.isBlank()) rows.put(label, text);
     }
 
     private static void collect(Object value, List<Map<?, ?>> objects) {
