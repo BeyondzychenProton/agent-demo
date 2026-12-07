@@ -15,6 +15,43 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 class McpManagementTest {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void revocationOrAuthorizationFailureDuringHandshakeBlocksBusinessRequest(boolean storageFailure) throws Exception {
+        var h=McpHarness.open();h.mount(new McpHarness.Server());
+        var handshakeFinished=new java.util.concurrent.atomic.AtomicBoolean();
+        var checks=new AtomicInteger();var sends=new AtomicInteger();
+        com.beyondzy.demo.service.permission.PermissionToolAccessService permissions=(provider,tool,user)->{
+            assertEquals("7",user);assertEquals("mantianxing",provider);assertEquals("meeting.list_mine",tool);
+            checks.incrementAndGet();
+            if (handshakeFinished.get() && storageFailure) throw new IllegalStateException("database unavailable");
+            return !handshakeFinished.get();
+        };
+        var guard=new McpInvocationGuard(h.services,h.registry,h.manager,permissions);
+        HttpServer http=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        http.createContext("/",exchange->{
+            var body=new ObjectMapper().readTree(exchange.getRequestBody());
+            String method=body.path("method").asText();
+            if ("notifications/initialized".equals(method)) {
+                handshakeFinished.set(true);exchange.sendResponseHeaders(202,-1);exchange.close();return;
+            }
+            if ("tools/call".equals(method)) sends.incrementAndGet();
+            byte[] bytes=("{\"jsonrpc\":\"2.0\",\"id\":"+body.path("id").asInt()+",\"result\":{}}")
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200,bytes.length);exchange.getResponseBody().write(bytes);exchange.close();
+        });
+        http.start();
+        try {
+            var client=new MantianxingMcpClient("http://127.0.0.1:"+http.getAddress().getPort(),
+                    "test","test",Duration.ofSeconds(3),"discovery",u->"trusted-phone",guard);
+            var managed=new ManagedMcpServer(client,h.service,h.registry,permissions,h.approvalPolicies);
+            var result=managed.callTool("meeting.list_mine",Map.of("userId","spoofed","phone","spoofed"),"7");
+            assertFalse(result.success());
+            assertEquals(storageFailure?"AUTHORIZATION_UNAVAILABLE":"FORBIDDEN",result.code());
+            assertEquals(2,checks.get());assertEquals(0,sends.get());
+        } finally { http.stop(0); }
+    }
+
     @Test void manyToolsUseStablePaginationAndFilteredCounts() throws Exception {
         var h=McpHarness.open();var server=new McpHarness.Server();
         server.definitions=java.util.stream.IntStream.range(0,45).mapToObj(i->McpHarness.definition("tool."+i)).toList();
@@ -61,7 +98,7 @@ class McpManagementTest {
         h.service.status(id,true,1,McpHarness.ADMIN);
         h.mount(server);
         assertFalse((Boolean)h.service.toolDetail(id,tid).get("enabled"));
-        assertEquals("MCP_TOOL_DISABLED",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine")).code());
+        assertEquals("MCP_TOOL_DISABLED",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine","1")).code());
         server.definitions=List.of(McpHarness.definition("meeting.list_mine"),McpHarness.definition("room.new"));
         assertTrue((Boolean)h.service.verify(id,McpHarness.ADMIN).get("success"));
         var added=h.service.toolDetail(id,h.toolId("room.new"));
@@ -78,7 +115,7 @@ class McpManagementTest {
         assertFalse(result.toString().contains("secret phone"));
         assertEquals(1,h.service.detail(id).get("discoveredCount"));
         assertTrue((Boolean)h.service.detail(id).get("historicalSnapshot"));
-        h.guard.check(server.id(),"meeting.list_mine");
+        h.guard.check(server.id(),"meeting.list_mine","1");
         server.failure=null;server.definitions=List.of(McpHarness.definition("same"),McpHarness.definition("same"));
         assertFalse((Boolean)h.service.verify(id,McpHarness.ADMIN).get("success"));
         assertTrue((Boolean)h.service.toolDetail(id,tid).get("present"));
@@ -86,10 +123,10 @@ class McpManagementTest {
     @Test void removedToolsBlockButReappearingToolsRetainTheirSwitch() throws Exception {
         var h=McpHarness.open();var server=new McpHarness.Server();h.mount(server);long id=h.id(),tid=h.toolId("meeting.list_mine");
         server.definitions=List.of();h.service.verify(id,McpHarness.ADMIN);
-        assertEquals("MCP_TOOL_UNAVAILABLE",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine")).code());
+        assertEquals("MCP_TOOL_UNAVAILABLE",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine","1")).code());
         assertTrue((Boolean)h.service.toolDetail(id,tid).get("enabled"));
         server.definitions=List.of(McpHarness.definition("meeting.list_mine"));h.service.verify(id,McpHarness.ADMIN);
-        h.guard.check(server.id(),"meeting.list_mine");
+        h.guard.check(server.id(),"meeting.list_mine","1");
     }
     @Test void metadataAndAuditAreTransactionalAndUseCompareAndSwap() throws Exception {
         var h=McpHarness.open();var server=new McpHarness.Server();h.mount(server);long id=h.id();
@@ -104,12 +141,12 @@ class McpManagementTest {
     }
     @Test void latestGateSeesAnotherInstanceWriteAndFailsClosedOnStorageFailure() throws Exception {
         var h=McpHarness.open();var server=new McpHarness.Server();h.mount(server);long id=h.id();
-        var other=new McpInvocationGuard(h.services,h.registry,h.manager);
-        other.check(server.id(),"meeting.list_mine");
+        var other=new McpInvocationGuard(h.services,h.registry,h.manager,(provider,tool,user)->true);
+        other.check(server.id(),"meeting.list_mine","1");
         h.service.status(id,false,0,McpHarness.ADMIN);
-        assertEquals("MCP_SERVICE_DISABLED",assertThrows(McpCallException.class,()->other.check(server.id(),"meeting.list_mine")).code());
+        assertEquals("MCP_SERVICE_DISABLED",assertThrows(McpCallException.class,()->other.check(server.id(),"meeting.list_mine","1")).code());
         h.jdbc.execute("DROP TABLE ai_mcp_tool");
-        assertEquals("MCP_STATE_UNAVAILABLE",assertThrows(McpCallException.class,()->other.check(server.id(),"meeting.list_mine")).code());
+        assertEquals("MCP_STATE_UNAVAILABLE",assertThrows(McpCallException.class,()->other.check(server.id(),"meeting.list_mine","1")).code());
     }
     @Test void schemaChangesRemainPendingUntilMountedAndSecretsAreNotDisplayed() throws Exception {
         var h=McpHarness.open();var server=new McpHarness.Server();h.mount(server);long id=h.id(),tid=h.toolId("meeting.list_mine");

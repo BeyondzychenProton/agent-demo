@@ -13,6 +13,6 @@ public class McpManagementExceptionHandler {
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<?> storage(DataAccessException e) {
         return ResponseEntity.status(503).body(Map.of("code","MCP_STORAGE_UNAVAILABLE",
-                "message","MCP 管理存储不可用，请检查数据库连接及 V14 迁移"));
+                "message","MCP 管理存储不可用，请检查数据库连接及 V14、V23 迁移"));
     }
 }

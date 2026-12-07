@@ -26,6 +26,21 @@ import java.util.Set;
 
 /** 共享仓库不缓存用户目录。每轮在 RuntimeContext 中保存固定版本内容快照。 */
 public final class VersionedSkillRepository implements RuntimeContextSkillRepository {
+    public static final String TURN_PINS = "chat_skill_turn_pins";
+    public static final String UNPINNED_TURN = "chat_skill_unpinned_turn";
+
+    /** 已发布内容只保存不可变版本引用；未迁移的旧内容随输入保存，兼容重启恢复。 */
+    public record Pin(String name, Long versionId, String hash, Map<String, Object> metadata,
+                      String content, Map<String, String> resources) {}
+
+    public static String freeze(Snapshot snapshot) {
+        return SkillJson.write(snapshot.skills().stream().map(skill -> {
+            Object version = skill.getMetadataValue("chat_bound_version");
+            Long id = version == null ? null : Long.valueOf(version.toString());
+            return new Pin(skill.getName(), id, fingerprint(skill), id == null ? skill.getMetadata() : null,
+                    id == null ? skill.getSkillContent() : null, id == null ? skill.getResources() : null);
+        }).toList());
+    }
     /** 内容变化时要求用户重新选择，避免目录和实际执行静默漂移。 */
     public static String fingerprint(AgentSkill skill) {
         try {
@@ -55,11 +70,32 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
     }
 
     public Snapshot capture(String agentId, String userId) {
+        return capture(agentId, userId, null);
+    }
+
+    /** 内容沿用本轮版本，允许使用的技能集合每次恢复都重新计算。 */
+    public Snapshot restore(String agentId, String userId, String frozen) {
+        Pin[] pins = SkillJson.read(frozen, Pin[].class);
+        if (pins == null) throw new IllegalStateException("本轮技能版本记录无效");
+        Map<String, Pin> byName = new LinkedHashMap<>();
+        for (Pin pin : pins) {
+            if (pin == null || pin.name() == null || byName.putIfAbsent(pin.name(), pin) != null)
+                throw new IllegalStateException("本轮技能版本记录无效");
+        }
+        return capture(agentId, userId, byName);
+    }
+
+    private Snapshot capture(String agentId, String userId, Map<String, Pin> pins) {
         Set<String> allowed = Set.copyOf(visibility.namesFor(agentId, userId));
         List<SkillBean> selected = new ArrayList<>();
         List<Long> versionIds = new ArrayList<>();
         for (SkillBean binding : bindings.listBound(agentId)) {
             if (!allowed.contains(binding.getName()) || !SkillBean.STATUS_ENABLED.equals(binding.getStatus())) continue;
+            if (pins != null) {
+                Pin pin = pins.get(binding.getName());
+                if (pin == null) continue;
+                binding.setVersionId(pin.versionId());
+            }
             selected.add(binding);
             if (binding.getVersionId() != null) versionIds.add(binding.getVersionId());
         }
@@ -72,6 +108,8 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
         List<Long> contentIds = new ArrayList<>();
         for (SkillBean binding : selected) {
             SkillVersionBean version = published(binding, versionById);
+            if (pins != null && binding.getVersionId() != null && version == null)
+                throw new IllegalStateException("本轮固定的技能版本不可用，请重新发起请求");
             if (version != null) contentIds.add(version.getId());
         }
         Map<Long, List<SkillVersionFileBean>> filesByVersion = new HashMap<>();
@@ -85,7 +123,9 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
         for (SkillBean binding : selected) {
             if (binding.getVersionId() == null) {
                 // 尚未迁移的旧绑定只读运行内容；发布前会先快照并固定，不在启动期写数据。
-                AgentSkill skill = legacy.getSkill(binding.getName());
+                Pin pin = pins == null ? null : pins.get(binding.getName());
+                AgentSkill skill = pin == null ? legacy.getSkill(binding.getName())
+                        : new AgentSkill(pin.metadata(), pin.content(), pin.resources(), getSource());
                 if (skill != null) result.add(skill);
                 continue;
             }
@@ -117,6 +157,12 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
             metadata.put("description", version.getDescription());
             metadata.put("chat_bound_version", version.getId());
             result.add(new AgentSkill(metadata, version.getSkillContent(), resources, getSource()));
+        }
+        if (pins != null) {
+            for (AgentSkill skill : result) {
+                if (!fingerprint(skill).equals(pins.get(skill.getName()).hash()))
+                    throw new IllegalStateException("本轮技能内容与固定版本不一致，请重新发起请求");
+            }
         }
         return new Snapshot(result);
     }

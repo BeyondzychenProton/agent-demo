@@ -80,8 +80,21 @@ class McpToolMountTest {
     void promptStaysUnchangedUntilMcpToolsAreMounted() {
         String base = ChatSessions.systemPrompt(false);
         assertFalse(base.contains("满天星"));
+        assertFalse(ChatSessions.systemPrompt(true).contains("meeting-booking"));
+        assertFalse(ChatSessions.systemPrompt(true).contains("会议室"));
         assertTrue(ChatSessions.systemPrompt(true).contains("根据当前可用工具的描述和参数"));
         assertFalse(ChatSessions.systemPrompt(true).contains("identity_resolve"));
+    }
+
+    @Test
+    void unrelatedProviderDoesNotReceiveMeetingInstructions() {
+        var tool=McpToolMount.install(new Toolkit(),server("inventory",
+                List.of(new McpToolDefinition("stock.search","查询库存",Map.of("type","object"),false)),
+                (name,args,user)->McpCallResult.success("库存结果"))).getFirst();
+        assertFalse(tool.getDescription().contains("meeting-booking"));
+        assertFalse(tool.getDescription().contains("requestId"));
+        var result=tool.callAsync(ToolCallParam.builder().input(Map.of()).build()).block();
+        assertFalse(text(result).contains("会议室"));assertFalse(text(result).contains("手机号"));
     }
 
     private static McpServer server(String id, List<McpToolDefinition> tools, Call call) {

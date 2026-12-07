@@ -51,6 +51,13 @@ public interface McpServiceMapper extends BaseMapper<McpServiceBean> {
     @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
     InvocationState invocationState(@Param("provider") String provider, @Param("tool") String tool);
 
+    @Select("""
+        SELECT t.approval_policy FROM ai_mcp_service s JOIN ai_mcp_tool t ON t.service_id=s.id
+        WHERE s.provider_key=#{provider} AND t.tool_key=#{tool}
+        """)
+    @Options(useCache = false, flushCache = Options.FlushCachePolicy.TRUE)
+    String approvalPolicy(@Param("provider") String provider, @Param("tool") String tool);
+
     final class ManualChange {
         public Long serviceId;
         public LocalDateTime changedAt;

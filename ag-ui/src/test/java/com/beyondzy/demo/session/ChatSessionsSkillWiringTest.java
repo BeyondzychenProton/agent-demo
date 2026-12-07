@@ -45,16 +45,12 @@ class ChatSessionsSkillWiringTest {
     @TempDir Path workspace;
 
     @Test
-    void meetingWritesRequireApprovalAndReadsAreAllowed() throws Exception {
-        McpBoundTool read = new McpBoundTool(server("read"), "room_search",
-                new McpToolDefinition("room.search", "查询", Map.of("type", "object"), false));
-        McpBoundTool write = new McpBoundTool(server("write"), "room_reserve",
-                new McpToolDefinition("room.reserve", "预约", Map.of("type", "object"), true));
-        var method = ChatSessions.class.getDeclaredMethod("approvalPermissions", List.class);
+    void mcpApprovalPolicyIsNotFrozenIntoInitialPermissionRules() throws Exception {
+        var method = ChatSessions.class.getDeclaredMethod("approvalPermissions");
         method.setAccessible(true);
-        var rules = (PermissionContextState) method.invoke(null, List.of(read, write));
-        assertEquals(PermissionBehavior.ALLOW, rules.getAllowRules().get("room_search").get(0).behavior());
-        assertEquals(PermissionBehavior.ASK, rules.getAskRules().get("room_reserve").get(0).behavior());
+        var rules = (PermissionContextState) method.invoke(null);
+        assertEquals(java.util.Set.of("request_user_choice", "get_current_user", "get_current_time"), rules.getAllowRules().keySet());
+        assertTrue(rules.getAskRules().isEmpty());
     }
 
     @Test

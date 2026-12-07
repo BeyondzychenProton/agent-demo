@@ -305,7 +305,8 @@ class PermissionMySqlIntegrationTest {
                             "V14__mcp_management.sql",
                             "V15__skill_operations_archive.sql",
                             "V16__app_directory_user_posts.sql",
-                            "V22__login_captcha_remember.sql"))
+                            "V22__login_captcha_remember.sql",
+                            "V23__mcp_approval_policy.sql", "V24__agent_skill_revision.sql"))
                 new ResourceDatabasePopulator(new ClassPathResource("db/mysql/" + file))
                         .execute(ds);
             jdbc.update(

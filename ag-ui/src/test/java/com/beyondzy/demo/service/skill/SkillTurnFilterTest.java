@@ -289,7 +289,7 @@ class SkillTurnFilterTest {
         create(harness, "unbound-public", "0", null, "UNBOUND_BODY");
         create(harness, "disabled-public", "0", null, "DISABLED_BODY");
         harness.admin.replaceBindings(1, SkillJdbc.SESSION_AGENT, List.of(
-                "public-skill", "dept-skill", "owner-skill", "disabled-public"));
+                "public-skill", "dept-skill", "owner-skill", "disabled-public"), harness.admin.agent("session-chat").revision());
         harness.admin.setEnabled("disabled-public", false);
         return harness;
     }

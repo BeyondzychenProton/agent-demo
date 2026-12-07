@@ -1,6 +1,9 @@
 package com.beyondzy.demo.service.skill.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.beyondzy.demo.domain.skill.AgentSkillConfigBean;
+import com.beyondzy.demo.mapper.skill.AgentSkillConfigMapper;
 import com.beyondzy.demo.config.skill.SkillJdbc;
 import com.beyondzy.demo.contract.PageResult;
 import com.beyondzy.demo.contract.Pages;
@@ -43,6 +46,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
     private final SkillMapper skills;
     private final SkillResourceMapper resources;
     private final AgentSkillMapper bindings;
+    private final AgentSkillConfigMapper bindingConfigs;
     private final SkillVersionMapper versions;
     private final SkillVisibilityService visibility;
     private final SkillBaselineMigrator baselines;
@@ -52,6 +56,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
             SkillMapper skills,
             SkillResourceMapper resources,
             AgentSkillMapper bindings,
+            AgentSkillConfigMapper bindingConfigs,
             SkillVersionMapper versions,
             SkillVisibilityService visibility,
             SkillBaselineMigrator baselines,
@@ -59,6 +64,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
         this.skills = skills;
         this.resources = resources;
         this.bindings = bindings;
+        this.bindingConfigs = bindingConfigs;
         this.versions = versions;
         this.visibility = visibility;
         this.baselines = baselines;
@@ -197,8 +203,13 @@ public class SkillAdminServiceImpl implements SkillAdminService {
     }
 
     @Override
+    @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public SkillAdminView.Agent agent(String agentId) {
         requireAgent(agentId);
+        var config = bindingConfigs.selectOne(new LambdaQueryWrapper<AgentSkillConfigBean>()
+                .select(AgentSkillConfigBean::getRevision).eq(AgentSkillConfigBean::getAgentId, agentId));
+        if (config == null) throw new SkillException(503, "缺少智能体绑定配置，请先执行 V24 迁移");
+        long revision = config.getRevision();
         List<SkillBean> rows = bindings.listBound(agentId);
         List<Long> versionIds = rows.stream().map(SkillBean::getVersionId).filter(java.util.Objects::nonNull).distinct().toList();
         Map<Long, SkillVersionBean> versionsById = new LinkedHashMap<>();
@@ -216,21 +227,24 @@ public class SkillAdminServiceImpl implements SkillAdminService {
                             version == null ? null : Integer.toString(version.getVersionNo()));
                 })
                 .toList();
-        return new SkillAdminView.Agent(SkillJdbc.SESSION_AGENT, AGENT_TITLE, skillsBound);
+        return new SkillAdminView.Agent(SkillJdbc.SESSION_AGENT, AGENT_TITLE, revision, skillsBound);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void replaceBindings(long operatorId, String agentId, List<String> names) {
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void replaceBindings(long operatorId, String agentId, List<String> names, long expectedRevision) {
         if (names == null) throw new SkillException(400, "技能名单不能为空");
-        replaceVersionBindings(operatorId, agentId, names.stream().distinct().map(name -> new Binding(name, null)).toList());
+        replaceVersionBindings(operatorId, agentId, names.stream().distinct().map(name -> new Binding(name, null)).toList(), expectedRevision);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void replaceVersionBindings(long operatorId, String agentId, List<Binding> requested) {
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
+    public void replaceVersionBindings(long operatorId, String agentId, List<Binding> requested, long expectedRevision) {
         requireAgent(agentId);
         if (requested == null) throw new SkillException(400, "技能名单不能为空");
+        if (expectedRevision < 0) throw new SkillException(400, "配置修订号不合法");
+        if (bindingConfigs.advanceRevision(agentId, expectedRevision, operatorId, DbTimes.now()) != 1)
+            throw new SkillException(409, "绑定配置已被其他管理员更新，请刷新后重新编辑");
         Map<String, Long> held = new LinkedHashMap<>();
         bindings.listBound(agentId).forEach(row -> held.put(row.getName(), row.getVersionId()));
         Map<String, String> unique = new LinkedHashMap<>();

@@ -21,7 +21,7 @@ public class McpOperationBean extends BaseAuditBean {
     private Long serviceId;
     @Schema(description = "工具级操作对应的 ai_mcp_tool.id，服务级操作为空")
     private Long toolId;
-    @Schema(description = "管理动作：METADATA_UPDATED 保存信息、SERVICE_STATUS_CHANGED 服务开关、TOOL_STATUS_CHANGED 工具开关、CONNECTION_VERIFIED 重新验证、CATALOG_SYNCED 启动同步目录")
+    @Schema(description = "管理动作：METADATA_UPDATED 保存信息、SERVICE_STATUS_CHANGED 服务开关、TOOL_STATUS_CHANGED 工具开关、TOOL_APPROVAL_POLICY_CHANGED 审批策略、CONNECTION_VERIFIED 重新验证、CATALOG_SYNCED 启动同步目录")
     private String action;
     @Schema(description = "操作人 app_user.id，系统操作时为空")
     private Long actorId;

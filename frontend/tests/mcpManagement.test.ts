@@ -20,3 +20,9 @@ test("management history shows changes without internal detection sequence", () 
     createdAt: "", detail: { added: 1, removed: 0, changed: 0, checkRevision: 55 } });
   assert.match(lines[0], /新增 1 个工具/); assert.doesNotMatch(lines.join(""), /55|checkRevision/);
 });
+
+test("approval history describes administrator policy independently of read write nature", () => {
+  const lines = operationLines({ id: "2", action: "TOOL_APPROVAL_POLICY_CHANGED", actorName: "管理员", result: "SUCCESS",
+    createdAt: "", detail: { toolKey: "room.reserve", before: "ASK", after: "AUTO" } });
+  assert.deepEqual(lines, ["工具：room.reserve", "调用审批：需要审批 → 无需审批"]);
+});

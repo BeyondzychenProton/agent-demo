@@ -21,9 +21,7 @@ import reactor.core.publisher.Mono;
 public final class McpBoundTool extends ToolBase {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String HINT =
-            "登录身份只来自当前账号。多名候选人先确认；即使只有一人也要请用户确认。"
-                    + "预约和取消必须先得到明确同意。失败不要编造成功，也不要换 requestId 自动重试。";
+    private static final String HINT = "登录身份只来自当前账号。工具调用确认遵循平台审批策略。不要编造工具返回结果。";
 
     private final McpServer server;
     private final String sourceName;
@@ -32,7 +30,7 @@ public final class McpBoundTool extends ToolBase {
     public McpBoundTool(McpServer server, String registeredName, McpToolDefinition definition) {
         super(ToolBase.builder()
                 .name(registeredName)
-                .description(describe(definition))
+                .description(describe(server, definition))
                 .inputSchema(copySchema(definition.inputSchema()))
                 .readOnly(!definition.write())
                 .concurrencySafe(!definition.write()));
@@ -53,8 +51,15 @@ public final class McpBoundTool extends ToolBase {
     @Override
     public Mono<PermissionDecision> checkPermissions(
             Map<String, Object> toolInput, PermissionContextState context) {
-        if (!write) return Mono.just(PermissionDecision.allow(getName()));
-        return Mono.just(PermissionDecision.passthrough(getName()));
+        return Mono.fromCallable(() -> {
+            var policy = java.util.Objects.requireNonNull(server.approvalPolicy(sourceName));
+            if (policy == com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO)
+                return PermissionDecision.allow(getName());
+            // SDK 的 safety 自检优先于 ALLOW/BYPASS 回退，避免管理员的 ASK 被放行。
+            return PermissionDecision.builder().behavior(io.agentscope.core.permission.PermissionBehavior.ASK)
+                    .message("该工具需要用户确认").decisionReason("safety: MCP administrator approval policy").build();
+        }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .onErrorReturn(PermissionDecision.deny("暂时无法读取工具审批策略，本次未执行"));
     }
 
     @Override
@@ -84,14 +89,11 @@ public final class McpBoundTool extends ToolBase {
     }
 
     private String notice(boolean success) {
-        if (!success) return "调用未成功。不要编造人员、时间或会议室，不要自动换 requestId 重试。";
-        if (write) return "这是写入结果。同一笔操作的重试必须沿用原来的 requestId 和参数。";
-        if ("identity.resolve".equals(sourceName)) return "请用户确认身份后再继续。不要在回复里扩散完整手机号。";
-        return "这是查询结果。不要编造没有返回的人员、空闲时间或会议室。";
+        return server.resultNotice(sourceName, success, write);
     }
 
-    private static String describe(McpToolDefinition definition) {
-        String source = definition.description();
+    private static String describe(McpServer server, McpToolDefinition definition) {
+        String source = server.describeTool(definition);
         if (source == null || source.isBlank()) source = definition.name();
         return source + " " + HINT;
     }

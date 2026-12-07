@@ -43,9 +43,10 @@ public class AgentSkillAdminController {
     public Mono<Void> replace(@PathVariable String agentId, @RequestBody SaveAgentSkillsRequest request) {
         return SkillAdminAccess.requireAdmin(users)
                 .flatMap(id -> Mono.<Void>fromRunnable(() -> {
-                    if (request.bindings() == null) skills.replaceBindings(id, agentId, request.names());
+                    long revision = revision(request.expectedRevision());
+                    if (request.bindings() == null) skills.replaceBindings(id, agentId, request.names(), revision);
                     else skills.replaceVersionBindings(id, agentId, request.bindings().stream()
-                            .map(b -> new SkillAdminService.Binding(b.name(), b.versionId())).toList());
+                            .map(b -> b == null ? null : new SkillAdminService.Binding(b.name(), b.versionId())).toList(), revision);
                 })
                         .subscribeOn(Schedulers.boundedElastic()));
     }
@@ -54,10 +55,20 @@ public class AgentSkillAdminController {
         return new AgentSkillResponse(
                 agent.agentId(),
                 agent.title(),
+                Long.toString(agent.revision()),
                 agent.skills().stream()
                         .map(skill -> new AgentSkillResponse.BoundSkill(
                                 skill.name(), skill.description(), skill.status(), skill.visibleScope(),
                                 skill.versionId(), skill.platformVersion(), skill.versionNo()))
                         .toList());
+    }
+
+    private static long revision(String value) {
+        if (value == null || !value.matches("[0-9]+"))
+            throw new com.beyondzy.demo.exception.skill.SkillException(400, "请提供有效的 expectedRevision");
+        try { return Long.parseLong(value); }
+        catch (NumberFormatException error) {
+            throw new com.beyondzy.demo.exception.skill.SkillException(400, "配置修订号不合法");
+        }
     }
 }

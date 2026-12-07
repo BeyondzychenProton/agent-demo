@@ -10,6 +10,7 @@ public final class ManagedMcpServer implements McpServer {
     private final McpServer delegate;
     private final McpManagementService management;
     private final McpRegistry registry;
+    private final McpApprovalPolicyService approvalPolicies;
     private final com.beyondzy.demo.service.permission.PermissionToolAccessService permissions;
     private List<McpToolDefinition> startup = List.of();
 
@@ -17,16 +18,28 @@ public final class ManagedMcpServer implements McpServer {
             McpServer delegate,
             McpManagementService management,
             McpRegistry registry,
-            com.beyondzy.demo.service.permission.PermissionToolAccessService permissions) {
+            com.beyondzy.demo.service.permission.PermissionToolAccessService permissions,
+            McpApprovalPolicyService approvalPolicies) {
         this.delegate = delegate;
         this.management = management;
         this.registry = registry;
         this.permissions = java.util.Objects.requireNonNull(permissions);
+        this.approvalPolicies = java.util.Objects.requireNonNull(approvalPolicies);
+    }
+
+    @Override
+    public com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String name) {
+        return approvalPolicies.resolve(id(), name);
     }
 
     @Override
     public String id() {
         return delegate.id();
+    }
+
+    @Override public String describeTool(McpToolDefinition tool) { return delegate.describeTool(tool); }
+    @Override public String resultNotice(String toolName, boolean success, boolean write) {
+        return delegate.resultNotice(toolName, success, write);
     }
 
     @Override

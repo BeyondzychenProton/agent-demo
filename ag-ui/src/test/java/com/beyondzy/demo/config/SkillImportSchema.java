@@ -9,6 +9,8 @@ public final class SkillImportSchema {
 
     public static void create(DataSource dataSource) {
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+        jdbc.execute("CREATE TABLE IF NOT EXISTS ai_agent_skill_config (id BIGINT AUTO_INCREMENT PRIMARY KEY, agent_id VARCHAR(128) NOT NULL UNIQUE, revision BIGINT NOT NULL DEFAULT 0, updated_by BIGINT, gmt_create TIMESTAMP NOT NULL, gmt_modified TIMESTAMP NOT NULL)");
+        jdbc.update("INSERT INTO ai_agent_skill_config (agent_id,revision,gmt_create,gmt_modified) SELECT 'session-chat',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP WHERE NOT EXISTS (SELECT 1 FROM ai_agent_skill_config WHERE agent_id='session-chat')");
         jdbc.execute("CREATE TABLE IF NOT EXISTS ai_mcp_service (id BIGINT PRIMARY KEY, provider_key VARCHAR(128), display_name VARCHAR(128), enabled INT)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS ai_mcp_tool (id BIGINT PRIMARY KEY, service_id BIGINT, tool_key VARCHAR(128), description VARCHAR(1000), write_flag INT, enabled INT, present INT)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS ai_skill_lifecycle (skill_name VARCHAR(64) PRIMARY KEY, archived_flag CHAR(1) DEFAULT '0' NOT NULL, archived_by BIGINT, archived_at TIMESTAMP, revision BIGINT DEFAULT 0 NOT NULL, gmt_create TIMESTAMP NOT NULL, gmt_modified TIMESTAMP NOT NULL)");

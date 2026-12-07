@@ -237,6 +237,7 @@ class SkillPackageFlowTest {
                             SkillOperationMapper.class,
                             SkillToolMapper.class,
                             AgentSkillMapper.class,
+                            com.beyondzy.demo.mapper.skill.AgentSkillConfigMapper.class,
                             UserMapper.class,
                             DirectoryDepartmentMapper.class,
                             DirectoryUserMapper.class)) configuration.addMapper(mapper);
@@ -272,6 +273,7 @@ class SkillPackageFlowTest {
                             mapper(SkillMapper.class),
                             mapper(SkillResourceMapper.class),
                             mapper(AgentSkillMapper.class),
+                            mapper(com.beyondzy.demo.mapper.skill.AgentSkillConfigMapper.class),
                             mapper(SkillVersionMapper.class),
                             visibility,
                             baselines,

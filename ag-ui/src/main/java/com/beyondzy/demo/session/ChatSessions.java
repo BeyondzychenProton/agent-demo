@@ -61,6 +61,7 @@ public final class ChatSessions implements AutoCloseable {
     private final HitlService hitl = new HitlService();
     private final HarnessAgent agent;
     private final List<String> mcpToolNames;
+    private final java.util.Set<String> approvalUpgraded = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final SessionLogStore store;
     private final UserWorkspaceLog userLog;
     private final String defaultUserId;
@@ -234,14 +235,14 @@ public final class ChatSessions implements AutoCloseable {
                         .agentId(AGENT)
                         .model(model)
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
-                                chatSkills, this::selectedSkillMetadata))
+                                chatSkills, this::turnSkillMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
                         .sessionLogStore(store)
                         .toolkit(toolkit)
-                        // 查询允许直接执行，写入必须 ASK；真正授权来自确认结果，不能以聊天中的“批准”代替。
-                        .permissionContext(approvalPermissions(mcpTools))
+                        // MCP 的审批策略由工具权限检查动态读取；这里仅设置本地工具规则。
+                        .permissionContext(approvalPermissions())
                         // 关掉 shell，技能里的 scripts 只存储不执行。动态技能保持开启，上传后的下一次调用会重新读取。
                         // 默认工作区技能仍然关闭，避免扫进工作目录里未登记的技能。
                         .disableShellTool()
@@ -287,10 +288,9 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     /**
-     * 审批触发端：规则由平台设置，模型只提出调用，不能自行绕过写入授权。
-     * ruleContent 为空表示匹配该工具的全部调用；查询不产生写入效果，因此显式允许。
+     * 本地工具规则。MCP 审批由管理员配置，不能固化到会话 checkpoint。
      */
-    private static PermissionContextState approvalPermissions(List<McpBoundTool> mcpTools) {
+    private static PermissionContextState approvalPermissions() {
         var rules = PermissionContextState.builder()
                 .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.NAME, new PermissionRule(
                         com.beyondzy.demo.tools.UserChoiceTools.NAME, null, PermissionBehavior.ALLOW, "用户业务选择"))
@@ -298,15 +298,6 @@ public final class ChatSessions implements AutoCloseable {
                         "get_current_user", null, PermissionBehavior.ALLOW, "读取当前登录用户"))
                 .addAllowRule("get_current_time", new PermissionRule(
                         "get_current_time", null, PermissionBehavior.ALLOW, "读取当前时间"));
-        for (McpBoundTool tool : mcpTools) {
-            if (tool.writes()) {
-                rules.addAskRule(tool.getName(), new PermissionRule(
-                        tool.getName(), null, PermissionBehavior.ASK, "会议写入需用户确认"));
-            } else {
-                rules.addAllowRule(tool.getName(), new PermissionRule(
-                        tool.getName(), null, PermissionBehavior.ALLOW, "会议查询"));
-            }
-        }
         return rules.build();
     }
 
@@ -320,13 +311,11 @@ public final class ChatSessions implements AutoCloseable {
     public static String systemPrompt(boolean mcpTools) {
         String base = "你是一个简洁的聊天助手，始终用与用户相同的语言回复。不要编造工具返回的数据。"
                 + "缺少普通信息时直接聊天提问并结束本轮，用户补充后继续办理，不要重复询问已知信息。"
-                + "需要用户选择有限方案或确认对象时，调用 request_user_choice；选项必须有唯一id和label。用户选择不替代写工具审批。";
+                + "需要用户选择有限方案或确认对象时，调用 request_user_choice；选项必须有唯一id和label。用户选择不替代平台要求的工具审批。";
         if (!mcpTools) return base;
         return base
-                + "已挂载满天星会议工具。根据当前可用工具的描述和参数选择适合的能力，不要猜测工具名称或参数。"
-                + "预约、查询空闲、订会议室或取消会议时按 meeting-booking 技能执行，不要编造人员、时间或会议室。"
-                + "人员查询即使只有一人也要请用户确认。预约和取消必须经页面工具审批，聊天中的同意不能替代审批。"
-                + "写操作的 requestId 在同一次提交和重试中保持不变。调用失败不要编造成功，也不要换号自动重试。"
+                + "根据当前可用工具的描述和参数选择适合的能力，不要猜测工具名称或参数。"
+                + "业务流程遵循当前可用技能和对应工具说明。工具调用是否需要页面审批由平台策略决定；需要审批时，聊天中的同意不能替代审批。"
                 + "当前用户身份只来自登录账号。普通闲聊不要调用工具。";
     }
 
@@ -370,7 +359,15 @@ public final class ChatSessions implements AutoCloseable {
     AgentSession session(String id) {
         String checked = id(id);
         assertAccessible(checked);
+        upgradeApproval(identity(checked));
         return agent.session(identity(checked));
+    }
+
+    private synchronized void upgradeApproval(RuntimeContext context) {
+        String key = context.getUserId() + ":" + context.getSessionId();
+        if (approvalUpgraded.contains(key)) return;
+        McpPermissionUpgrade.normalize(agent, context);
+        approvalUpgraded.add(key);
     }
 
     /** 提交时登记归属。日志本身在用户工作区，这张表只保留所有权与标题。 */
@@ -386,7 +383,11 @@ public final class ChatSessions implements AutoCloseable {
     private void startStored(String userId) {
         store.list(RuntimeContext.builder().userId(userId).build()).stream()
                 .filter(key -> AGENT.equals(key.agentId()))
-                .forEach(key -> agent.session(storedContext(userId, key)).start());
+                .forEach(key -> {
+                    var context = storedContext(userId, key);
+                    upgradeApproval(context);
+                    agent.session(context).start();
+                });
     }
 
     private static RuntimeContext storedContext(String userId, SessionKey key) {
@@ -757,20 +758,38 @@ public final class ChatSessions implements AutoCloseable {
         assertAccessible(checked);
         if (rewriting.contains(activeUserId() + ":" + checked)) throw new IllegalStateException("正在重写回答，请稍候");
         claim(checked);
-        if (selected != null) {
-            // 已持久接收的同请求按原输入查回；新提交才重新校验当前目录。
-            var option = skillOptions().stream().filter(s -> s.name().equals(selected.name())
-                    && s.contentHash().equals(selected.contentHash())).findFirst();
-            boolean accepted = false;
-            for (var event : log(checked).inbox().scan(0, log(checked).inbox().head().seq()))
-                if (event.type().equals("inbox/accepted") && request.equals(event.payload(SessionInbox.Command.class).id())) accepted = true;
-            if (!accepted && option.isEmpty()) throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
-            var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
-                    .content(io.agentscope.core.message.TextBlock.builder().text(text).build())
-                    .metadata(Map.of("selected_skill_name", selected.name(), "selected_skill_hash", selected.contentHash())).build();
-            return session(checked).submit(request, List.of(message));
+        if (chatSkills == null && selected == null) return session(checked).submit(request, text);
+        // 轮次内容身份随官方 Inbox 的接收命令持久化，重启或审批恢复无需重新选择版本。
+        // 同 requestId 必须复用原快照，否则一次管理员更新会破坏框架的输入幂等校验。
+        Map<String, Object> metadata = new LinkedHashMap<>();
+        SessionInbox.Command accepted = null;
+        var inbox = log(checked).inbox();
+        for (var event : inbox.scan(0, inbox.head().seq())) {
+            if (!event.type().equals("inbox/accepted")) continue;
+            var command = event.payload(SessionInbox.Command.class);
+            if (request.equals(command.id())) { accepted = command; break; }
         }
-        return session(checked).submit(request, text);
+        if (accepted != null) {
+            accepted.messages().stream().map(Msg::getMetadata)
+                    .filter(m -> m.containsKey(VersionedSkillRepository.TURN_PINS)).findFirst()
+                    .ifPresent(m -> metadata.put(VersionedSkillRepository.TURN_PINS, m.get(VersionedSkillRepository.TURN_PINS)));
+        } else if (chatSkills != null) {
+            var snapshot = chatSkills.capture(AGENT, activeUserId());
+            if (selected != null && snapshot.skills().stream().noneMatch(skill -> skill.getName().equals(selected.name())
+                    && VersionedSkillRepository.fingerprint(skill).equals(selected.contentHash())))
+                throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
+            metadata.put(VersionedSkillRepository.TURN_PINS, VersionedSkillRepository.freeze(snapshot));
+        } else if (selected != null) {
+            throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
+        }
+        if (selected != null) {
+            metadata.put("selected_skill_name", selected.name());
+            metadata.put("selected_skill_hash", selected.contentHash());
+        }
+        if (metadata.isEmpty()) return session(checked).submit(request, text);
+        var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
+                .content(io.agentscope.core.message.TextBlock.builder().text(text).build()).metadata(metadata).build();
+        return session(checked).submit(request, List.of(message));
     }
 
     public List<SkillOption> skillOptions() {
@@ -778,16 +797,19 @@ public final class ChatSessions implements AutoCloseable {
                 .map(s -> new SkillOption(s.getName(), s.getDescription(), VersionedSkillRepository.fingerprint(s))).toList();
     }
 
-    private Map<String, Object> selectedSkillMetadata(RuntimeContext context) {
+    private Map<String, Object> turnSkillMetadata(RuntimeContext context) {
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
         var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
         if (turn == null) return Map.of();
         for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
-            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId()))
-                return command.messages().stream().map(Msg::getMetadata)
-                        .filter(m -> m.containsKey("selected_skill_name")).findFirst().orElse(Map.of());
+            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId())) {
+                var metadata = command.messages().stream().map(Msg::getMetadata)
+                        .filter(m -> m.containsKey(VersionedSkillRepository.TURN_PINS)).findFirst();
+                // 旧日志没有足够信息证明使用的是哪份内容，不静默切到最新绑定继续写操作。
+                return metadata.orElse(Map.of(VersionedSkillRepository.UNPINNED_TURN, true));
+            }
         }
         return Map.of();
     }

@@ -27,13 +27,15 @@ public class McpToolBean extends BaseAuditBean {
     private String inputSchemaJson;
     @Schema(description = "本地读写策略：1 写操作，0 读操作")
     private Integer writeFlag;
+    @Schema(description = "调用审批策略：ASK 需要审批，AUTO 无需审批")
+    private String approvalPolicy;
     @Schema(description = "工具名、说明、输入结构和读写标记规范化后的 SHA-256 十六进制摘要")
     private String definitionHash;
     @Schema(description = "工具独立开关：1 开放，0 关闭")
     private Integer enabled;
     @Schema(description = "最近一次完整成功目录中是否仍存在：1 存在，0 已消失")
     private Integer present;
-    @Schema(description = "人工修改工具开关时的乐观锁版本，发现刷新不更新")
+    @Schema(description = "人工修改工具开放或审批策略时的乐观锁版本，发现刷新不更新")
     private Long controlVersion;
     @Schema(description = "首次发现并写入该工具的时间")
     private LocalDateTime firstDiscoveredAt;

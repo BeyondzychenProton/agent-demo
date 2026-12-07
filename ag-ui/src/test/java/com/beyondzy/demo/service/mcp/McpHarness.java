@@ -29,6 +29,7 @@ final class McpHarness {
     final McpRegistry registry=new McpRegistry();
     final McpManagementService service;
     final McpInvocationGuard guard;
+    final McpApprovalPolicyService approvalPolicies;
     final McpServiceMapper services;
     final McpToolMapper tools;
     final DataSourceTransactionManager manager;
@@ -44,6 +45,10 @@ final class McpHarness {
     McpHarness(DataSource ds,String ddl) {
         jdbc=new JdbcTemplate(ds);
         for(String statement:ddl.split(";")) if(!statement.isBlank()) jdbc.execute(statement);
+        try {
+            String migration=new ClassPathResource("db/mysql/V23__mcp_approval_policy.sql").getContentAsString(StandardCharsets.UTF_8);
+            for(String statement:migration.split(";")) if(!statement.isBlank()) jdbc.execute(statement);
+        } catch(java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
         MybatisConfiguration config=new MybatisConfiguration(new Environment("mcp",new SpringManagedTransactionFactory(),ds));
         config.setMapUnderscoreToCamelCase(true); config.setLocalCacheScope(LocalCacheScope.STATEMENT);
         GlobalConfig global=new GlobalConfig();
@@ -59,7 +64,8 @@ final class McpHarness {
         McpManagementService raw=new McpManagementService(services,tools,template.getMapper(McpOperationMapper.class),registry,factory);
         service=transactional(raw,manager);
         raw.bindSelf(service);
-        guard=new McpInvocationGuard(services,registry,manager);
+        guard=new McpInvocationGuard(services,registry,manager,(provider,tool,user)->true);
+        approvalPolicies=new com.beyondzy.demo.service.mcp.impl.McpApprovalPolicyServiceImpl(services,manager);
     }
     private static McpManagementService transactional(McpManagementService target, DataSourceTransactionManager manager) {
         TransactionInterceptor interceptor=new TransactionInterceptor();
@@ -88,6 +94,6 @@ final class McpHarness {
     }
     void mount(Server server) {
         register(server);
-        McpToolMount.install(new io.agentscope.core.tool.Toolkit(),new ManagedMcpServer(server,service,registry,(provider,tool,user)->true));
+        McpToolMount.install(new io.agentscope.core.tool.Toolkit(),new ManagedMcpServer(server,service,registry,(provider,tool,user)->true,approvalPolicies));
     }
 }

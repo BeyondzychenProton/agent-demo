@@ -77,6 +77,15 @@ public class McpAdminController {
     @PostMapping("/{id}/verify")
     @Operation(summary = "校验 MCP 服务")
     public Mono<Map<String,Object>> verify(@PathVariable long id) { return admin(a->management.verify(id,a)); }
+    @PutMapping("/{id}/tools/{toolId}/approval-policy")
+    @Operation(summary = "修改工具调用审批策略")
+    public Mono<Map<String,Object>> approvalPolicy(@PathVariable long id,@PathVariable long toolId,
+            @RequestBody Map<String,Object> body) {
+        return admin(a->{
+            fields(body,Set.of("approvalPolicy","expectedVersion"));
+            return management.approvalPolicy(id,toolId,text(body,"approvalPolicy"),version(body),a);
+        });
+    }
     @GetMapping("/{id}/operations")
     @Operation(summary = "分页查询操作记录")
     public Mono<Map<String,Object>> history(@PathVariable long id,@RequestParam(defaultValue="1") int page,

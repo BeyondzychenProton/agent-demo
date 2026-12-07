@@ -21,7 +21,7 @@ class ManagedPermissionGuardTest {
                         delegate,
                         mock(McpManagementService.class),
                         mock(McpRegistry.class),
-                        permissions);
+                        permissions, (provider, tool) -> com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK);
         assertEquals("FORBIDDEN", server.callTool("room.query", Map.of(), "2").code());
         when(permissions.allowed("mantianxing", "room.query", "2"))
                 .thenThrow(new IllegalStateException("db unavailable"));
@@ -42,7 +42,8 @@ class ManagedPermissionGuardTest {
                         delegate,
                         mock(McpManagementService.class),
                         mock(McpRegistry.class),
-                        (provider, tool, user) -> "2".equals(user));
+                        (provider, tool, user) -> "2".equals(user),
+                        (provider, tool) -> com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK);
         assertTrue(server.callTool("room.query", arguments, "2").success());
         verify(delegate).callTool("room.query", arguments, "2");
     }

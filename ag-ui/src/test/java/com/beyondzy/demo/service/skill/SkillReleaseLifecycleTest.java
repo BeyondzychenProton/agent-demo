@@ -43,7 +43,7 @@ class SkillReleaseLifecycleTest {
         try (var h = SkillAdminHarness.open()) {
             h.user(1, null, 0, true);
             h.admin.create(1, new SkillDraft("meeting-booking", "版本 A", "BODY_A", "0", null, "0", List.of()));
-            h.admin.replaceBindings(1, "session-chat", List.of("meeting-booking"));
+            h.admin.replaceBindings(1, "session-chat", List.of("meeting-booking"), h.admin.agent("session-chat").revision());
             String originalBody = h.repository.getSkill("meeting-booking").getSkillContent();
             var repository = repo(h);
             var before = RuntimeContext.builder().put(VersionedSkillRepository.Snapshot.class, repository.capture("session-chat", "1")).build();
@@ -53,7 +53,7 @@ class SkillReleaseLifecycleTest {
             assertEquals("BODY_B", h.admin.detail("meeting-booking").content().trim());
             assertEquals(pinned, h.admin.agent("session-chat").skills().getFirst().versionId());
             assertEquals(originalBody, repository.capture("session-chat", "1").skills().getFirst().getSkillContent());
-            h.admin.replaceVersionBindings(1, "session-chat", List.of(new SkillAdminService.Binding("meeting-booking", draft.id())));
+            h.admin.replaceVersionBindings(1, "session-chat", List.of(new SkillAdminService.Binding("meeting-booking", draft.id())), h.admin.agent("session-chat").revision());
             assertEquals(h.repository.getSkill("meeting-booking").getSkillContent(), repository.capture("session-chat", "1").skills().getFirst().getSkillContent());
             assertEquals(originalBody, repository.getAllSkills(before).getFirst().getSkillContent());
             h.admin.setEnabled("meeting-booking", false);
@@ -61,7 +61,7 @@ class SkillReleaseLifecycleTest {
             assertEquals(originalBody, repository.getAllSkills(before).getFirst().getSkillContent());
             assertEquals(draft.id(), h.admin.agent("session-chat").skills().getFirst().versionId());
             // 保存其他配置不得因为该 Skill 已停用而误解绑。
-            h.admin.replaceVersionBindings(1, "session-chat", List.of(new SkillAdminService.Binding("meeting-booking", draft.id())));
+            h.admin.replaceVersionBindings(1, "session-chat", List.of(new SkillAdminService.Binding("meeting-booking", draft.id())), h.admin.agent("session-chat").revision());
             assertEquals(1, h.bindings());
             assertTrue(repository.getAllSkills(RuntimeContext.empty()).isEmpty());
         }
@@ -89,7 +89,7 @@ class SkillReleaseLifecycleTest {
             assertEquals(liveDraft.id(), management.edit(1, "live-skill").id());
             assertEquals("BODY", management.overview("live-skill").current().content());
             assertEquals(400, assertThrows(SkillException.class, () -> h.admin.replaceVersionBindings(1, "session-chat",
-                    List.of(new SkillAdminService.Binding("live-skill", liveDraft.id())))).status());
+                    List.of(new SkillAdminService.Binding("live-skill", liveDraft.id())), h.admin.agent("session-chat").revision())).status());
             var latest = h.versions.get(Long.parseLong(unpublished.id()));
             h.versions.publish(1, Long.parseLong(latest.id()), new SkillVersionService.PublishRequest(latest.revision(), "1.0.0", List.of()));
             assertEquals("1", h.admin.detail("new-skill").status());

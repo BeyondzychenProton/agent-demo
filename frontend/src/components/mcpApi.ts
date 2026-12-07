@@ -7,18 +7,28 @@ export type McpService = {
   historicalSnapshot: boolean; discoveredCount: number; openCount: number; loadedCount: number; updatedAt: string | null;
   instance: { id: string; startedAt: string };
 };
+export type McpApprovalPolicy = "ASK" | "AUTO";
+export const approvalLabel = (policy: McpApprovalPolicy) => policy === "AUTO" ? "无需审批" : "需要审批";
 export type McpTool = {
   id: string; toolKey: string; description: string | null; write: boolean; enabled: boolean; serviceEnabled: boolean;
   present: boolean; controlVersion: number; loadedInCurrentInstance: boolean; definitionChanged: boolean;
+  approvalPolicy: McpApprovalPolicy;
   inputSchema?: Record<string, unknown>;
 };
 export type McpOperation = { id: string; action: string; actorName: string | null; result: string; detail: unknown; createdAt: string };
 export type McpPage<T> = { items: T[]; total: number; page: number; size: number };
 export type McpList = McpPage<McpService> & { counts: { all: number; enabled: number; disabled: number } };
+export class McpRequestError extends Error {
+  status: number;
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
+    super(message); this.status = status; this.code = code;
+  }
+}
 export async function mcpRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch("/api/admin/mcp/services" + path, init);
   const body = await response.json();
-  if (!response.ok) throw new Error(body.message || body.error || "MCP 请求失败");
+  if (!response.ok) throw new McpRequestError(response.status, body.message || body.error || "MCP 请求失败", body.code);
   return body as T;
 }
 export function mcpWrite<T>(path: string, body?: unknown, method = "POST") {
@@ -38,6 +48,8 @@ export function mcpTime(value: string | null): string {
 }
 export function operationLines(op: McpOperation): string[] {
   const d = op.detail && typeof op.detail === "object" ? op.detail as Record<string, unknown> : {};
+  if (op.action === "TOOL_APPROVAL_POLICY_CHANGED")
+    return ["工具：" + String(d.toolKey), "调用审批：" + approvalLabel(d.before as McpApprovalPolicy) + " → " + approvalLabel(d.after as McpApprovalPolicy)];
   if (op.action === "SERVICE_STATUS_CHANGED" || op.action === "TOOL_STATUS_CHANGED")
     return [d.toolKey ? "工具：" + String(d.toolKey) : "服务总开关",
       (d.before ? "开放" : "关闭") + " → " + (d.after ? "开放" : "关闭")];

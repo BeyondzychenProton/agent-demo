@@ -17,7 +17,7 @@ class McpMySqlIntegrationTest {
                 System.getenv("MCP_TEST_MYSQL_USER"),System.getenv("MCP_TEST_MYSQL_PASSWORD"));
         var h=new McpHarness(ds,new ClassPathResource("db/mysql/V14__mcp_management.sql").getContentAsString(StandardCharsets.UTF_8));
         var server=new McpHarness.Server();h.mount(server);long id=h.id(),tid=h.toolId("meeting.list_mine");
-        h.guard.check(server.id(),"meeting.list_mine");
+        h.guard.check(server.id(),"meeting.list_mine","1");
         try(var pool=Executors.newVirtualThreadPerTaskExecutor()){
             CountDownLatch ready=new CountDownLatch(2),go=new CountDownLatch(1);
             List<Future<Boolean>> results=new ArrayList<>();
@@ -32,7 +32,7 @@ class McpMySqlIntegrationTest {
         }
         h.service.toolStatus(id,tid,false,0,McpHarness.ADMIN);
         h.mount(server);
-        assertEquals("MCP_TOOL_DISABLED",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine")).code());
+        assertEquals("MCP_TOOL_DISABLED",assertThrows(McpCallException.class,()->h.guard.check(server.id(),"meeting.list_mine","1")).code());
         server.definitions=List.of(McpHarness.definition("Case"),McpHarness.definition("case"));
         h.service.verify(id,McpHarness.ADMIN);
         assertEquals(2,h.jdbc.queryForObject("SELECT COUNT(*) FROM ai_mcp_tool WHERE present=1",Integer.class));

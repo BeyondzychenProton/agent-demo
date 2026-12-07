@@ -10,6 +10,7 @@ import com.beyondzy.demo.contract.PageResult;
 import com.beyondzy.demo.contract.Pages;
 import com.beyondzy.demo.enums.mcp.McpCallCode;
 import com.beyondzy.demo.enums.mcp.McpProvider;
+import com.beyondzy.demo.enums.mcp.McpApprovalPolicy;
 import com.beyondzy.demo.exception.mcp.*;
 import com.beyondzy.demo.mapper.mcp.*;
 import com.beyondzy.demo.mcp.*;
@@ -331,7 +332,7 @@ public class McpManagementService {
                 loaded==null?McpCallCode.MCP_TOOL_NOT_LOADED.name():null;
         // 当前进程已加载且摘要与库中定义不同，表示远端定义已变，要重启后才会按新结构调用。
         var v=map("id",t.getId().toString(),"providerKey",s.getProviderKey(),"toolKey",t.getToolKey(),
-                "description",t.getDescription(),"write",Objects.equals(t.getWriteFlag(),WRITE),"enabled",Objects.equals(t.getEnabled(),ENABLED),
+                "description",t.getDescription(),"write",Objects.equals(t.getWriteFlag(),WRITE),"approvalPolicy",t.getApprovalPolicy(),"enabled",Objects.equals(t.getEnabled(),ENABLED),
                 "serviceEnabled",Objects.equals(s.getEnabled(),ENABLED),"present",Objects.equals(t.getPresent(),PRESENT),"controlVersion",t.getControlVersion(),
                 "loadedInCurrentInstance",loaded!=null,"registeredName",loaded==null?null:loaded.registeredName(),
                 "definitionChanged",loaded!=null && !Objects.equals(loaded.hash(),t.getDefinitionHash()),
@@ -389,6 +390,27 @@ public class McpManagementService {
         audit(id,toolId,"TOOL_STATUS_CHANGED",actor,"SUCCESS",map("toolKey",t.getToolKey(),"before",Objects.equals(t.getEnabled(),ENABLED),"after",enabled));
         return toolDetail(id,toolId);
     }
+    /** 审批策略与开放开关共用控制版本，策略和变更记录同事务提交。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String,Object> approvalPolicy(long id,long toolId,String policy,long version,Actor actor) {
+        McpApprovalPolicy parsed;
+        try { parsed=McpApprovalPolicy.valueOf(policy); }
+        catch (RuntimeException error) { throw error(400,McpCallCode.INVALID_APPROVAL_POLICY.name(),"审批策略必须为 ASK 或 AUTO"); }
+        McpServiceBean s=service(id); McpToolBean t=tool(id,toolId);
+        configured(s);
+        if(!Objects.equals(t.getPresent(),PRESENT))
+            throw error(409,McpCallCode.MCP_TOOL_UNAVAILABLE.name(),"工具已从远端目录移除，不能修改审批策略");
+        if(t.getControlVersion()!=version) conflict(0);
+        if(parsed.name().equals(t.getApprovalPolicy())) return toolDetail(id,toolId);
+        conflict(tools.update(new LambdaUpdateWrapper<McpToolBean>().eq(McpToolBean::getId,toolId)
+                .eq(McpToolBean::getControlVersion,version)
+                .set(McpToolBean::getApprovalPolicy,parsed.name()).set(McpToolBean::getControlVersion,version+1)
+                .set(McpToolBean::getUpdatedBy,actor.id()).set(McpToolBean::getGmtModified,now())));
+        audit(id,toolId,"TOOL_APPROVAL_POLICY_CHANGED",actor,"SUCCESS",
+                map("toolKey",t.getToolKey(),"before",t.getApprovalPolicy(),"after",parsed.name()));
+        return toolDetail(id,toolId);
+    }
+
     /** 乐观锁要求恰好更新一行，否则视为已被其他操作修改。 */
     private static void conflict(int updated) {
         if(updated!=1) throw error(409,"MCP_VERSION_CONFLICT","信息已被其他操作修改，请刷新后重试");
@@ -441,6 +463,7 @@ public class McpManagementService {
         row.setDescription(definition.description());
         row.setInputSchemaJson(json(McpDefinitions.schema(definition)));
         row.setWriteFlag(writeFlag(definition));
+        row.setApprovalPolicy(McpApprovalPolicy.ASK.name());
         row.setDefinitionHash(hash);
         row.setEnabled(adopt ? ENABLED : DISABLED);
         row.setPresent(PRESENT);

@@ -13,6 +13,7 @@ import com.beyondzy.demo.mapper.directory.DirectoryDepartmentMapper;
 import com.beyondzy.demo.mapper.directory.DirectoryUserMapper;
 import com.beyondzy.demo.config.SkillImportSchema;
 import com.beyondzy.demo.mapper.skill.AgentSkillMapper;
+import com.beyondzy.demo.mapper.skill.AgentSkillConfigMapper;
 import com.beyondzy.demo.mapper.skill.SkillReleaseMapper;
 import com.beyondzy.demo.mapper.skill.SkillManagementMapper;
 import com.beyondzy.demo.mapper.skill.SkillMapper;
@@ -36,7 +37,6 @@ import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.LocalCacheScope;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
-import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.h2.jdbcx.JdbcDataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -103,12 +103,21 @@ final class SkillAdminHarness implements AutoCloseable {
                 session.getMapper(SkillVersionMapper.class),
                 session.getMapper(SkillVersionFileMapper.class),
                 session.getMapper(SkillReleaseMapper.class), session.getMapper(AgentSkillMapper.class));
-        SkillAdminService admin = new SkillAdminServiceImpl(
+        SkillAdminServiceImpl rawAdmin = new SkillAdminServiceImpl(
                 session.getMapper(SkillMapper.class),
                 session.getMapper(SkillResourceMapper.class),
                 session.getMapper(AgentSkillMapper.class),
+                session.getMapper(AgentSkillConfigMapper.class),
                 session.getMapper(SkillVersionMapper.class),
                 visibility, baselines, session.getMapper(SkillReleaseMapper.class));
+        var advice = new org.springframework.transaction.interceptor.TransactionInterceptor();
+        advice.setTransactionManager(new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
+        advice.setTransactionAttributeSource(new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource());
+        advice.afterPropertiesSet();
+        var proxy = new org.springframework.aop.framework.ProxyFactory(rawAdmin);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvice(advice);
+        SkillAdminService admin = (SkillAdminService) proxy.getProxy();
         SkillResourceCatalogImpl catalog = new SkillResourceCatalogImpl(java.util.List.of());
         SkillImportService imports = new SkillImportServiceImpl(
                 session.getMapper(SkillImportMapper.class),
@@ -159,7 +168,6 @@ final class SkillAdminHarness implements AutoCloseable {
 
     @Override
     public void close() {
-        session.close();
         repository.close();
     }
 
@@ -194,7 +202,7 @@ final class SkillAdminHarness implements AutoCloseable {
 
     private static SqlSession session(DataSource dataSource) {
         MybatisConfiguration configuration = new MybatisConfiguration(new Environment(
-                "skill-admin", new JdbcTransactionFactory(), dataSource));
+                "skill-admin", new org.mybatis.spring.transaction.SpringManagedTransactionFactory(), dataSource));
         GlobalConfig globalConfig = new GlobalConfig();
         globalConfig.setBanner(false);
         globalConfig.setMetaObjectHandler(new MybatisPlusMetaObjectHandler());
@@ -206,6 +214,7 @@ final class SkillAdminHarness implements AutoCloseable {
         configuration.addMapper(SkillMapper.class);
         configuration.addMapper(SkillResourceMapper.class);
         configuration.addMapper(AgentSkillMapper.class);
+        configuration.addMapper(AgentSkillConfigMapper.class);
         configuration.addMapper(SkillReleaseMapper.class);
         configuration.addMapper(SkillManagementMapper.class);
         configuration.addMapper(SkillVersionMapper.class);
@@ -216,7 +225,7 @@ final class SkillAdminHarness implements AutoCloseable {
         configuration.addMapper(DirectoryUserMapper.class);
         configuration.addMapper(DirectoryDepartmentMapper.class);
         SqlSessionFactory factory = new MybatisSqlSessionFactoryBuilder().build(configuration);
-        return factory.openSession(true);
+        return new org.mybatis.spring.SqlSessionTemplate(factory);
     }
 
     private static JdbcAgentSkillRepository readOnly(DataSource dataSource) {

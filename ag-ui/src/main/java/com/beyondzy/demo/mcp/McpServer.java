@@ -17,10 +17,22 @@ public interface McpServer {
     /** 启动时发现工具。失败抛出运行时异常，由装配方决定是否跳过这一家。 */
     List<McpToolDefinition> listTools();
 
+    /** 服务特有的工具说明由适配器提供，通用挂载层不认识业务流程。 */
+    default String describeTool(McpToolDefinition tool) { return tool.description(); }
+
+    default String resultNotice(String toolName, boolean success, boolean write) {
+        return success ? "请依据工具实际返回的结果回复。" : "调用未成功，不要编造成功结果。";
+    }
+
     /** 启动挂载可登记同一份发现快照，普通目录查询仍使用 listTools。 */
     default List<McpToolDefinition> toolsForMount() { return listTools(); }
 
     default void mounted(List<McpBoundTool> tools) {}
+
+    /** 未受管的新服务默认要求确认；受管服务在每次权限检查时读取管理员策略。 */
+    default com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String toolName) {
+        return com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK;
+    }
 
     /**
      * 以当前登录用户调用工具。

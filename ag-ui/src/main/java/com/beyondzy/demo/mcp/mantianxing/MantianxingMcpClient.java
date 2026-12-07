@@ -67,7 +67,7 @@ public final class MantianxingMcpClient implements McpServer {
             Duration timeout,
             String discoveryPhone,
             MantianxingPhoneLookup phones) {
-        this(endpoint, appKey, secret, timeout, discoveryPhone, phones, (provider, tool) -> {});
+        this(endpoint, appKey, secret, timeout, discoveryPhone, phones, (provider, tool, userId) -> {});
     }
 
     public MantianxingMcpClient(
@@ -115,6 +115,11 @@ public final class MantianxingMcpClient implements McpServer {
         return McpProvider.MANTIANXING.code();
     }
 
+    @Override public String describeTool(McpToolDefinition tool) { return MantianxingToolGuidance.describe(tool); }
+    @Override public String resultNotice(String toolName, boolean success, boolean write) {
+        return MantianxingToolGuidance.notice(toolName, success, write);
+    }
+
     @Override
     public List<McpToolDefinition> listTools() {
         return listToolsFor(discoveryPhone);
@@ -132,7 +137,7 @@ public final class MantianxingMcpClient implements McpServer {
         if (phone == null || phone.isBlank()) {
             return McpCallResult.failure(McpCallCode.UNAUTHENTICATED, "当前登录用户没有可用手机号", null);
         }
-        return callWithPhone(toolName, arguments, phone);
+        return callWithPhone(toolName, arguments, phone, userId);
     }
 
     private List<McpToolDefinition> listToolsFor(String userPhone) {
@@ -154,7 +159,7 @@ public final class MantianxingMcpClient implements McpServer {
         } finally { discoveryDeadline.remove(); }
     }
 
-    private McpCallResult callWithPhone(String toolName, Map<String, Object> arguments, String userPhone) {
+    private McpCallResult callWithPhone(String toolName, Map<String, Object> arguments, String userPhone, String userId) {
         if (toolName == null || toolName.isBlank()) {
             return McpCallResult.failure(McpCallCode.INVALID_ARGUMENT, "工具名不能为空", null);
         }
@@ -163,7 +168,7 @@ public final class MantianxingMcpClient implements McpServer {
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("name", toolName);
             params.put("arguments", arguments == null ? new LinkedHashMap<>() : new LinkedHashMap<>(arguments));
-            JsonNode result = request(userPhone, session, "tools/call", params);
+            JsonNode result = exchange(userPhone, session, "tools/call", params, true, userId).result();
             return interpret(result);
         } catch (McpCallException error) {
             logger.warn("MCP 工具 {} 调用失败 code={}", toolName, error.code());
@@ -176,7 +181,7 @@ public final class MantianxingMcpClient implements McpServer {
             return true;
         }
         if (name != null && KNOWN_READS.contains(name)) return false;
-        // 未知工具默认需要审批，不把服务端提示当成授权策略。
+        // 未知工具按写操作展示；审批由管理员策略独立决定。
         return true;
     }
 
@@ -196,6 +201,12 @@ public final class MantianxingMcpClient implements McpServer {
 
     private RpcMessage exchange(
             String userPhone, String sessionId, String method, Map<String, Object> params, boolean expectResult) {
+        return exchange(userPhone, sessionId, method, params, expectResult, null);
+    }
+
+    private RpcMessage exchange(
+            String userPhone, String sessionId, String method, Map<String, Object> params, boolean expectResult,
+            String userId) {
         String phone = requirePhone(userPhone);
         int id = ids.incrementAndGet();
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -217,7 +228,7 @@ public final class MantianxingMcpClient implements McpServer {
                     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload)));
             if (sessionId != null && !sessionId.isBlank()) request.header("Mcp-Session-Id", sessionId);
             // 最终检查必须晚于 initialize，也覆盖用户批准后恢复执行的调用。
-            if ("tools/call".equals(method)) invocationCheck.check(id(), String.valueOf(params.get("name")));
+            if ("tools/call".equals(method)) invocationCheck.check(id(), String.valueOf(params.get("name")), userId);
             HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             String nextSession = response.headers().firstValue("Mcp-Session-Id").orElse(sessionId);
             int status = response.statusCode();

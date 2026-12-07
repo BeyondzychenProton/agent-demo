@@ -39,6 +39,7 @@ public final class SkillAdminView {
     public record Agent(
             String agentId,
             String title,
+            long revision,
             List<BoundSkill> skills) {}
 
     public record BoundSkill(String name, String description, String status, String visibleScope,

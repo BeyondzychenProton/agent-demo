@@ -38,10 +38,10 @@ public interface SkillAdminService {
 
     SkillAdminView.Agent agent(String agentId);
 
-    /** 覆盖写。空列表解除全部绑定。新绑定必须启用，并且当前操作人看得见。 */
-    void replaceBindings(long operatorId, String agentId, List<String> names);
+    /** 按读取时的修订号覆盖写；空列表解除全部绑定，新绑定必须启用且操作人可见。 */
+    void replaceBindings(long operatorId, String agentId, List<String> names, long expectedRevision);
 
-    void replaceVersionBindings(long operatorId, String agentId, List<Binding> bindings);
+    void replaceVersionBindings(long operatorId, String agentId, List<Binding> bindings, long expectedRevision);
 
     record Binding(String name, String versionId) {}
 }
