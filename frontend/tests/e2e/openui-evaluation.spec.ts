@@ -39,3 +39,25 @@ for (const channel of ["pc", "h5"]) test(`真实模型回答经4KiB投影的浏�
   writeFileSync(`../ag-ui/target/openui-model-browser-${channel}.json`, JSON.stringify(report, null, 2));
   await test.info().attach(`model-${channel}`, { body: JSON.stringify(report), contentType: "application/json" });
 });
+
+test("真实模型ToolResult引用经原来源解析后在PC/H5只读展示", async ({ page }) => {
+  test.setTimeout(90000);
+  const rows = JSON.parse(readFileSync("../ag-ui/target/openui-toolresult-projection.json", "utf8")) as { id: number; legal: boolean; entry: ViewItem; toolResult: object }[];
+  expect(rows).toHaveLength(3);
+  for (const channel of ["pc", "h5"]) for (const row of rows) {
+    expect(row.legal).toBe(true);
+    const thread = `reference-${channel}-${row.id}`;
+    await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
+    await page.route(`**/api/v2/threads/${thread}/view*`, route => route.fulfill({ json: {
+      page: { items: [row.entry], snapshotToken: "snapshot", nextCursor: null, hasMore: false, eventCursor: "0" },
+      status: { syncState: "ready", activeRun: null, busy: false, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
+    } }));
+    await page.route(`**/api/v2/threads/${thread}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
+    await page.route(`**/api/threads/${thread}/answers/metadata`, route => route.fulfill({ json: {} }));
+    await page.route(`**/api/v2/threads/${thread}/tool-results/*`, route => route.fulfill({ json: row.toolResult }));
+    await page.goto(channel === "h5" ? "/?view=h5" : "/", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("region", { name: "工具结果" }).first()).toContainText("受控工具合成条目0");
+    await expect(page.getByRole("region", { name: "工具结果" }).first()).toContainText(`controlled-result-${row.id}`);
+    await expect(page.locator("[data-openui-block] [role=alert]")).toHaveCount(0);
+  }
+});

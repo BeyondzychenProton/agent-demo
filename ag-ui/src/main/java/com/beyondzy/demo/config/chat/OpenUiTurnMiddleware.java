@@ -122,6 +122,21 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
                 }
                 view.add(changed ? msg.withContent(blocks) : msg);
             }
+            if (kept && state.enabled()) {
+                var references = new LinkedHashMap<String, String>();
+                for (var msg : messages) for (var result : msg.getContentBlocks(ToolResultBlock.class)) {
+                    if (!internal(result, names) && result.getId() != null && result.getId().length() <= 200) {
+                        String name = Objects.toString(result.getName(), names.getOrDefault(result.getId(), ""));
+                        if (name.length() <= 200) { references.remove(result.getId()); references.put(result.getId(), name);
+                            if (references.size() > 4) references.remove(references.keySet().iterator().next()); }
+                    }
+                }
+                var latest = references.entrySet().stream().skip(Math.max(0, references.size() - 4L))
+                        .map(e -> Map.of("toolCallId", e.getKey(), "toolName", e.getValue())).toList();
+                if (!latest.isEmpty()) view.add(Msg.builder().role(MsgRole.SYSTEM).textContent(
+                        "ToolResult第一参数是toolCallId，不能使用toolName。以下仅为上下文调用标识；仍只可引用本轮在前已完成的真实业务结果，资格由原服务校验，不确定时用Markdown："
+                                + JsonUtils.getJsonCodec().toJson(latest)).build());
+            }
             state.observe(kept);
             if (state.failed && state.onDemand) view.add(Msg.builder().role(MsgRole.SYSTEM)
                     .textContent("本次界面规范不可用，仅使用Markdown；继续遵守原业务权限与审批。").build());

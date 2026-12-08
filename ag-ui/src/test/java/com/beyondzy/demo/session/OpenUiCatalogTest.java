@@ -108,6 +108,37 @@ class OpenUiCatalogTest {
             assertTrue(script.seen.getLast().text().contains("MeetingForm"));
         }
     }
+    @Test void referenceHintKeepsOpaqueCallIdSeparateWithoutChangingBusinessResult() throws Exception {
+        var calls = new AtomicInteger(); var observed = new CopyOnWriteArrayList<String>();
+        McpServer query = new McpServer() {
+            public String id() { return "source-fixture"; }
+            public List<McpToolDefinition> listTools() { return List.of(new McpToolDefinition("source_query", "隔离只读来源", Map.of("type", "object"), false)); }
+            public com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String name) { return com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO; }
+            public McpCallResult callTool(String name, Map<String, Object> input, String user) { calls.incrementAndGet(); return McpCallResult.success(Map.of("status", "UNCHANGED_FIXTURE")); }
+        };
+        var model = new Script() {
+            @Override public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                boolean loaded = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream()).anyMatch(Script::full);
+                if (!loaded) return super.stream(messages, tools, options);
+                boolean queried = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream()).anyMatch(r -> "opaque-source-123".equals(r.getId()));
+                if (!queried) return reply(ToolUseBlock.builder().id("opaque-source-123").name("source_query").input(Map.of()).content("{}").build());
+                var hints = messages.stream().filter(m -> m.getRole() == MsgRole.SYSTEM && m.getTextContent().contains("ToolResult第一参数")).toList();
+                assertEquals(1, hints.size()); observed.add(hints.getFirst().getTextContent());
+                assertTrue(hints.getFirst().getTextContent().contains("opaque-source-123"));
+                assertTrue(hints.getFirst().getTextContent().contains("source_query"));
+                String hint = hints.getFirst().getTextContent(), delimiter = "Markdown：";
+                var listed = JsonUtils.getJsonCodec().fromJson(hint.substring(hint.lastIndexOf(delimiter) + delimiter.length()), List.class);
+                assertEquals(List.of(Map.of("toolCallId", "opaque-source-123", "toolName", "source_query")), listed);
+                return reply(TextBlock.builder().text("来源核对完成").build());
+            }
+        };
+        try (var db = new ChatTestDatabase(); var sessions = db.sessionsWithDirectory(workspace, model, List.of(query), policy(OpenUiGenerationMode.ON_DEMAND, true))) {
+            sessions.submit("reference", "first", "按需结果界面", null, OpenUiTurnMiddleware.VERSION, "web-pc"); settled(sessions, "reference", "first");
+            assertEquals(1, calls.get()); assertEquals(1, observed.size());
+            assertTrue(facts(sessions, "reference").stream().anyMatch(e -> e.type().equals("action/end") && e.payloadJson().contains("UNCHANGED_FIXTURE")));
+            assertTrue(sessions.snapshot("reference").pending().isEmpty());
+        }
+    }
     @Test void reservedNameCollisionDoesNotReplaceBusinessTool() {
         var calls = new AtomicInteger();
         McpServer collision = new McpServer() {

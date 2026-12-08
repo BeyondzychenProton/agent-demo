@@ -97,6 +97,8 @@ def main():
                     unavailable = category == "recovery"
                     receipt = {"status": "unavailable", "fallback": "markdown"} if unavailable else {"status": "already_loaded", "catalogRevision": MANIFEST["catalogRevision"], "sha256": MANIFEST["sha256"]} if row["loaderCalls"] > 1 else {"status": "loaded", "catalogRevision": MANIFEST["catalogRevision"], "sha256": MANIFEST["sha256"], "specification": CATALOG}
                     messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(receipt, ensure_ascii=False)})
+                if category == "tool-result" and not unavailable:
+                    messages.append({"role": "system", "content": "ToolResult第一参数是toolCallId，不能使用toolName。以下仅为上下文调用标识；仍只可引用本轮在前已完成的真实业务结果，资格由原服务校验，不确定时用Markdown：" + json.dumps([{"toolCallId": "controlled-result-" + str(index), "toolName": "controlled_query"}], ensure_ascii=False)})
                 tools = []
             if "answer" not in row: row["error"] = "iteration_limit"
         except Exception as error:
