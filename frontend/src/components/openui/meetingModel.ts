@@ -1,5 +1,7 @@
 import type { ViewItem } from "@/readmodel/threadStore";
 
+import { resultEligible } from "./answerDisplay.ts";
+
 export const OPENUI_VERSION = "meeting-v1";
 export interface MeetingFields {
   subject: string; participants: string; startTime: string; endTime: string;
@@ -45,10 +47,11 @@ function object(value: unknown): Record<string, unknown> | undefined {
 }
 export interface MeetingResultData { title: string; state: "ok" | "error" | "unknown"; columns: string[]; rows: string[][]; message?: string }
 /** 只接受本回答之前、同一轮次的权威工具结果；模型仅能引用 ID。 */
-export function meetingResult(entries: ViewItem[], answer: ViewItem, toolCallId: string): MeetingResultData | undefined {
+export function meetingResult(entries: ViewItem[], answer: ViewItem, toolCallId: string, eligible = resultEligible(answer)): MeetingResultData | undefined {
+  if (!eligible) return;
   const source = entries.find(entry => entry.item.kind === "tool-card" && entry.item.toolCallId === toolCallId
     && entry.item.turnId === answer.item.turnId && entry.orderKey < answer.orderKey);
-  if (!source || source.item.kind !== "tool-card" || source.item.status !== "completed") return;
+  if (!source || source.item.kind !== "tool-card" || source.item.status !== "completed" || source.details.result || source.item.name === "load_ui_catalog") return;
   let raw = source.item.result;
   if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch { return; } }
   const wrapper = object(raw), body = object(wrapper?.result), tool = wrapper?.tool;

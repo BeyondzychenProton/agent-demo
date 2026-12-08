@@ -145,3 +145,58 @@ for (const program of ['root = TextContent("x")\nq = Query("reserve", {})', 'roo
     expect(f.sent).toHaveLength(0);
   });
 }
+
+for (const channel of ["pc", "h5"]) {
+  test(`真实ReadModel投影与4KiB展示统计 ${channel}`, async ({ page }) => {
+    const samples = JSON.parse(readFileSync(new URL("../../../ag-ui/target/openui-projection.json", import.meta.url), "utf8")) as { scenario: string; bytes: number; entry: ViewItem }[];
+    const report: object[] = [];
+    for (const sample of samples) {
+      let reads = 0;
+      const f = await fixture(page, [sample.entry]);
+      await page.route(`**/api/v2/threads/${f.thread}/tool-results/*`, route => {
+        reads++; return route.fulfill({ json: { sourceItemId: "fixture", toolCallId: "fixture-call", turnId: "turn", name: "ticket_search", status: "completed", result: { items: [{ name: "真实投影测试工单" }] } } });
+      });
+      await page.goto(channel === "h5" ? "/?view=h5" : "/");
+      if (sample.entry.details.text) {
+        await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+        expect(reads).toBe(0);
+      } else {
+        await expect(page.locator("[data-openui-block]")).toBeVisible();
+        await expect(page.locator("[data-openui-block] [role=alert]")).toHaveCount(0);
+      }
+      report.push({ scenario: sample.scenario, channel, skill: "none", bytes: sample.bytes, legal: true, truncated: !!sample.entry.details.text, displayed: !sample.entry.details.text });
+    }
+    await test.info().attach("4KiB-projection", { body: JSON.stringify(report, null, 2), contentType: "application/json" });
+    console.log("OPENUI_DISPLAY_REPORT", JSON.stringify(report));
+  });
+}
+for (const purpose of ["commentary", "unconfirmed"]) {
+  test(`非最终回答不读取本地或远程结果 ${purpose}`, async ({ page }) => {
+    const a = answer('root = ToolResult("private-call")');
+    if (a.item.kind === "message") a.item.purpose = purpose as "commentary" | "unconfirmed";
+    const f = await fixture(page, [a]); let reads = 0;
+    await page.route(`**/api/v2/threads/${f.thread}/tool-results/*`, route => { reads++; return route.fulfill({ status: 410 }); });
+    await page.goto("/"); await expect(page.getByPlaceholder("向海豚提问，或按@调用技能")).toBeVisible();
+    await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+    await expect(page.locator("[data-tool-call-id]")).toHaveCount(0); expect(reads).toBe(0);
+  });
+}
+
+test("原文截断但完整变体可只读显示，复制所选版本移除活动DSL", async ({ page }) => {
+  const row = answer('root = TextContent("原始预览不可执行")');
+  row.details.text = { bytes: 5000, encoding: "text" };
+  const f = await fixture(page, [row]);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.route(`**/api/threads/${f.thread}/answers/metadata`, route => route.fulfill({ json: {
+    answer: { messageId: "answer", contentHash: "hash", canRegenerate: false, versions: [{ id: "variant", status: "COMPLETED" }], feedback: {} }
+  } }));
+  await page.route(`**/api/threads/${f.thread}/answers/answer/variants/variant`, route => route.fulfill({ json: {
+    id: "variant", status: "COMPLETED", text: wrap('root = TextContent("完整变体只读")')
+  } }));
+  await page.goto("/"); await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+  await page.getByRole("button", { name: "下一个回答版本" }).click();
+  await expect(page.getByText("完整变体只读", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "复制回答" }).click();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("仅在原会话中查看"); expect(copied).not.toContain("TextContent");
+});

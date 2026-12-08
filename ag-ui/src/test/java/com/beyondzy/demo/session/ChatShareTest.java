@@ -27,7 +27,7 @@ class ChatShareTest {
                 var link = service.shareNow("shared", "ui-share");
                 String html = service.html(key(link.path()));
                 assertTrue(html.contains("请填写会议条件"), html);
-                assertTrue(html.contains("交互表单仅可在原会话中使用"), html);
+                assertTrue(html.contains("交互或可视化内容仅在原会话中查看"), html);
                 assertFalse(html.contains("MeetingForm")); assertFalse(html.contains("<form"));
             });
         }
@@ -67,6 +67,25 @@ class ChatShareTest {
                 assertThrows(ResponseStatusException.class, () -> service.html(key(direct.path())));
             });
             verify(model, never()).stream(anyList(), anyList(), any());
+        }
+    }
+    @Test void javaAndBrowserUseTheSameTopLevelFenceFixtures() throws Exception {
+        var fixtures = ReadModelFixtures.read();
+        var parser = org.commonmark.parser.Parser.builder().build();
+        for (var fixture : fixtures) {
+            int active = 0;
+            var doc = parser.parse((String) fixture.get("text"));
+            for (var child = doc.getFirstChild(); child != null; child = child.getNext()) {
+                if (child instanceof org.commonmark.node.FencedCodeBlock block
+                        && "openui-lang".equals(block.getInfo().strip().split("\\s+", 2)[0])) active++;
+            }
+            assertEquals(((Number) fixture.get("active")).intValue(), active, fixture.toString());
+        }
+    }
+    private static final class ReadModelFixtures {
+        @SuppressWarnings("unchecked")
+        static List<Map<String, Object>> read() throws java.io.IOException {
+            return JsonUtils.getJsonCodec().fromJson(java.nio.file.Files.readString(Path.of("../frontend/tests/fixtures/openui-fences.json")), List.class);
         }
     }
     private static String key(String path) { return path.substring(7, path.length() - 5); }

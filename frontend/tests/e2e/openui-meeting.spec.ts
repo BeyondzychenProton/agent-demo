@@ -28,7 +28,7 @@ async function fixture(page: Page, initial: ViewItem[]) {
   await page.route(`**/api/threads/${thread}/answers/metadata`, route => route.fulfill({ json: {} }));
   return { thread, status, set: (next: ViewItem[], receipts: object[] = []) => { items = next; commands = receipts; } };
 }
-async function open(page: Page) { await page.goto("/"); await expect(page.getByRole("form", { name: "会议条件表单" })).toBeVisible(); }
+async function open(page: Page) { await page.goto("/"); await expect(page.locator('form[aria-label="会议条件表单"]')).toBeVisible(); }
 
 test("流式追加保留组件身份，生成中禁止提交，离屏与刷新恢复填写内容", async ({ page }) => {
   const partial = answer(reply().slice(0, -3), true);

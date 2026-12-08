@@ -38,7 +38,9 @@
     "tailwind-merge": "^3.6.0",
     "zod": "^4.4.3",
     "zod3": "npm:zod@3.25.76",
-    "zustand": "4.5.7"
+    "zustand": "4.5.7",
+    "unified": "11.0.5",
+    "remark-parse": "11.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

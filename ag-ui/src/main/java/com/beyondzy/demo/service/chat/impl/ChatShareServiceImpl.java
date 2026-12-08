@@ -120,12 +120,12 @@ public class ChatShareServiceImpl implements ChatShareService {
             var blocks = new java.util.ArrayList<org.commonmark.node.FencedCodeBlock>();
             document.accept(new org.commonmark.node.AbstractVisitor() {
                 @Override public void visit(org.commonmark.node.FencedCodeBlock block) {
-                    if ("openui-lang".equals(block.getInfo().strip().split("\\s+", 2)[0])) blocks.add(block);
+                    if (block.getParent() instanceof org.commonmark.node.Document && "openui-lang".equals(block.getInfo().strip().split("\\s+", 2)[0])) blocks.add(block);
                 }
             });
             for (var block : blocks) {
                 var notice = new org.commonmark.node.Paragraph();
-                notice.appendChild(new org.commonmark.node.Text("交互表单仅可在原会话中使用；请参考本页文字摘要。"));
+                notice.appendChild(new org.commonmark.node.Text("交互或可视化内容仅在原会话中查看。"));
                 block.insertBefore(notice); block.unlink();
             }
         }

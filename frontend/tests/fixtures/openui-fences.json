@@ -1,0 +1,9 @@
+[
+ {"text":"前文\n\n```openui-lang\nroot = TextContent(\"x\")\n```\n后文", "active":1},
+ {"text":"~~~~openui-lang extra\nroot = TextContent(\"x\")\n~~~~", "active":1},
+ {"text":"```openui-lang\nroot = TextContent(\"x\")", "active":1},
+ {"text":"````text\n```openui-lang\nroot = TextContent(\"x\")\n```\n````", "active":0},
+ {"text":"> ```openui-lang\n> root = TextContent(\"x\")\n> ```", "active":0},
+ {"text":"- ```openui-lang\n  root = TextContent(\"x\")\n  ```", "active":0},
+ {"text":"```openui\nroot = TextContent(\"x\")\n```", "active":0}
+]

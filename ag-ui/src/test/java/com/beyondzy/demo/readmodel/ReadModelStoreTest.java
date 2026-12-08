@@ -71,4 +71,29 @@ class ReadModelStoreTest {
             assertThrows(ReadModelStore.Gone.class, () -> store.content("thread", "missing", 1, "text", 0));
         }
     }
+    @Test void openui真实投影边界与三类业务样例() throws Exception {
+        Map<String, String> cases = new LinkedHashMap<>();
+        cases.put("meeting", "请填写会议条件。\n\n```openui-lang\n" + java.nio.file.Files.readString(Path.of("src/test/resources/openui/meeting.openui")) + "\n```");
+        cases.put("procurement", "采购测算。\n\n```openui-lang\nroot = Stack([total, add])\n$qty = 5\ntotal = TextContent(\"合计：\" + ($qty * 10))\nadd = Button(\"增加数量\", Action([@Set($qty, $qty + 1)]))\n```");
+        cases.put("tickets", "工单结果。\n\n```openui-lang\nroot = ToolResult(\"fixture-call\", \"/items\", [{label:\"工单\", path:\"/name\"}], \"table\")\n```");
+        String compact = "```openui-lang\nroot = TextContent(\"完整小块\")\n```\n中文🙂";
+        for (int bytes : new int[]{4095, 4096, 4097}) cases.put("boundary-" + bytes,
+                compact + "x".repeat(bytes - compact.getBytes(StandardCharsets.UTF_8).length));
+        List<Map<String, Object>> report = new ArrayList<>();
+        try (var store = new ReadModelStore(database.readModels)) {
+            for (var entry : cases.entrySet()) {
+                var message = new ThreadView.MessageItem("message", "answer", "turn", "run", "assistant", entry.getValue(), false,
+                        com.beyondzy.demo.enums.chat.MessagePurpose.FINAL, com.beyondzy.demo.enums.chat.MessageCompletion.COMPLETED);
+                var state = store.state("thread");
+                store.commit("thread", state, state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}",
+                        List.of(), Map.of("answer", message), Map.of("answer", 20L));
+                var projected = store.page("thread", 1, null).items().get(0);
+                int bytes = entry.getValue().getBytes(StandardCharsets.UTF_8).length;
+                assertEquals(bytes > 4096, projected.details().containsKey("text"));
+                report.add(Map.of("scenario", entry.getKey(), "bytes", bytes, "entry", projected));
+            }
+        }
+        java.nio.file.Files.writeString(Path.of("target/openui-projection.json"), ReadModelStore.json(report));
+    }
+
 }

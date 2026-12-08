@@ -538,7 +538,7 @@ chat.openui.policy-revision=disabled
 | 任务 | 内容与交付 | 依赖 | 退出条件 / 回滚边界 |
 | --- | --- | --- | --- |
 | A0 | 记录附条件批准和五项修订，确认开发启动 | 本文修订 | 架构审批已记录；用户明确开始开发后进入P0，生产数据确认不作为隔离P0的前置，却仍阻止生产开放 |
-| P0.1 | 锁基线、确认运行 / 迁移信息、修生成资产 LF 检查，录当前单测基线 | A0 | openui:check 在 Windows / Linux 均通过；独立小提交 |
+| P0.1 | 锁基线、确认运行 / 迁移信息、修生成资产 LF 检查，录当前单测基线 | A0 | openui:check 在当前Windows环境通过（用户于实施中撤去Linux双平台要求）；独立小提交 |
 | P0.2 | 正文来源/用途矩阵、ToolResult双门禁、可读降级及4KiB实际展示评估 | P0.1 | 截断和非最终0结果读取；旧/变体历史可读；三类fixture展示与截断统计明确，不能通过放大Read Model阈值过关 |
 | P0.3 | 官方运行时+组件/动作白名单+最小语法、URL/草稿限制 | P0.2 | 危险构造求值前拒绝；会议/采购/工单保留；无通用求值器/类型推导/资源证明框架；量值待实测校准 |
 | P0.4 | 服务端UI策略/协商/首请求冻结、内部工具身份及摘要/引用隔离，目录资产准备 | P0.1–3 | 形成**P0安全底座C0**；新按需接受保持关闭，不承诺C0具备完整新格式执行/恢复；UI开关不成为数据或业务授权 |
@@ -769,5 +769,16 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 - 分支`cursor/Generative-UI-Engine`，起始HEAD `e37b2e710ace9b66bafa22dc2afac9f66fb774a7`，已跟踪文件初始无差异。已有未跟踪目录/数据/临时文件保留且不提交；本实施文档纳入提交。
 - 先实际复现`openui:check`失败。新增仅作用于OpenUI生成资产的`.gitattributes`，生成和比较均明确UTF-8/LF，兼容历史CRLF检出。重新生成后三份资产内容与索引一致，无全库换行重写。
 - Windows：`openui:prompt`、`openui:check`、`npm test`（71/71，失败0，跳过0）、`npm run build`通过。本轮日志`frontend/openui-p01-baseline-unit.log`、`frontend/openui-p01-build.log`（本地产物，不提交）。OpenUI构建块2,074.12 kB/gzip594.85 kB，保留大块警告。
-- WSL Ubuntu存在，但无Linux Node；完整Linux生成检查未测，不能宣称双平台通过。LF策略和CRLF等价比较已落地，Linux CI仍为发布门禁。
+- WSL Ubuntu存在，但无Linux Node；完整Linux生成检查未测，不能宣称双平台通过。LF策略和CRLF等价比较已落地，用户随后明确不要求Linux双平台验证，因此不再列为本轮验收或发布门禁。
 - 未发现8080/8081/5173/18089/15175监听；不据此断言所有业务服务均停止。未连接业务MySQL，V25生产状态未核验，不应用任何业务迁移。
+
+- P0.1定向JUnit实际11/11通过，失败0、跳过0（OpenUiTurnTest 3、ToolResultResolverTest 3、ReadModelStoreTest 3、ChatShareTest 2）；日志`ag-ui/openui-p01-backend.log`。提交前使用precommit-java-conventions检查本轮diff；P0.1无Java改动。
+
+### P0.2：正文、用途与可读降级
+
+- 新增轻量AnswerDisplay契约，原始details.text预览直接纯文本，不创建OpenUI parser；完整COMPLETED变体独立full，只读且仍绑定原回答资格。过程/中断/用途未知不挂载UI，流式安全预览inert，结果在最终完成后读取。
+- ToolResult与旧MeetingResult本地/远程采用同一最终/完整用途条件，并提前拒绝内部目录来源；宿主认证、原始answerId与原提交锁保持。顶层fence使用Markdown AST，复制所选完整版本做可读降级；分享CommonMark采用相同顶层语义和通用文案。仅声明锁内已有unified11.0.5/remark-parse11.0.0为直接依赖，没有安装或升级依赖树。
+- 本轮单测73/73通过；JUnit10/10通过（ReadModelStore4、ToolResultResolver3、ChatShare3），无失败/跳过。TypeScript及生产构建通过。E2E首轮32项中30通过、2失败，原因分别为inert从可访问性树移除流式控件和过程正文默认折叠；修正为DOM身份/门禁断言后，定向6项中5通过，再修正已加载的旧测试断言并复验2/2通过。新增完整变体与可读复制也通过；合计33个不同用例通过，不叠加复跑次数。
+- 真实ReadModelStore投影→浏览器PC/H5实测：会议1947 bytes、采购179 bytes、工单122 bytes；每个场景每个渠道各1个主动UI回答。每渠道三类业务合法UI3/3、截断0/3、展示3/3；每场景每渠道1/1、0/1、1/1。显式Skill组本阶段无样本，不能推断其展示率。
+- Unicode边界每渠道各3个样本：4095/4096均展示，4097产生details.text且0活动块/0结果读取；边界合法3/3、截断1/3、展示2/3，属于预期安全降级。未修改4096-byte/1024-code-point限制，不自动拼接详情页。
+- 证据：`frontend/openui-p02-{unit,e2e,retest,final,build}.log`、`ag-ui/openui-p02-backend-final.log`、`ag-ui/target/openui-projection.json`及Playwright附件。测试只用隔离H2/受控模型工具，无真实业务操作。提交前检查Java diff仅涉及静态分享与隔离测试，无数据库访问变更。

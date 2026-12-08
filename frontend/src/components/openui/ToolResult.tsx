@@ -12,25 +12,26 @@ const OfficialTable = openuiLibrary.components.Table.component;
 export function ToolResult({ props }: ComponentRenderProps<z.infer<typeof toolResultSchema>>) {
   const scope = useContext(ScopeContext)!;
   const view = useThreadView(scope.threadId);
-  const local = useMemo(() => localToolResult(view.items, scope.entry, props.toolCallId), [view.items, scope.entry, props.toolCallId]);
+  const local = useMemo(() => scope.userId && scope.allowResults ? localToolResult(view.items, scope.entry, props.toolCallId, true) : undefined, [view.items, scope.entry, props.toolCallId, scope.userId, scope.allowResults]);
   const answerId = scope.entry.itemId;
   const sourceKey = JSON.stringify([scope.userId, scope.threadId, answerId, scope.entry.contentVersion, props.toolCallId]);
   const [remote, setRemote] = useState<{ key: string; source: ToolResultSource }>();
   const [unavailable, setUnavailable] = useState("");
   useEffect(() => {
     setRemote(undefined); setUnavailable("");
-    if (local) return;
+    if (local || !scope.userId || !scope.allowResults) return;
     const controller = new AbortController();
     const url = `/api/v2/threads/${encodeURIComponent(scope.threadId)}/tool-results/${encodeURIComponent(props.toolCallId)}?answerId=${encodeURIComponent(answerId)}`;
     void apiFetch(url, { signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error("来源不可用");
       const source = await response.json() as ToolResultSource;
-      if (source.toolCallId !== props.toolCallId || source.turnId !== scope.entry.item.turnId) throw new Error("来源不匹配");
+      if (source.name === "load_ui_catalog" || source.toolCallId !== props.toolCallId || source.turnId !== scope.entry.item.turnId) throw new Error("来源不匹配");
       if (!controller.signal.aborted) setRemote({ key: sourceKey, source });
     }).catch(() => { if (!controller.signal.aborted) setUnavailable(sourceKey); });
     return () => controller.abort();
-  }, [sourceKey, scope.entry.item.turnId, !!local]);
-  const source = local ?? (remote?.key === sourceKey ? remote.source : undefined);
+  }, [sourceKey, scope.entry.item.turnId, !!local, scope.userId, scope.allowResults]);
+  const source = scope.userId && scope.allowResults ? local ?? (remote?.key === sourceKey ? remote.source : undefined) : undefined;
+  if (!scope.allowResults) return <p role="status">结果将在原始回答完成后显示。</p>;
   if (!source) return <p role="status">{unavailable === sourceKey ? "原始结果暂不可读，请查看原工具记录或重新查询。" : "正在读取原始工具结果…"}</p>;
   const selected = atPointer(source.result, props.path);
   if (selected === undefined) return <p role="status">结果路径不存在，请查看原工具记录或让助手重新生成。</p>;

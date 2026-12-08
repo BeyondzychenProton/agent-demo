@@ -1,4 +1,6 @@
 import "./runtime";
+import { resultEligible, type AnswerDisplay } from "./answerDisplay";
+import { activeUiBlocks } from "./markdown";
 import { Component, createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -27,8 +29,8 @@ class UiBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
   render() { return this.state.failed ? <p role="alert">交互界面暂时无法显示，请参考文字说明或让助手重新生成。</p> : this.props.children; }
 }
 
-function UiBlock({ source, blockId, entry, threadId, original, closed }: {
-  source: string; blockId: number; entry: ViewItem; threadId: string; original: boolean; closed: boolean;
+function UiBlock({ source, blockId, entry, threadId, original, closed, display }: {
+  source: string; blockId: number; entry: ViewItem; threadId: string; original: boolean; closed: boolean; display: AnswerDisplay;
 }) {
   const userId = useContext(OpenUiUser), theme = useContext(OpenUiTheme), view = useThreadView(threadId);
   const key = draftKey(userId, threadId, entry.item.kind === "message" ? entry.item.messageId : entry.itemId, blockId);
@@ -72,9 +74,9 @@ function UiBlock({ source, blockId, entry, threadId, original, closed }: {
   const readOnly = !canSend() || view.submissionBlocked;
   return <div className="meeting-openui chat-openui" aria-busy={streaming} data-openui-block={blockId}>
     {frame.error || failure ? <p role="alert">交互界面格式未完成或不受支持，请参考文字说明或让助手重新生成。</p>
-      : <ScopeContext.Provider value={{ userId, entry, threadId, readOnly, send }}><UiBoundary>
-        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={uiTheme} darkTheme={uiTheme}><div className="openui-content"><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
-          onStateUpdate={state => { if (original && userId) writeDraft(key, { source: latestSource.current, state, submitted }); }}
+      : <ScopeContext.Provider value={{ userId, entry, threadId, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><UiBoundary>
+        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={uiTheme} darkTheme={uiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
+          onStateUpdate={state => { if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
           onError={errors => { if (!streaming && errors.some(e => e.severity !== "warning")) setFailure("invalid"); }}
           onAction={(event: ActionEvent) => { if (!canSend()) return; void dispatchAction(event, { send, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}
           toolProvider={null} publishObservability={false} /></div></ThemeProvider>
@@ -84,7 +86,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed }: {
   </div>;
 }
 
-interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean }
+interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean; display: AnswerDisplay }
 const MarkdownContext = createContext<MarkdownScope | null>(null);
 // 稳定的组件类型让 Markdown 流式重算不会反复卸载运行时。
 const Code: NonNullable<Components["code"]> = ({ className, children, node, ...props }) => {
@@ -94,13 +96,13 @@ const Code: NonNullable<Components["code"]> = ({ className, children, node, ...p
   const source = String(children).replace(/\n$/, "");
   if (!source.trimEnd().startsWith(previous.current.trimEnd())) revision.current++;
   previous.current = source;
-  if (className !== "language-openui-lang" || node?.position?.start.column !== 1) return <code className={className} {...props}>{children}</code>;
-  const start = node.position?.start.offset ?? 0, end = node.position?.end.offset ?? scope.text.length;
+  if (className !== "language-openui-lang" || !activeUiBlocks(scope.text).some(block => block.start === node?.position?.start.offset)) return <code className={className} {...props}>{children}</code>;
+  const start = node?.position?.start.offset ?? 0, end = node?.position?.end.offset ?? scope.text.length;
   const lines = scope.text.slice(start, end).trimEnd().split("\n");
   const opening = /^\s*(`{3,}|~{3,})/.exec(lines[0] ?? "")?.[1] ?? "```";
   const closing = lines.length > 1 && new RegExp(`^\\s*${opening[0]}{${opening.length},}\\s*$`).test(lines[lines.length - 1] ?? "");
   return <UiBlock key={`${start}:${revision.current}:${scope.original}`} source={source} blockId={start} entry={scope.entry}
-    threadId={scope.threadId} original={scope.original} closed={closing} />;
+    threadId={scope.threadId} original={scope.original} closed={closing} display={scope.display} />;
 };
 const markdownComponents: Components = { code: Code, pre: ({ children }) => <div className="meeting-code-container">{children}</div> };
 export function OpenUIReply(scope: MarkdownScope) {

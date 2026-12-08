@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { Copy, ThumbsUp, ThumbsDown, RotateCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { apiFetch } from "@/auth/api";
 import { getThreadStore, useThreadView, type ViewItem } from "@/readmodel/threadStore";
+import { originalDisplay, type AnswerDisplay } from "../openui/answerDisplay";
 import { isCompletedAnswer } from "@/types/chat";
 
 interface Feedback { rating: "up" | "down" | null; reason: string; revision: number }
@@ -70,7 +71,8 @@ export function AnswerActionsProvider({ threadId, messageIds, children }: { thre
   const copy = async (message: string, version: string) => {
     const value = await body(message, version);
     if (value.status !== "COMPLETED") throw new Error("回答尚未完成");
-    await navigator.clipboard.writeText(value.text ?? "");
+    const { readableMarkdown } = await import("../openui/markdown");
+    await navigator.clipboard.writeText(readableMarkdown(value.text ?? ""));
   };
   const setRating = async (message: string, version: string, rating: Feedback["rating"], reason: string) => {
     const current = data[message]?.feedback[version];
@@ -145,7 +147,7 @@ export function AnswerActionsProvider({ threadId, messageIds, children }: { thre
   </Context.Provider>;
 }
 
-export function AssistantAnswer({ entry, children }: { entry: ViewItem; children: (text: string, original: boolean) => ReactNode }) {
+export function AssistantAnswer({ entry, children }: { entry: ViewItem; children: (display: AnswerDisplay) => ReactNode }) {
   const state = useContext(Context);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,7 +169,7 @@ export function AssistantAnswer({ entry, children }: { entry: ViewItem; children
     finally { setBusy(false); }
   };
   return <div>
-    {children(selected === "original" ? item.text : state?.text[selected] ?? item.text, selected === "original")}
+    {children(selected === "original" ? originalDisplay(entry) : { text: state?.text[selected] ?? "", versionKey: selected, source: "variant", completeness: "full", phase: "completed" })}
     {item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
     {selected !== "original" && <p className="chat-version-notice">仅重写展示，后续对话以原始回答为准。
       <button type="button" onClick={() => void state?.choose(message, "original")}>查看原回答</button></p>}

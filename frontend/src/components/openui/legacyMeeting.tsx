@@ -41,7 +41,7 @@ export function MeetingForm({ props }: ComponentRenderProps<z.infer<typeof formS
 export function MeetingResult({ props }: ComponentRenderProps<z.infer<typeof resultSchema>>) {
   const scope = useContext(ScopeContext)!;
   const view = useThreadView(scope.threadId);
-  const result = meetingResult(view.items, scope.entry, props.toolCallId);
+  const result = scope.userId && scope.allowResults ? meetingResult(view.items, scope.entry, props.toolCallId, true) : undefined;
   if (!result) return <p role="status">原始结果暂不可读，请查看原工具记录或重新查询。</p>;
   return <section aria-label="会议查询结果" data-business-state={result.state}>
     <h3>{result.title}</h3>

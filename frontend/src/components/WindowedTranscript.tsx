@@ -1,3 +1,4 @@
+import { originalDisplay, renderEligible, type AnswerDisplay } from "./openui/answerDisplay";
 import { createContext, useContext, lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CopilotChatAssistantMessage } from "@copilotkit/react-core/v2";
@@ -164,13 +165,13 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </div>;
   }
   if (item.role === "assistant") {
-    const body = (text: string, original = true) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
-      {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
-        : /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply text={text} entry={entry} threadId={threadId} original={original && !inProcess} /></Suspense>
-        : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+    const body = (display: AnswerDisplay) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+      {display.completeness === "preview" || !/[`*_~#<>\[\]$|]/.test(display.text) ? <p className="whitespace-pre-wrap break-words">{display.text}</p>
+        : renderEligible(entry, display, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={display.versionKey} text={display.text} entry={entry} threadId={threadId} original={display.source === "original"} display={display} /></Suspense>
+        : <CopilotChatAssistantMessage.MarkdownRenderer content={display.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
     </SoftMessageBubble>;
     return <>
-      {inProcess ? body(item.text) : <AssistantAnswer entry={entry}>{body}</AssistantAnswer>}
+      {inProcess ? body(originalDisplay(entry)) : <AssistantAnswer entry={entry}>{body}</AssistantAnswer>}
       {inProcess && item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
       {Object.entries(entry.details).map(([field, detail]) => <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
     </>;
