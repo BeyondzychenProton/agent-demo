@@ -22,9 +22,10 @@ const assets = [
 ];
 for (const [path, content] of assets) {
   const target = new URL(path, import.meta.url);
+  const normalized = content.replace(/\r\n/g, "\n");
   if (process.argv.includes("--check")) {
-    if (await readFile(target, "utf8") !== content) throw new Error("OpenUI 目录或样式资产已过期，请运行 npm run openui:prompt");
+    if ((await readFile(target, "utf8")).replace(/\r\n/g, "\n") !== normalized) throw new Error("OpenUI 目录或样式资产已过期，请运行 npm run openui:prompt");
   } else {
-    await mkdir(new URL(".", target), { recursive: true }); await writeFile(target, content, "utf8");
+    await mkdir(new URL(".", target), { recursive: true }); await writeFile(target, normalized, "utf8");
   }
 }

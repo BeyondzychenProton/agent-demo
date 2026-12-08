@@ -1,0 +1,3 @@
+# Generated OpenUI assets are UTF-8/LF on every checkout.
+ag-ui/src/main/resources/openui/** text eol=lf
+frontend/src/components/openui/official.css text eol=lf
