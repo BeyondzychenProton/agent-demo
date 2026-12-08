@@ -239,3 +239,45 @@ test("草稿只持久化普通字段和摘要，人员和本地状态不落盘",
   expect(stored).toContain("可持久化普通规划"); expect(stored).not.toContain("敏感参会人资料");
   expect(stored).not.toContain("root ="); expect(stored).not.toContain("participants"); expect(stored).not.toContain("$qty");
 });
+
+for (let flags = 0; flags < 8; flags++) {
+  test(`表达开关组合 ${flags} 不改变原提交链`, async ({ page }) => {
+    const generation = !!(flags & 1), render = !!(flags & 2), interaction = !!(flags & 4);
+    const f = await fixture(page, [answer(tickets)]); const runtime: string[] = [];
+    page.on("request", r => { if (r.url().includes("/openui/OpenUIReply")) runtime.push(r.url()); });
+    await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
+      uiVersion: generation && render ? "chat-ui-v1" : undefined, generationEnabled: generation && render, generationMode: "inline",
+      renderEnabled: render, interactionEnabled: interaction && render, openUrlEnabled: false, policyRevision: `test-${flags}`
+    } }));
+    await page.goto("/");
+    if (!render) {
+      await expect(page.getByText("交互或可视化内容仅在原会话中查看。", { exact: false })).toBeVisible();
+      await expect(page.locator("[data-openui-block]")).toHaveCount(0); expect(runtime).toEqual([]);
+    } else {
+      const button = page.getByRole("button", { name: "查询工单" });
+      if (!interaction) await expect(button).toBeDisabled();
+      else {
+        await page.getByLabel(/^工单关键词/).fill("开关验证"); await button.click();
+        await expect.poll(() => f.sent.length).toBe(1);
+        expect(f.sent[0].ui_version).toBe(generation ? "chat-ui-v1" : undefined); expect(f.sent[0].ui_channel).toBe("web-pc");
+      }
+    }
+  });
+}
+test("协商变化后原requestId重试仍冻结第一次UI声明", async ({ page }) => {
+  const f = await fixture(page, [answer(tickets)]); let enabled = true;
+  await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
+    uiVersion: enabled ? "chat-ui-v1" : undefined, generationEnabled: enabled, generationMode: "inline",
+    renderEnabled: enabled, interactionEnabled: enabled, openUrlEnabled: false, policyRevision: enabled ? "before" : "after"
+  } }));
+  await page.route(`**/api/sessions/${f.thread}/turns`, async route => {
+    f.sent.push(route.request().postDataJSON());
+    if (f.sent.length === 1) await route.abort("failed"); else await route.fulfill({ json: { commandId: f.sent[0].request_id, turnId: "next" } });
+  });
+  await page.goto("/"); await page.getByLabel(/^工单关键词/).fill("第一次声明"); await page.getByRole("button", { name: "查询工单" }).click();
+  await expect(page.getByRole("button", { name: "重试同一请求", exact: true })).toBeVisible();
+  enabled = false; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+  await page.getByRole("button", { name: "重试同一请求", exact: true }).click();
+  await expect.poll(() => f.sent.length).toBe(2); expect(f.sent[0]).toEqual(f.sent[1]); expect(f.sent[0].ui_channel).toBe("web-pc");
+});

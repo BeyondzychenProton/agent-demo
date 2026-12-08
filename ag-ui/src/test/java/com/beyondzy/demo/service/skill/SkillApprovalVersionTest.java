@@ -55,6 +55,7 @@ class SkillApprovalVersionTest {
             };
             var management=mock(McpManagementService.class);
             when(management.startup(raw)).thenReturn(raw.listTools());
+            when(management.approvalDisplay(anyString(), anyString())).thenReturn(com.beyondzy.demo.contract.ApprovalPresentation.Settings.defaults());
             var managed=new ManagedMcpServer(raw,management,mock(McpRegistry.class),
                     (p,t,u)->visibility.namesFor("session-chat",u).contains("public-skill"),
                     (p,t)->com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK);

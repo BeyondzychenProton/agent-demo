@@ -124,6 +124,9 @@ public final class ChatSessions implements AutoCloseable {
     }
     private final Map<String, RevisionCursor> revisions = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private final com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy;
+    public com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy() { return openUiPolicy; }
+
     public ChatSessions(Path workspace, Model model) {
         this(workspace, model, null, "local-user", null, null, null);
     }
@@ -194,6 +197,17 @@ public final class ChatSessions implements AutoCloseable {
             AgentSessionService agentSessionService, List<McpServer> mcpServers,
             AgentSkillRepository skillRepository, UserService users,
             List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence, agentSessionService,
+                mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, pollMillis,
+                com.beyondzy.demo.config.chat.OpenUiPolicy.disabled());
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy) {
+        this.openUiPolicy = openUiPolicy;
         if (readModelPersistence == null)
             throw new IllegalArgumentException("ChatSessions 需要读模型持久化服务");
         modelName = model.getModelName();
@@ -236,7 +250,7 @@ public final class ChatSessions implements AutoCloseable {
                         .model(model)
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata))
-                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata))
+                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
@@ -773,6 +787,11 @@ public final class ChatSessions implements AutoCloseable {
 
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
                                                  com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion) {
+        return submit(session, requestId, text, selected, uiVersion, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+                                                 com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
@@ -801,7 +820,7 @@ public final class ChatSessions implements AutoCloseable {
         } else if (selected != null) {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
-        if (accepted == null) metadata.putAll(com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.metadata(uiVersion));
+        if (accepted == null) metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
         if (selected != null) {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());

@@ -78,6 +78,9 @@ public final class ReadModelController {
         return AuthRequests.call(() -> {
             sessions.assertAccessible(id);
             projection.watch(id);
+            var raw = projection.store().raw(id, itemId);
+            if (raw != null && raw.call() != null && com.beyondzy.demo.readmodel.OpenUiCatalogExposure.internal(raw.call().getName()))
+                throw new ReadModelStore.Gone("内部目录仅提供展示摘要");
             return ReadModelStore.json(projection.store().content(id, itemId, version, field, cursor));
         });
     }

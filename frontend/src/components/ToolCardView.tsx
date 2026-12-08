@@ -15,6 +15,7 @@ import type { ToolCardViewModel } from "@/types/chat";
 export function ToolCardView({ card, threadId }: {
   card: ToolCardViewModel; threadId?: string | null; onChanged?: () => void;
 }) {
+  if (card.name === "load_ui_catalog") return <p className="text-xs text-muted-foreground">界面规范记录</p>;
   if (card.status === "suspended") {
     return (
       <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("chat-approval-focus", { detail: { threadId } }))}

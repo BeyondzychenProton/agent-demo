@@ -40,6 +40,20 @@ import org.springframework.context.annotation.Configuration;
 public class ChatConfiguration {
 
     @Bean
+    OpenUiPolicy openUiPolicy(@Value("${chat.openui.generation-enabled:false}") boolean generation,
+            @Value("${chat.openui.generation-mode:inline}") String mode,
+            @Value("${chat.openui.render-enabled:false}") boolean render,
+            @Value("${chat.openui.interaction-enabled:false}") boolean interaction,
+            @Value("${chat.openui.pc-enabled:false}") boolean pc,
+            @Value("${chat.openui.h5-enabled:false}") boolean h5,
+            @Value("${chat.openui.rollout-user-ids:}") String ids,
+            @Value("${chat.openui.policy-revision:disabled}") String revision) {
+        return new OpenUiPolicy(generation, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.fromCode(mode), render,
+                interaction, pc, h5, java.util.Arrays.stream(ids.split(",")).map(String::strip).filter(v -> !v.isEmpty())
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet()), revision);
+    }
+
+    @Bean
     AbstractJdbcDialect skillDialect(DataSource dataSource) {
         return SkillJdbc.dialect(dataSource);
     }
@@ -68,7 +82,7 @@ public class ChatConfiguration {
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
             LangfuseTracing langfuseTracing,
-            @Value("${chat.projection-poll-millis:100}") long pollMillis) {
+            @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy) {
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
         if (key.isBlank()) {
             throw new IllegalArgumentException("未配置 chat.api-key，无法连接模型");
@@ -85,7 +99,7 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy);
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

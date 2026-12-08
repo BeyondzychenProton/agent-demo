@@ -1,3 +1,4 @@
+import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
 import { useCopilotChatConfiguration, useThreads } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
 import { lazy, Suspense, useEffect, useState } from "react";
@@ -27,7 +28,7 @@ export default function App({ user, onLogout, h5 = false }: { user?: AuthUser; o
     return <Suspense fallback={<p>正在加载兼容页面…</p>}><LegacyChatApp /></Suspense>;
   }
   if (!user || !onLogout) return <p>未登录</p>;
-  return <WindowedApp user={user} onLogout={onLogout} h5={h5} />;
+  return <UiCapabilitiesProvider key={String(user.userId) + String(h5)} userId={String(user.userId)} channel={h5 ? "web-h5" : "web-pc"}><WindowedApp user={user} onLogout={onLogout} h5={h5} /></UiCapabilitiesProvider>;
 }
 
 function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => void; h5: boolean }) {

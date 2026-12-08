@@ -1,3 +1,4 @@
+import { UiCapabilitiesContext } from "./openui/capabilities";
 import { clearResultReads } from "./openui/resultReads";
 import { originalDisplay, renderEligible, type AnswerDisplay } from "./openui/answerDisplay";
 import { createContext, useContext, lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -156,6 +157,7 @@ const TranscriptRowView = memo(function TranscriptRowView({
 export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, onChanged, inProcess = false }: {
   entry: ViewItem; threadId: string; onChanged: () => Promise<void>; inProcess?: boolean;
 }) {
+  const caps = useContext(UiCapabilitiesContext);
   const item = entry.item;
   // 普通文本及巨大正文预览无需进入 Markdown 解析/代码高亮链，减少滚动时新行的挂载成本。
   const plain = item.kind === "message" && (item.role === "user" || !!entry.details.text || !/[`*_~#<>\[\]$|]/.test(item.text));
@@ -169,7 +171,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
   if (item.role === "assistant") {
     const body = (display: AnswerDisplay) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
       {display.completeness === "preview" || !/[`*_~#<>\[\]$|]/.test(display.text) ? <p className="whitespace-pre-wrap break-words">{display.text}</p>
-        : renderEligible(entry, display, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={display.versionKey} text={display.text} entry={entry} threadId={threadId} original={display.source === "original"} display={display} /></Suspense>
+        : caps.renderEnabled && renderEligible(entry, display, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={display.versionKey} text={display.text} entry={entry} threadId={threadId} original={display.source === "original"} display={display} /></Suspense>
+        : !caps.renderEnabled && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <ReadableUiText text={display.text} />
         : <CopilotChatAssistantMessage.MarkdownRenderer content={display.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
     </SoftMessageBubble>;
     return <>
@@ -228,4 +231,10 @@ function ContentDetail({ threadId, entry, field, bytes }: { threadId: string; en
       </>}
     </>}
   </div>;
+}
+
+function ReadableUiText({ text }: { text: string }) {
+  const [value, setValue] = useState("");
+  useEffect(() => { let active = true; void import("./openui/markdown").then(m => { if (active) setValue(m.readableMarkdown(text)); }); return () => { active = false; }; }, [text]);
+  return <p className="whitespace-pre-wrap break-words">{value || "正在整理文字展示…"}</p>;
 }

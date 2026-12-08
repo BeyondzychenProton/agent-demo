@@ -23,10 +23,14 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
     public static final String PROMPT_KEY = "chat_ui_prompt";
     private static final Map<String, String> PROMPTS = Map.of(VERSION, loadPrompt(VERSION), LEGACY_VERSION, loadPrompt(LEGACY_VERSION));
     private final Function<RuntimeContext, Map<String, Object>> turnMetadata;
+    private final OpenUiPolicy policy;
     private record Instructions(String prompt) {}
 
     public OpenUiTurnMiddleware(Function<RuntimeContext, Map<String, Object>> turnMetadata) {
-        this.turnMetadata = turnMetadata;
+        this(turnMetadata, OpenUiPolicy.disabled());
+    }
+    public OpenUiTurnMiddleware(Function<RuntimeContext, Map<String, Object>> turnMetadata, OpenUiPolicy policy) {
+        this.turnMetadata = turnMetadata; this.policy = policy;
     }
 
     public static Map<String, Object> metadata(String version) {
@@ -50,7 +54,7 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
                     .filter(m -> m.containsKey(VERSION_KEY)).findFirst()
                     .orElseGet(() -> continuation ? turnMetadata.apply(context) : Map.of());
             String prompt = PROMPTS.containsKey(metadata.getOrDefault(VERSION_KEY, "")) && metadata.get(PROMPT_KEY) instanceof String text ? text : "";
-            context.put(Instructions.class, new Instructions(prompt));
+            context.put(Instructions.class, new Instructions(policy.generationEnabled() ? prompt : "本轮仅使用Markdown回答；业务工具和审批保持原规则。"));
             return next.apply(input);
         });
     }

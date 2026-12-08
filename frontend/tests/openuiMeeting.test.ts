@@ -54,6 +54,6 @@ test("输入框与 UI 共用同步锁，丢失回执后重试复用请求号、�
     assert.equal(await first, "uncertain");
     assert.equal(await submitMessage(store.thread, "不替换原消息", { retry: true }), "uncertain");
     assert.equal(sent.length, 2); assert.deepEqual(sent[0], sent[1]);
-    assert.equal(sent[0]!.message, "填写条件"); assert.equal(sent[0]!.ui_version, "chat-ui-v1");
+    assert.equal(sent[0]!.message, "填写条件"); assert.equal(sent[0]!.ui_version, undefined); // No capability negotiation in this isolated unit.
   } finally { globalThis.fetch = prior; }
 });

@@ -22,7 +22,7 @@ import reactor.core.publisher.Flux;
 public final class ReadModelTestServer {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    @Import({ChatController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class,
+    @Import({ChatController.class, com.beyondzy.demo.web.chat.OpenUiCapabilitiesController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class,
             com.beyondzy.demo.web.chat.ChatAnswerController.class, com.beyondzy.demo.handler.chat.ChatAnswerExceptionHandler.class,
             com.beyondzy.demo.web.chat.ChatShareController.class, com.beyondzy.demo.web.chat.SharedPageController.class})
     static class Config {

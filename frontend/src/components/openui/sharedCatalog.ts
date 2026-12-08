@@ -2,6 +2,7 @@ import "./runtime.ts";
 import { defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
 import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui/genui-lib";
 import { z } from "zod/v4";
+import { generateSystemPrompt } from "@openuidev/lang-core";
 import { resourceComponents } from "./policy.ts";
 
 export const OPENUI_VERSION = "chat-ui-v1";
@@ -52,7 +53,14 @@ export function sharedPrompt() {
 /** The revisioned catalog uses official extension/removal, keeping schema references closed. */
 export function governedLibrary() {
   const base = createSharedLibrary(() => null);
+  const safeRules = z.object({ required: z.boolean().optional(), email: z.boolean().optional(), numeric: z.boolean().optional(),
+    min: z.number().optional(), max: z.number().optional(), minLength: z.number().optional(), maxLength: z.number().optional(),
+    pattern: z.literal("^[0-9]*[05]$").optional() }).optional();
+  const fieldOverrides = Object.values(base.components).filter(def => def.name !== "Input" && def.props.shape?.rules)
+    .map(def => ({ ...def, props: z.object({ ...def.props.shape, rules: safeRules }) }));
   const narrowed = base.extend({ components: { override: [
+    ...fieldOverrides,
+    { ...base.components.EditableTable, description: "本轮有界只读文本展示，不编辑单元格。" },
     { ...base.components.Input, props: z.object({ ...base.components.Input.props.shape,
       type: z.enum(["text", "email", "number"]).optional(),
       rules: z.object({ required: z.boolean().optional(), min: z.number().optional(), max: z.number().optional(),
@@ -63,7 +71,9 @@ export function governedLibrary() {
   return narrowed.extend({ components: { remove: [...resourceComponents] } });
 }
 export function governedPrompt() {
-  return governedLibrary().prompt({ inlineMode: true, bindings: false, builtinFunctions: false, toolCalls: false, editMode: false,
+  const spec = governedLibrary().toSpec();
+  let prompt = generateSystemPrompt({ library: { ...spec, componentGroups: spec.componentGroups?.map(group => ({ ...group, notes: [] })) },
+    promptOptions: { inlineMode: false, bindings: false, builtinFunctions: false, toolCalls: false, editMode: false,
     preamble: "chat-ui-v1 r1：所有业务Skill共用的受治理Web表达目录。是否使用UI由你按用户意图判断。",
     examples: ['root = Form("conditions", buttons, [field])\nfield = FormControl("主题", Input("subject", "主题", "text", {required: true}))\nbuttons = Buttons([Button("继续", Action([@ToAssistant("按已填条件继续")]))])',
       'root = ToolResult("真实callId", "/result/items", [{label:"名称", path:"/name"}], "table")'],
@@ -75,5 +85,11 @@ export function governedPrompt() {
       "真实结果仅用ToolResult引用本轮在前的真实业务工具callId和JSON Pointer；禁止引用load_ui_catalog。框架完成不等于业务成功，保留原状态。原choice/HITL、Skill和MCP权限继续有效。",
       "每块最多16000字符、200声明、32层、500组件；表格20列100行，图表最多8series/1000points；不支持的构造直接Markdown降级。不编造替代工具结果。",
     ],
-  });
+  } });
+  const actionStart = prompt.indexOf("\n## Action"), actionEnd = prompt.indexOf("\n## ", actionStart + 1);
+  if (actionStart < 0 || actionEnd < 0) throw new Error("官方动作提示结构已变化");
+  prompt = prompt.slice(0, actionStart) + "\n## Action\n\nButton accepts Action([@Set($qty, $qty + 1)]) or Action([@ToAssistant(\"可见说明\", {quantity: $qty})]). Reset uses @Reset($qty). No other action steps. Form(name, buttons, fields).\n" + prompt.slice(actionEnd);
+  return prompt.replace("(@ToAssistant, @OpenUrl)", "(@ToAssistant, @Set, @Reset)")
+    .replace(/Props marked.*two-way binding\.\n/g, "")
+    .replace(/\$binding<([^>]+)>/g, "$1");
 }

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "catalogs": [
+    {
+      "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r1",
+      "sha256": "24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77",
+      "resource": "/openui/catalogs/chat-ui-v1/r1.txt"
+    }
+  ],
+  "bootstrapSha256": "0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92",
+  "dependencies": {
+    "react-lang": "1.0.0",
+    "lang-core": "1.0.0",
+    "react-ui": "0.18.0",
+    "react-headless": "0.18.0"
+  }
+}

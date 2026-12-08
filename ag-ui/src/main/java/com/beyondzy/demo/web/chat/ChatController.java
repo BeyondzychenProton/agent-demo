@@ -72,7 +72,7 @@ public class ChatController {
     @GetMapping("/sessions/{id}")
     @Operation(summary = "查询会话快照")
     public Mono<String> snapshot(@PathVariable String id) {
-        return json(() -> sessions.snapshot(id));
+        return json(() -> new com.beyondzy.demo.readmodel.OpenUiCatalogExposure().copy(sessions.snapshot(id)));
     }
 
     /**
@@ -82,7 +82,7 @@ public class ChatController {
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
-        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(), body.ui_version()));
+        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(), body.ui_version(), body.ui_channel()));
     }
 
     @GetMapping("/chat/skills")
@@ -116,6 +116,7 @@ public class ChatController {
                             }))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMapMany(cursor -> {
+                        var exposure = UserContext.call(uid, () -> new com.beyondzy.demo.readmodel.OpenUiCatalogExposure().seed(sessions.snapshot(id)));
                         Flux<ServerSentEvent<String>> committed =
                                 Flux.interval(Duration.ZERO, Duration.ofMillis(300))
                                         .onBackpressureDrop()
@@ -128,7 +129,7 @@ public class ChatController {
                                             cursor.set(event.seq());
                                             return ServerSentEvent.<String>builder(
                                                             JsonUtils.getJsonCodec()
-                                                                    .toJson(ChatHistory.frame(event)))
+                                                                    .toJson(ChatHistory.frame(exposure.event(event))))
                                                     .event("committed")
                                                     .id(ChatHistory.cursor(id, event.seq()))
                                                     .build();
@@ -176,6 +177,7 @@ public class ChatController {
                             }))
                     .subscribeOn(Schedulers.boundedElastic())
                     .flatMapMany(cursor -> {
+                        var exposure = UserContext.call(uid, () -> new com.beyondzy.demo.readmodel.OpenUiCatalogExposure().seed(sessions.snapshot(id)));
                         IncrementalEventProjection projection = new IncrementalEventProjection();
                         Flux<ServerSentEvent<String>> committed =
                                 Flux.interval(Duration.ZERO, Duration.ofMillis(300))
@@ -188,7 +190,7 @@ public class ChatController {
                                         .concatMap(event -> {
                                             cursor.set(event.seq());
                                             List<ThreadView.IncrementalEvent> mapped =
-                                                    projection.apply(List.of(event));
+                                                    projection.apply(List.of(exposure.event(event)));
                                             String eventId = ChatHistory.cursor(id, event.seq());
                                             return Flux.fromIterable(mapped)
                                                     .map(value -> ServerSentEvent.<String>builder(

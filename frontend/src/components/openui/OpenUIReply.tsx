@@ -1,3 +1,4 @@
+import { UiCapabilitiesContext } from "./capabilities";
 import "./runtime";
 import { checkProgram } from "./policy";
 import { resultEligible, type AnswerDisplay } from "./answerDisplay";
@@ -33,6 +34,7 @@ class UiBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
 function UiBlock({ source, blockId, entry, threadId, original, closed, display }: {
   source: string; blockId: number; entry: ViewItem; threadId: string; original: boolean; closed: boolean; display: AnswerDisplay;
 }) {
+  const caps = useContext(UiCapabilitiesContext);
   const userId = useContext(OpenUiUser), theme = useContext(OpenUiTheme), view = useThreadView(threadId);
   const key = draftKey(userId, threadId, entry.item.kind === "message" ? entry.item.messageId : entry.itemId, blockId);
   const saved = useMemo(() => original ? readDraft(key, source) : { source, state: {} }, [key, original]);
@@ -62,7 +64,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   const canSend = () => {
     const state = getThreadStore(threadId).state;
     const last = state.items.filter(row => row.item.kind === "message" && ["user", "assistant"].includes(row.item.role)).slice(-1)[0];
-    return !!userId && original && isCompletedAnswer(entry.item) && closed && !submitted
+    return caps.renderEnabled && caps.interactionEnabled && !!userId && original && isCompletedAnswer(entry.item) && closed && !submitted
       && last?.itemId === entry.itemId && last.contentVersion === entry.contentVersion && !submissionBlocked(state);
   };
   const send = async (message: string) => {

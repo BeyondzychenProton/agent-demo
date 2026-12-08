@@ -9,7 +9,11 @@ public record SubmitTurnRequest(
         @Schema(description = "重试保持不变的请求编号") String request_id,
         @Schema(description = "用户消息正文") String message,
         @Schema(description = "本次指定技能，可空") SelectedChatSkill selected_skill,
-        @Schema(description = "本次页面支持的 UI 协议版本，可空") String ui_version) {
+        @Schema(description = "本次页面支持的 UI 协议版本，可空") String ui_version,
+        @Schema(description = "本次Web展示渠道，可空") String ui_channel) {
+    public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill, String ui_version) {
+        this(request_id, message, selected_skill, ui_version, null);
+    }
     public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill) {
         this(request_id, message, selected_skill, null);
     }

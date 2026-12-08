@@ -85,6 +85,8 @@ public final class ThreadViewAssembler {
 
         String resultText = ContentValues.resultText(item.result());
         Object result = ContentValues.parseJson(resultText);
+        boolean internal = OpenUiCatalogExposure.internal(name);
+        if (internal) { arguments = Map.of(); result = OpenUiCatalogExposure.summary(result); resultText = ReadModelStore.json(result); }
         String status = ContentValues.cardStatus(item.status());
 
         // 这里只建立执行事实中的基础占位，不开放按钮；HitlService 再合并 Inbox 接收状态。
@@ -112,7 +114,7 @@ public final class ThreadViewAssembler {
                 arguments,
                 result,
                 "failed".equals(status) ? resultText : null,
-                ContentValues.textOf(item.progress()),
+                internal ? null : ContentValues.textOf(item.progress()),
                 null,
                 null,
                 hitl,

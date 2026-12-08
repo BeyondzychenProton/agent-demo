@@ -1,3 +1,4 @@
+import { currentUiDeclaration } from "@/components/openui/capabilities";
 import { useMemo, useSyncExternalStore } from "react";
 import type { ChatItem } from "@/types/chat";
 
@@ -16,7 +17,7 @@ export interface ProjectionStatus {
   commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
 }
 export interface Submission {
-  uiVersion?: string;
+  uiVersion?: string; uiChannel?: string;
   selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
   commandId?: string; turnId?: string; error?: string;
@@ -130,7 +131,7 @@ class ThreadStore {
   beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"]): Submission | undefined {
     if (submissionBlocked(this.state)) return;
     this.readingHistory = false;
-    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiVersion: "chat-ui-v1", phase: "sending" };
+    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, ...currentUiDeclaration(), phase: "sending" };
     this.publish({ submission }); return submission;
   }
   retrySubmission(): Submission | undefined {
@@ -250,6 +251,10 @@ class ThreadStore {
 }
 
 const stores = new Map<string, ThreadStore>();
+export function clearThreadStores() {
+  stores.forEach(store => store.dispose()); stores.clear();
+  try { for (const key of Object.keys(sessionStorage)) if (key.startsWith("session-chat.submission.")) sessionStorage.removeItem(key); } catch { /* Optional storage. */ }
+}
 export function getThreadStore(thread: string) {
   let store = stores.get(thread);
   if (!store) { store = new ThreadStore(thread); stores.set(thread, store); }

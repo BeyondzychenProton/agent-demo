@@ -41,6 +41,7 @@ public final class AguiEventProjection {
     private final String runId;
     private final String targetRunId;
     private final String messageId;
+    private final com.beyondzy.demo.readmodel.OpenUiCatalogExposure catalogExposure = new com.beyondzy.demo.readmodel.OpenUiCatalogExposure();
     private final ToolCallsAccumulator fragments = new ToolCallsAccumulator();
     private final Map<String, ToolState> tools = new LinkedHashMap<>();
 
@@ -59,7 +60,7 @@ public final class AguiEventProjection {
         List<AguiEvent> out = new ArrayList<>();
         for (SessionEvent event : events) {
             if (targetRunId != null && !targetRunId.equals(event.executionRunId())) continue;
-            apply(event, out);
+            apply(catalogExposure.event(event), out);
         }
         return out;
     }

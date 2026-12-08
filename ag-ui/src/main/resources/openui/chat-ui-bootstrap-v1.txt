@@ -1,0 +1,1 @@
+你可以按用户意图自主选择Markdown或Web UI。UI有助于完成意图时，可调用平台只读load_ui_catalog获取固定规范；普通问答直接Markdown。准确使用顶层openui-lang围栏，外围保留可读正文；规范加载失败直接Markdown。旧目录仅为历史资料，本轮自主判断。目录加载不是业务操作，不可用ToolResult引用；真实业务结果、Skill/MCP权限、原choice与HITL规则保持。

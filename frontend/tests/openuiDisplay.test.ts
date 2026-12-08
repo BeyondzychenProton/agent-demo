@@ -30,3 +30,12 @@ test("AST fence fixtures preserve static examples and replace only active blocks
     assert.equal(readableMarkdown(f.text).includes("仅在原会话中查看"), f.active > 0);
   }
 });
+
+test("account cleanup discards cached transcript and submission state", async () => {
+  const { getThreadStore, clearThreadStores } = await import("../src/readmodel/threadStore.ts");
+  const old = getThreadStore("same-thread-across-accounts");
+  old.state = { items: [answer], loading: false, fetching: false, trimmed: false, hasMore: false };
+  clearThreadStores();
+  const next = getThreadStore("same-thread-across-accounts");
+  assert.notEqual(old, next); assert.equal(next.state.items.length, 0); assert.equal(next.state.submission, undefined);
+});

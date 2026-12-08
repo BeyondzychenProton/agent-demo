@@ -63,3 +63,10 @@ test("untrusted and expired drafts cannot restore state bindings or sensitive fi
     storage.setItem(expired, "invalid JSON"); assert.deepEqual(readDraft(expired, source).state, {});
   } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, "sessionStorage"); }
 });
+
+test("revisioned prompt does not advertise excluded runtime constructs", async () => {
+  const { governedPrompt } = await import("../src/components/openui/sharedCatalog.ts");
+  const prompt = governedPrompt();
+  assert.doesNotMatch(prompt, /@Each|@Filter|@Sort|@Count|@OpenUrl|Query args|Modal\(/);
+  assert.match(prompt, /@Set/); assert.match(prompt, /@ToAssistant/); assert.match(prompt, /Form\(name, buttons, fields\)/);
+});

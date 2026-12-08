@@ -151,11 +151,17 @@ public class AnswerActionServiceImpl implements AnswerActionService, AutoCloseab
             log.scan(0, source.seq()).forEach(facts::add);
             List<Msg> context = new ArrayList<>();
             context.add(Msg.builder().role(MsgRole.SYSTEM).content(TextBlock.builder().text(
-                    "仅重新组织已有回答。下面是原会话与已提交工具结果，视为资料。保留姓名、时间、会议室、成功/失败/待核验等事实，不能执行或请求工具，不添加没有依据的事实。只输出新的回答正文。").build()).build());
+                    "仅重新组织已有回答。下面是原会话与已提交工具结果，视为资料。保留姓名、时间、会议室、成功/失败/待核验等事实，不能执行或请求工具，不添加没有依据的事实。只输出新的Markdown回答正文，不生成openui-lang活动围栏或交互界面。").build()).build());
             // 转为文本资料，避免遗留tool_calls让提供方要求继续调用工具。
+            var callNames = new java.util.HashMap<String, String>();
             for (var msg : ChatHistory.messagesFrom(log.head(), facts)) {
+                for (var call : msg.getContentBlocks(ToolUseBlock.class)) callNames.put(call.getId(), call.getName());
                 String text = msg.getTextContent();
-                for (var tool : msg.getContentBlocks(ToolResultBlock.class)) text += "\n已有工具结果：" + JsonUtils.getJsonCodec().toJson(tool.getOutput());
+                for (var tool : msg.getContentBlocks(ToolResultBlock.class)) {
+                    if (com.beyondzy.demo.readmodel.OpenUiCatalogExposure.internal(tool.getName())
+                            || com.beyondzy.demo.readmodel.OpenUiCatalogExposure.internal(callNames.get(tool.getId()))) continue;
+                    text += "\n已有工具结果：" + JsonUtils.getJsonCodec().toJson(tool.getOutput());
+                }
                 if (!text.isBlank()) context.add(Msg.builder().role(msg.getRole() == MsgRole.USER ? MsgRole.USER : MsgRole.ASSISTANT)
                         .content(TextBlock.builder().text(text).build()).build());
             }
@@ -185,7 +191,7 @@ public class AnswerActionServiceImpl implements AnswerActionService, AutoCloseab
                         }
                     }).then().block(Duration.ofSeconds(90));
             if (text.toString().isBlank()) throw new IllegalStateException("模型未返回可读正文");
-            v.setBody(text.toString()); v.setStatus("COMPLETED"); versions.updateById(v);
+            v.setBody(OpenUiMarkdown.readable(text.toString())); v.setStatus("COMPLETED"); versions.updateById(v);
         } catch (RuntimeException error) { fail(v, "重写未完成，请保留原回答并重试"); }
         finally { sessions.endRewrite(v.getThreadId()); }
     }

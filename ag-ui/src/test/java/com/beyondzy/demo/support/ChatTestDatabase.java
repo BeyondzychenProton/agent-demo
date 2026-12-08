@@ -99,9 +99,14 @@ public final class ChatTestDatabase implements AutoCloseable {
         readModels = proxy(new ReadModelPersistenceServiceImpl(session.getMapper(ReadModelMapper.class)), tx);
     }
 
+    public static com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy() {
+        return new com.beyondzy.demo.config.chat.OpenUiPolicy(true, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.INLINE,
+                true, true, true, true, java.util.Set.of("1"), "isolated-test");
+    }
+
     public ChatSessions sessions(Path workspace, Model model) {
         var logs = new WorkspaceSessionLogStore(new LocalFilesystem(workspace));
-        return new ChatSessions(workspace, model, logs, "1", display, readModels, null, List.of(noteTool(workspace)));
+        return new ChatSessions(workspace, model, logs, "1", display, readModels, null, List.of(noteTool(workspace)), null, null, null, null, 100, openUiPolicy());
     }
 
     public ChatSessions sessionsWithDirectory(Path workspace, Model model) {
@@ -109,9 +114,12 @@ public final class ChatTestDatabase implements AutoCloseable {
     }
 
     public ChatSessions sessionsWithDirectory(Path workspace, Model model, List<McpServer> additional) {
+        return sessionsWithDirectory(workspace, model, additional, openUiPolicy());
+    }
+    public ChatSessions sessionsWithDirectory(Path workspace, Model model, List<McpServer> additional, com.beyondzy.demo.config.chat.OpenUiPolicy policy) {
         var servers = new java.util.ArrayList<McpServer>(); servers.add(noteTool(workspace)); servers.addAll(additional);
         return new ChatSessions(workspace, model, new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),
-                "1", display, readModels, agentSessions, servers);
+                "1", display, readModels, agentSessions, servers, null, null, null, null, 100, policy);
     }
 
     private static McpServer noteTool(Path workspace) {

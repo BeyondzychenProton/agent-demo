@@ -792,3 +792,14 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 - 本轮单测79/79通过，无失败/跳过；TypeScript/构建通过。OpenUI浏览器24个不同用例通过（全量首轮23/24、资源占位修复后安全/流式3/3复验）；另外2/2来源并发及敏感草稿复验通过。此前初次包装导致React change失效，已定位为capture写值影响value tracker，改用change capture且仅修改越界值，原生提交和草稿已恢复。
 - 浏览器捕获全部非宿主请求发现既有页面Google Fonts请求；该路径来自原页面字体，新增模型资源/Markdown/动作未新增非宿主目的地。测试记录字体基线并校验UI增量为0；不把它描述为整个应用零外网。生产网络/字体政策留在发布门禁，未擅自修改全局字体。
 - 证据：`frontend/openui-p03-{unit-final,final,security,last,build}.log`。准入检查100次、1803-byte/100文字组件样本输出p50/p95于unit-final日志；仅为固定语法检查耗时，不冒充完整Renderer或首屏性能。预算按本机三类样本保留，生产容量/设备验收仍需独立证据。新目录schema由官方extend/remove生成且验证引用闭包，旧inline资产不覆盖。
+
+### P0.4与P0验收：安全底座C0
+
+- 服务端OpenUiPolicy与鉴权能力API，生成/渲染/交互、PC/H5和用户投放分别控制；新安装默认全部关闭，新按需接受在C0不提供。首次请求冻结ui_version/ui_channel，同requestId复用已接受metadata；原数据授权、Skill pins、MCP/HITL均保持。
+- 前端协商失败默认纯文字，30秒可见刷新及focus刷新；关闭渲染不加载OpenUIReply或读取结果，关闭交互保留阅读。退出/账号变化清UI草稿、结果、能力、窗口缓存与待提交缓存，原业务事实不变。
+- 内部目录精确保留工具名load_ui_catalog：源日志保留，ThreadView/V2卡片与详情、旧snapshot/raw SSE/view-events及Web AG-UI副本仅摘要，ToolResult本地/远程/旧MeetingResult拒绝引用。派生格式提升ChatItems6/DisplayView5；已用真实持久化旧不安全缓存→关闭实例→新实例重建测试验证，无删除源日志。内部加载不计入前端业务工具计数。
+- 重写资料跳过真实内部工具结果，工具列表仍为空；新输出活动fence转Markdown提示，旧完整UI变体继续只读。Java/TS共用fence fixture覆盖倾斜/未闭合/嵌套示例。新增r1/manifest/bootstrap由官方schema生成，去除上游不支持语法指导；旧inline资产内容未覆盖。C0尚无loader完整执行，不能用于新格式启用后回滚。
+- 当前Windows资产检查、TypeScript、生产构建、前端81/81通过，无失败/跳过。JUnit共75个不同用例通过（本轮acceptance/retest/final/cache分组，重复不累计），涵盖显式Skill/撤权/审批恢复、原choice、HITL、分享/重写、来源/原生AG-UI和旧缓存。首次扩大回归6个Skill审批参数用例因旧Mockito未stub approvalDisplay超时；补为真实默认Settings后9/9复验，未修改审批生产逻辑。新SSE测试曾错误序列化ServerSentEvent对象，已改验实际data帧，复验通过。
+- 浏览器66个不同用例通过：原有及新增OpenUI/聊天36、8开关组合+冻结重试9、审批/管理/主题21。关闭渲染的4个组合最初精确文本断言失败，改核对含外围正文的降级文字后8/8通过；runtime请求仍为0。P0.2三类业务的PC/H5展示与4KiB统计保持通过。
+- 构建对比同机P0.1：入口gzip102.20→103.38kB（约+1.15%），UI gzip594.85→597.67kB（约+0.47%）。保留大块警告；这不是首屏延迟实测。生产外部字体/依赖/模型和MySQL门禁仍在后续隔离验证及发布准备中，不提前开放。
+- P0按批准条件技术验收通过，继续P1，无新增业务表/权限/服务或依赖升级。源码/资产/本轮Java diff检查已完成；本地C0提交和构建身份在后续交付索引固定，P2不获授权。

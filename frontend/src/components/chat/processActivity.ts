@@ -138,7 +138,7 @@ export function processActivityFromItems(items: readonly ViewItem[]): ProcessAct
 
   for (const entry of items) {
     const chat = entry.item;
-    if (chat.kind !== "tool-card") continue;
+    if (chat.kind !== "tool-card" || chat.name === "load_ui_catalog") continue;
     const kind = toolActivity(chat.name);
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
     const live =

@@ -80,6 +80,9 @@ class ChatShareTest {
                         && "openui-lang".equals(block.getInfo().strip().split("\\s+", 2)[0])) active++;
             }
             assertEquals(((Number) fixture.get("active")).intValue(), active, fixture.toString());
+            String readable = com.beyondzy.demo.service.chat.impl.OpenUiMarkdown.readable((String) fixture.get("text"));
+            assertEquals(active > 0, readable.contains("仅在原会话中查看"));
+            if (active == 0) assertEquals(fixture.get("text"), readable);
         }
     }
     private static final class ReadModelFixtures {

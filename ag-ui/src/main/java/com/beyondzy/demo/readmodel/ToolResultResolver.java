@@ -16,13 +16,14 @@ public final class ToolResultResolver {
         var source = store.raw(thread, sourceId);
         Long answerOrder = store.order(thread, answerId), sourceOrder = store.order(thread, sourceId);
         if (source == null || !"tool".equals(source.kind()) || source.call() == null || source.result() == null
-                || !callId.equals(source.call().getId()) || !answer.turnId().equals(source.turnId())
+                || OpenUiCatalogExposure.internal(source.call().getName()) || !callId.equals(source.call().getId()) || !answer.turnId().equals(source.turnId())
                 || answerOrder == null || sourceOrder == null || sourceOrder >= answerOrder)
             throw new ReadModelStore.Gone("原始工具结果暂不可读");
         var card = (ThreadView.ToolCardViewModel) ThreadViewAssembler.item(source);
         if (!"completed".equals(card.status()) && !"failed".equals(card.status()))
             throw new ReadModelStore.Gone("工具结果尚未完成");
-        if (ReadModelStore.json(card.result()).length() > 512_000)
+        if (ReadModelStore.json(card.result()).length() > 512_000
+                || ReadModelStore.json(card.result()).getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 2_097_152)
             throw new ReadModelStore.Gone("结果过大，请通过原工具记录分块读取");
         return new ToolResultSource(sourceId, callId, answer.turnId(), card.name(), card.status(), card.result());
     }
