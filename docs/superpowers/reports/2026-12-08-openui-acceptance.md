@@ -25,7 +25,7 @@ C1默认：generation/render/interaction/PC/H5关闭、用户集合空、generat
 - 前端 `npm test`：82/82；`npm run openui:check`、TypeScript与生产构建通过。日志`frontend/openui-p12-{unit-final,check-final,build}.log`（最终构建另见c1-build）。
 - 后端 `mvn -o -q test`：全套224例，首次221通过、3例因缺显式MySQL环境跳过；随后以3个全新本机隔离库补跑`McpMySqlIntegrationTest,DirectoryMySqlIntegrationTest,PermissionMySqlIntegrationTest`，3/3通过。随后新增真实来源提示Harness用例，关键组37例中36例直接通过，1个SDK合并SYSTEM的测试假设修正后目录5/5复验。最终225个不同用例通过、0失败/错误/剩余跳过。`junit-final.json`和Surefire逐类报告可复核，不将历史测试数冒充本轮。
 - P1关键组37例覆盖目录/Policy/旧版本/Skill装配/来源/Skill撤权与恢复；其中`OpenUiCatalogRecoveryTest`10/10。真实模型样本与原生恢复用途分开，不用脚本模型证明真实模型质量。
-- 浏览器回归：独立后端、`reuseExistingServer:false`，无业务配置/OA；main OpenUI套件45例，approval套件59/59（包含重复安全回归）。另有新PC/H5按需链路2例、PC/H5真实模型逐条回放2例、生产前端资产性能1例、真实模型ToolResult来源回放1例。重复用例不重复累计，总计72个不同浏览器用例通过。
+- 浏览器回归：独立后端、`reuseExistingServer:false`，无业务配置/OA；main OpenUI套件45例，approval套件59/59（包含重复安全回归）。另有新PC/H5按需链路2例、PC/H5真实模型逐条回放2例、生产前端资产性能1例、真实模型ToolResult来源回放1例。重复用例不重复累计，总计74个不同浏览器用例通过（含后续新增首文本/资源2例）。
 - 早期失败已定位并复验：生成资产CRLF、旧Mockito缺approvalDisplay stub、SSE测试错误序列化包装对象、React capture覆盖value tracker、H5测试错误套用桌面placeholder/Enter，以及并行Playwright争用报告目录。测试工具新增类型错误已修正并重新编译。没有为通过测试删日志、放宽安全边界或改业务审批。
 
 复现入口（在对应目录执行）：
@@ -38,6 +38,7 @@ npm run build
 npx playwright test --config playwright.openui.config.ts
 npx playwright test --config playwright.approval.config.ts
 npx playwright test --config playwright.openui-catalog.config.ts
+npx playwright test --config playwright.openui-latency.config.ts
 # ag-ui
 mvn -o -q test
 ```
@@ -52,7 +53,7 @@ mvn -o -q test
 | T02 | openui-shared/openui-meeting E2E、会议fixture、三类结果模型来源样本 | 会议/采购/工单及原choice/审批通过 |
 | T03 | openui-meeting流式身份、openui-shared非最终读取、openuiDisplay单测 | 流式inert/最终错误清空/过程和中断不取结果 |
 | T04 | ReadModelStoreTest、openui-shared PC/H5投影、模型60×2回放 | 4095/4096/4097与完整变体分支；正文0/60截断 |
-| T05 | openuiPolicy/openuiShared单测、安全E2E | 最小语法/派生增长/输入/URL/XSS/pattern预算拒绝，未写求值/类型/资源证明框架；最大允许Renderer连续性能仍须专项补测 |
+| T05 | openuiPolicy/openuiShared单测、安全E2E | 最小语法/派生增长/输入/URL/XSS/pattern预算拒绝，未写求值/类型/资源证明框架；500组件预算程序的100次更新/长任务/堆观测已补测，保留冷启动51ms记录 |
 | T06 | 流式/离屏草稿、SSE重连/翻页与账号缓存单测和E2E | 原状态/版本与请求隔离，取消旧读取 |
 | T07 | ToolResultResolverTest、来源E2E、OpenUiPolicyTest与旧MeetingResult | 本地/远程/跨轮/跨用户/内部结果拒绝 |
 | T08 | 同源去重/2并发4来源/业务错误/非法path E2E | 原状态保留、结果限额提示，不调用MCP补结果 |
@@ -99,11 +100,17 @@ Provider实际usage探针（同输入，不按字节估token）：base=40、boot
 | inline普通首个模型文本 | 100，285.32/386.55ms | 真实Harness/持久化，受控模型，不含外网模型 |
 | on-demand普通首个模型文本 | 100，299.29/384.86ms | p50+4.90%、p95-0.44%；非浏览器端到端TTFT |
 | on-demand UI完成 | 100，910.61/1120.80ms | 受控Harness，含额外一轮工具，非浏览器首见 |
+| 浏览器inline普通首文本 | 100，1384.75/1910.64ms | 点击→REST/Inbox/SessionLog→模型→投影/SSE→可见正文；3对预热后交错测量 |
+| 浏览器on-demand普通首文本 | 100，1383.71/1916.37ms | p50-0.07%、p95+0.30%；两模式均0 UI runtime下载 |
 | 前端冷缓存首见 | 30，1623.14/3162.05ms | 新浏览器context、生产构建preview、受控投影；从导航到可见UI，不含真实模型 |
 | 前端热缓存首见 | 100，682.74/1260.77ms | 同浏览器缓存，真实官方Renderer；点击数量可正常本地更新 |
 | 浏览器准入+官方parser | 100，0.40/0.70ms | 146-byte采购程序；不冒充复杂最大预算样本 |
 
-Node实际模型26个合法UI程序循环100次，准入+官方parser p50/p95=0.26/0.47ms。P0恶意语法/资源/超预算拒绝、结果4来源2并发/2MiB、滚动草稿及流式保留身份另有测试。未采集长任务与堆内存的连续时间线，普通浏览器端到端首文本也未单独100+100测量；真实生产设备/网络、原部署追踪与10分钟运维切换SLO保留发布门禁。当前数据不支持宣称全链路性能全部达标。
+Node实际模型26个合法UI程序循环100次，准入+官方parser p50/p95=0.26/0.47ms。P0恶意语法/资源/超预算拒绝、结果4来源2并发/2MiB、滚动草稿及流式保留身份另有测试。后续补测普通浏览器端到端首文本100+100：使用两个独立既有测试后端（inline/on-demand），同样100ms首chunk/500ms完成的受控模型、生产前端preview，交错采样以减少时间漂移；结果如上，p50/p95均在≤10%退化门槛内。不是直接在模型边界测量，也不混入外网provider波动。证据`openui-browser-ttft.json`，命令`npx playwright test --config playwright.openui-latency.config.ts`。
+
+同套件另以专用测试夹具挂载实际官方Renderer、宿主组件、原official/openui CSS与ThemeProvider，测最大500组件预算程序（15340 UTF-8 bytes，完整程序准入，不是绕过ReadModel的产品入口），100次RAF驱动本地Set更新并断言可见数量到100。正式样本冷启动一次51ms长任务；稳态0次>50ms长任务。帧间隔p50/p95为16.8/29.4ms，最大33.4ms；堆采样49,701,260→43,870,434 bytes，未强制GC，不据短测宣称长期无泄漏。帧间隔/全部长任务和堆采样原值见`openui-browser-resources.json`；早期未加载宿主CSS的观测另存initial，不替代正式样本。原ReadModel4096-byte门槛不变，大原始回答仍禁止激活UI；该专用夹具只测Renderer预算上限。
+
+本地可执行的首文本/长任务/堆观测已经补齐。真实生产设备/网络、长会话/批准用户观察、原部署追踪与10分钟运维切换SLO仍保留发布门禁，不把本机受控测量当生产SLO。
 
 构建与同机P0.1相比入口gzip102.20→103.38kB（+1.15%），UI594.85→597.66kB（+0.47%）；普通无UI不下载runtime、关render不下载runtime/不回取结果已测。保留大chunk警告。安装包MIT/OpenUI许可已核对；lockfile共10项license缺失、24项MPL-2.0等需按生产分发规则复核，未宣称全树许可清关。
 
@@ -125,7 +132,7 @@ C1不是仅解码器：四个当前格式持久化案例均先接受on-demand、
 4. 如需代码回滚，只使用经验证的C1后端/匹配前端及r1/r2/r3资产，核对identity的SHA256。保留原workspace与数据库，不删除日志/回滚业务数据或V25。新格式启用后不得退到C0。
 5. 使用原requestId/原choice或审批继续，核对业务执行次数和cursor；观察失败率、fallback、结果读取、重复写入及挂起数量。记录开始/结束时间。10分钟目标未做真实部署SLO演练，不能用本机测试时长代替。
 
-P2申请必须补齐：数据治理负责人确认既有历史结果开放语义和范围；正式安全处置/豁免及分发许可、外网字体/安装遥测/原追踪审计；生产目标commit和V20–V25状态；普通浏览器TTFT/持续长任务/内存与目标网络设备复测；接受UI额外往返代价；至少5名批准PC用户≥100轮并观察1工作日，H5单独批准；生产制品配置外置及C1运维切换演练；最后取得P2发布及投放名单审批。未批准前不启用生产按需或扩大灰度。
+P2申请必须补齐：数据治理负责人确认既有历史结果开放语义和范围；正式安全处置/豁免及分发许可、外网字体/安装遥测/原追踪审计；生产目标commit和V20–V25状态；目标网络设备/长会话性能复测（本地浏览器TTFT/长任务/堆已补齐）；接受UI额外往返代价；至少5名批准PC用户≥100轮并观察1工作日，H5单独批准；生产制品配置外置及C1运维切换演练；最后取得P2发布及投放名单审批。未批准前不启用生产按需或扩大灰度。
 
 
 ## Notion同步状态

@@ -837,3 +837,8 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 ### 最终交付身份与跨进程补证
 
 C1完整运行时代码固定于`4aa650305e9deded0895adda6a1408b55ef3d852`，本地JAR SHA256 `DB5E6C8751D20F4EF9192AAFE6B5866A09EF8A950E33A059346FADFD05173553`，前端ZIP `3405BC6AEB9053EC5AB048FCDA3766EAF4FDE27736059333BD3D1C27D9260C41`。已验证JAR实际包含r1/r2/r3且hash匹配manifest。最终另用8个独立Java进程执行4组prepare退出→resume新进程恢复，使用持久化隔离MySQL/原SDK journal，全部通过，记录不同PID与计数，未删源日志。源码、原始证据与identity分别留仓库和本地交付目录。完整T01–T15、token/展示/性能、未测项、依赖门禁及回滚操作见[验收与发布审批材料](../reports/2026-12-08-openui-acceptance.md)。P2仍未授权；Notion最终同步曾发生MCP传输故障，连接恢复后已补同步并逐页读回：C0/C1已完成、主任务和发布材料待验收，生产门禁仍未放行。
+
+
+### 继续收尾：补齐本地浏览器端到端与资源实测
+
+按用户继续未完成工作的要求，新增既有隔离测试服务的受控普通首chunk样例及独立Playwright配置，无产品代码/服务/依赖变化。浏览器从点击发送经过真实REST/Inbox/SessionLog/投影/SSE到首文本可见，inline/on-demand各100轮、3对预热后交错采样，p50为1384.75/1383.71ms，p95为1910.64/1916.37ms，按需p95仅+0.30%，均无UI runtime下载。另用实际Renderer、原组件/CSS/ThemeProvider对500组件/15340-byte完整程序做100次本地更新；冷启动长任务51ms一次，稳态0次>50ms，堆采样49,701,260→43,870,434 bytes（不作长期无泄漏承诺）。两个不同新用例通过，浏览器累计去重74例。原始正文4096-byte限制不变，专用夹具不进入产品。证据与复现配置见验收报告。生产设备/网络/长会话/运维SLO及P2门禁仍未放行。

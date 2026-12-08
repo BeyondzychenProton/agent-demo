@@ -68,6 +68,10 @@ public final class ReadModelTestServer {
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            if (text.startsWith("普通性能样本")) return Flux.range(0, 5).delayElements(Duration.ofMillis(100))
+                    .map(index -> ChatResponse.builder().id("latency-" + text).content(List.of(TextBlock.builder()
+                            .text(index == 0 ? "首段::" + text : index == 4 ? "完成" : "片段").build()))
+                            .finishReason(index == 4 ? "stop" : null).build());
             boolean loader = tools.stream().anyMatch(t -> "load_ui_catalog".equals(t.getName()));
             if (text.contains("OpenUI会议条件验证") && loader) return Flux.just(ChatResponse.builder().id("catalog-request")
                     .content(List.of(ToolUseBlock.builder().id("isolated-catalog-" + UUID.randomUUID()).name("load_ui_catalog")
