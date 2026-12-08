@@ -49,7 +49,7 @@ class ChatSessionsSkillWiringTest {
         var method = ChatSessions.class.getDeclaredMethod("approvalPermissions");
         method.setAccessible(true);
         var rules = (PermissionContextState) method.invoke(null);
-        assertEquals(java.util.Set.of("request_user_choice", "get_current_user", "get_current_time"), rules.getAllowRules().keySet());
+        assertEquals(java.util.Set.of("request_user_choice", "get_current_user", "get_current_time", "load_ui_catalog"), rules.getAllowRules().keySet());
         assertTrue(rules.getAskRules().isEmpty());
     }
 
@@ -62,6 +62,7 @@ class ChatSessionsSkillWiringTest {
             assertInstanceOf(ToolBase.class, agent.getToolkit().getTool("get_current_user"));
             ToolBase clock = assertInstanceOf(ToolBase.class, agent.getToolkit().getTool("get_current_time"));
             assertTrue(clock.isReadOnly());
+            assertTrue(assertInstanceOf(ToolBase.class, agent.getToolkit().getTool("load_ui_catalog")).isReadOnly());
             assertTrue(clock.isConcurrencySafe());
             assertEquals(PermissionBehavior.ALLOW, initialPermissions(agent)
                     .getAllowRules().get("get_current_time").get(0).behavior());

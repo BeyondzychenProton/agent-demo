@@ -237,6 +237,9 @@ public final class ChatSessions implements AutoCloseable {
                 logger.warn("MCP 服务 {} 工具发现失败，会话继续可用：{}", server.id(), error.toString());
             }
         }
+        if (toolkit.getToolNames().contains(com.beyondzy.demo.config.chat.OpenUiPolicy.TOOL_NAME))
+            throw new IllegalStateException("内部UI目录工具名称与已注册工具冲突");
+        toolkit.registerAgentTool(new com.beyondzy.demo.tools.OpenUiCatalogTool());
         boolean mcpToolsMounted = !mcpTools.isEmpty();
         if (!servers.isEmpty() && !mcpToolsMounted) {
             logger.warn("MCP 已配置，但没有挂上工具");
@@ -250,7 +253,7 @@ public final class ChatSessions implements AutoCloseable {
                         .model(model)
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata))
-                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy))
+                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::uiCatalogFacts))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
@@ -310,6 +313,8 @@ public final class ChatSessions implements AutoCloseable {
         var rules = PermissionContextState.builder()
                 .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.NAME, new PermissionRule(
                         com.beyondzy.demo.tools.UserChoiceTools.NAME, null, PermissionBehavior.ALLOW, "用户业务选择"))
+                .addAllowRule(com.beyondzy.demo.config.chat.OpenUiPolicy.TOOL_NAME, new PermissionRule(
+                        com.beyondzy.demo.config.chat.OpenUiPolicy.TOOL_NAME, null, PermissionBehavior.ALLOW, "平台只读界面规范"))
                 .addAllowRule("get_current_user", new PermissionRule(
                         "get_current_user", null, PermissionBehavior.ALLOW, "读取当前登录用户"))
                 .addAllowRule("get_current_time", new PermissionRule(
@@ -600,6 +605,15 @@ public final class ChatSessions implements AutoCloseable {
 
     public HitlService.AnswerReceipt answerAction(String id, String requestId, String decision, String reason, String action) {
         return hitl.answerAction(session(id(id)), requestId, decision, reason, action);
+    }
+
+    private List<io.agentscope.core.session.SessionEvent> uiCatalogFacts(RuntimeContext context) {
+        var recorder = io.agentscope.core.session.SessionRecorder.from(context);
+        if (recorder == null) return List.of();
+        var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
+        var facts = new ArrayList<io.agentscope.core.session.SessionEvent>();
+        log.scan(0, log.head().seq()).forEach(event -> { if (recorder.turnId().equals(event.turnId())) facts.add(event); });
+        return facts;
     }
 
     private List<io.agentscope.core.session.SessionEvent> approvalFacts(RuntimeContext context) {

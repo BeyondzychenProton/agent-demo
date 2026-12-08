@@ -803,3 +803,12 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 - 浏览器66个不同用例通过：原有及新增OpenUI/聊天36、8开关组合+冻结重试9、审批/管理/主题21。关闭渲染的4个组合最初精确文本断言失败，改核对含外围正文的降级文字后8/8通过；runtime请求仍为0。P0.2三类业务的PC/H5展示与4KiB统计保持通过。
 - 构建对比同机P0.1：入口gzip102.20→103.38kB（约+1.15%），UI gzip594.85→597.67kB（约+0.47%）。保留大块警告；这不是首屏延迟实测。生产外部字体/依赖/模型和MySQL门禁仍在后续隔离验证及发布准备中，不提前开放。
 - P0按批准条件技术验收通过，继续P1，无新增业务表/权限/服务或依赖升级。源码/资产/本轮Java diff检查已完成；本地C0提交和构建身份在后续交付索引固定，P2不获授权。
+
+### P1.1：按需执行候选（尚未授予正式C1回滚身份）
+
+- C0固定为`171bff0`；本地构建JAR SHA256 `A39CAA1D99231FB306D8839D0B0246702CE2CE65878A2417BDF3D49F8F60DBCA`，前端ZIP SHA256 `A0AD6F82D6FFCF9E5A303F83A9BC651539C2F9AB37A6F8E050E8DD2EF0909557`，存于`C:/Users/shanH/.codex/tmp/openui-delivery-20261208/c0/`，未上传或部署。含现有本地构建配置，仅用于本地验收，不作为公开下载包。
+- 新load_ui_catalog为固定ToolBase，无参/只读/并发安全，build前注册并检查名称冲突，精确本地ALLOW且callAsync再次核对RuntimeContext与接受策略；非MCP/非Skill。generation-mode默认inline，已接受on-demand的执行不依赖当前接受模式；紧急generation-enabled仍可收紧。
+- 接受时固定format1/r1/hash/bootstrap，manifest与内容按UTF-8/LF校验。当前不可变r1 SHA256 `24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77`。目录或bootstrap不可用安全Markdown，不接受任意资源路径/版本。新请求不再保存全文chat_ui_prompt；旧inline prompt仍按原文恢复。
+- onModelCall仅过滤本工具schema；按真实平台注册调用ID、当前轮次提交结果和摘要识别目录，旧轮次结果只在请求副本压为短收据，混合业务结果/ID/次序/选项不改。原SessionLog保留全文。当前请求最多保留一份完整目录，正常全文一次；恢复/压缩丢失最多补载一次，再丢失关闭本执行UI指导，不提高maxIters、不开放filesystem工具。
+- 本轮真实Harness/Inbox/SessionLog与隔离H2：定向16/16通过（OpenUiCatalog4、OpenUiPolicy4、OpenUiTurn3、SkillWiring2、ToolResultResolver3），无失败/跳过。覆盖普通问答零全文、一次自主加载、下轮历史压缩、并发两调用仅一份全文、非声明/旧inline隐藏schema、内部零业务审批、真实Web副本摘要及保留源日志、名称冲突拒绝。原装配测试因精确本地允许集新增内部工具而失败，已更新断言并保持无MCP wildcard。
+- 证据`ag-ui/openui-p11-{catalog,final,wiring}.log`与Surefire。当前只是C1候选，下一步P1.2必须关闭实例、切回inline、用固定新格式记录真正恢复，以及原生压缩/缺失资产/紧急开关验证；未以本阶段编译或解码测试宣称正式回滚目标成立。

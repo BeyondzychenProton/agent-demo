@@ -34,9 +34,10 @@ class OpenUiPolicyTest {
             assertFalse(caps.containsKey("users")); assertFalse(caps.containsKey("specification"));
         }
     }
-    @Test void c0DoesNotAcceptNewOnDemandAndUnknownVersionStillRejects() {
+    @Test void onDemandPinsFormatWhileDefaultsStayInlineAndUnknownVersionRejects() {
         var policy = new OpenUiPolicy(true, OpenUiGenerationMode.ON_DEMAND, true, true, true, true, Set.of("1"), "c0");
-        assertEquals("disabled", ((Map<?, ?>) policy.metadata("1", OpenUiTurnMiddleware.VERSION, "web-pc").get(OpenUiPolicy.POLICY_KEY)).get("mode"));
+        assertEquals("on-demand", ((Map<?, ?>) policy.metadata("1", OpenUiTurnMiddleware.VERSION, "web-pc").get(OpenUiPolicy.POLICY_KEY)).get("mode"));
+        assertFalse(policy.metadata("1", OpenUiTurnMiddleware.VERSION, "web-pc").containsKey(OpenUiTurnMiddleware.PROMPT_KEY));
         assertThrows(IllegalArgumentException.class, () -> policy.metadata("1", "unknown", "web-pc"));
         assertTrue(policy.metadata("1", null, "web-pc").isEmpty());
     }
