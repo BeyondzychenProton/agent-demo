@@ -41,7 +41,7 @@ test("会议迁移到原生 Form：字段草稿、校验、重复提交及可见
   await page.goto("/");
   await expect(page.getByRole("form")).toBeVisible();
   const subject = page.getByLabel(/^会议主题/);
-  await subject.fill("通用会议草稿"); await page.reload(); await expect(subject).toHaveValue("通用会议草稿");
+  await subject.fill("通用会议草稿"); await page.reload(); await expect(subject).toHaveValue("受控讨论");
   await subject.fill(""); await page.getByRole("button", { name: "查询可用时间与会议室" }).click();
   expect(f.sent).toHaveLength(0);
   await subject.fill("通用会议条件");
@@ -53,6 +53,15 @@ test("会议迁移到原生 Form：字段草稿、校验、重复提交及可见
   expect(f.sent[0].message).toContain('"subject": "通用会议条件"');
   expect(f.sent[0].message).toContain("不直接创建会议");
   await expect(page.getByRole("button", { name: "查询可用时间与会议室" })).toBeDisabled();
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui."))) {
+      const record = JSON.parse(sessionStorage.getItem(key)!);
+      sessionStorage.setItem(key, JSON.stringify({ ...record, format: 2, state: { conditions: { subject: { value: "SynthPass_7z!" } } } }));
+    }
+  });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "查询可用时间与会议室" })).toBeDisabled();
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui.")).map(k => sessionStorage.getItem(k)).join(""))).not.toContain("SynthPass_7z!");
 });
 
 test("采购测算只更新本地状态，显式继续才提交 context", async ({ page }) => {
@@ -122,7 +131,7 @@ test("通用表单流式完成保留节点，H5 和深色主题可用", async ({
   const input = page.getByLabel(/^工单关键词/);
   await expect(input).toBeDisabled(); await input.evaluate(element => element.setAttribute("data-probe", "same"));
   f.set([final]); release(); await expect(input).toBeEnabled(); await expect(input).toHaveAttribute("data-probe", "same");
-  await input.fill("H5 工单草稿"); await page.reload(); await expect(input).toHaveValue("H5 工单草稿");
+  await input.fill("H5 工单草稿"); await page.reload(); await expect(input).toHaveValue("");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/openui-shared-mobile.png", fullPage: true });
@@ -231,12 +240,12 @@ test("同源结果去重与两并发四来源预算", async ({ page }) => {
   await expect(page.getByRole("region", { name: "工具结果" })).toHaveCount(5);
   expect(reads.sort()).toEqual(["a", "b", "c", "d"]); expect(max).toBeLessThanOrEqual(2);
 });
-test("草稿只持久化普通字段和摘要，人员和本地状态不落盘", async ({ page }) => {
+test("无可信字段契约时普通草稿与人员均不落盘", async ({ page }) => {
   await fixture(page, [answer(meeting)]); await page.goto("/");
   await page.getByLabel(/^会议主题/).fill("可持久化普通规划");
   await page.getByLabel(/^参会人姓名/).fill("敏感参会人资料");
   const stored = await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui.")).map(k => sessionStorage.getItem(k)).join(""));
-  expect(stored).toContain("可持久化普通规划"); expect(stored).not.toContain("敏感参会人资料");
+  expect(stored).not.toContain("可持久化普通规划"); expect(stored).not.toContain("敏感参会人资料");
   expect(stored).not.toContain("root ="); expect(stored).not.toContain("participants"); expect(stored).not.toContain("$qty");
 });
 
@@ -280,4 +289,15 @@ test("协商变化后原requestId重试仍冻结第一次UI声明", async ({ pag
   await expect(page.locator("[data-openui-block]")).toHaveCount(0);
   await page.getByRole("button", { name: "重试同一请求", exact: true }).click();
   await expect.poll(() => f.sent.length).toBe(2); expect(f.sent[0]).toEqual(f.sent[1]); expect(f.sent[0].ui_channel).toBe("web-pc");
+});
+
+for (const field of ["keyword", "subject"]) test(`合法表单通用字段${field}承载口令与邮箱仍仅内存`, async ({ page }) => {
+  const program = tickets.replaceAll("工单关键词", "内部访问口令").replace('Input("keyword"', `Input("${field}"`);
+  await fixture(page, [answer(program)]); await page.goto("/");
+  const input = page.getByLabel("内部访问口令");
+  for (const value of ["SynthPass_7z!", "person@example.test"]) {
+    await input.fill(value); await expect(input).toHaveValue(value);
+    await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui.")).map(k => sessionStorage.getItem(k)).join(""))).not.toContain(value);
+  }
+  await page.reload(); await expect(input).toHaveValue("");
 });

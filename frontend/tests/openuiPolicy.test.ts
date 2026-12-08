@@ -56,7 +56,7 @@ test("untrusted and expired drafts cannot restore state bindings or sensitive fi
     const key = draftKey("u", "t", "m", 0), source = 'root=TextContent("x")';
     writeDraft(key, { source, state: { $qty: "polluted", conditions: { subject: { value: "普通规划" }, participants: { value: "人员资料" }, secret: { value: "secret" } } } });
     assert.equal(readDraft(key, source).state.$qty, undefined);
-    const raw = storage.getItem(key); assert.ok(raw.includes("普通规划")); assert.ok(!/人员资料|root=|polluted|secret/.test(raw));
+    const raw = storage.getItem(key); assert.ok(!raw.includes("普通规划")); assert.ok(!/人员资料|root=|polluted|secret/.test(raw));
     const expired = draftKey("u", "t", "other", 0);
     storage.setItem(expired, JSON.stringify({ ...JSON.parse(raw), expires: 0 }));
     assert.deepEqual(readDraft(expired, source).state, {});

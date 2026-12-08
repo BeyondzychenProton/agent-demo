@@ -4,6 +4,7 @@ type Group = { thread: string; expires: number; calls: Set<string>; cache: Map<s
   controllers: Set<AbortController>; running: number; queue: (() => void)[]; bytes: number; disposed: boolean };
 const groups = new Map<string, Group>();
 function group(key: string, thread: string): Group {
+  for (const [id, value] of groups) if (value.expires <= Date.now()) { dispose(value); groups.delete(id); }
   const prior = groups.get(key);
   if (prior && prior.expires > Date.now() && !prior.disposed) return prior;
   if (prior) dispose(prior);
@@ -25,27 +26,39 @@ export function readResult(key: string, thread: string, call: string, fetcher: (
       if (g.disposed) { reject(new Error("cancelled")); return; }
       g.running++;
       const controller = new AbortController(); g.controllers.add(controller);
+      let bytes = 0, cached = false;
+      let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+      const abort = () => { void reader?.cancel().catch(() => {}); };
+      controller.signal.addEventListener("abort", abort);
       try {
         const response = await fetcher(controller.signal);
         if (!response.ok || !response.body) throw new Error("来源不可用");
-        const reader = response.body.getReader(), decoder = new TextDecoder(); let bytes = 0, text = "";
+        reader = response.body.getReader();
+        const decoder = new TextDecoder(); let text = "";
+        if (g.disposed) throw new Error("cancelled");
         while (true) {
           const { done, value } = await reader.read(); if (done) break;
-          bytes += value.byteLength;
-          if (bytes > 2_097_152 || [...groups.values()].reduce((n, value) => n + value.bytes, 0) + bytes > 2_097_152) { await reader.cancel(); throw new Error("结果过大"); }
+          if (g.disposed) throw new Error("cancelled");
+          // Reserve each chunk synchronously across all groups, including in-flight reads.
+          if ([...groups.values()].reduce((n, value) => n + value.bytes, 0) + value.byteLength > 2_097_152) throw new Error("结果过大");
+          bytes += value.byteLength; g.bytes += value.byteLength;
           text += decoder.decode(value, { stream: true });
         }
         text += decoder.decode();
         if (g.disposed) throw new Error("cancelled");
-        g.bytes += bytes; resolve(JSON.parse(text));
+        const result = JSON.parse(text); cached = true; resolve(result);
       } catch (error) { reject(error); }
-      finally { g.controllers.delete(controller); g.running--; g.queue.shift()?.(); }
+      finally {
+        if (!cached) { if (!g.disposed) g.bytes -= bytes; abort(); }
+        controller.signal.removeEventListener("abort", abort);
+        reader?.releaseLock(); g.controllers.delete(controller); g.running--; g.queue.shift()?.();
+      }
     };
     if (g.running < 2) void run(); else g.queue.push(() => void run());
   });
   g.cache.set(call, task); return task;
 }
-function dispose(g: Group) { g.disposed = true; g.controllers.forEach(c => c.abort()); g.queue.splice(0).forEach(run => run()); }
+function dispose(g: Group) { g.disposed = true; g.bytes = 0; g.controllers.forEach(c => c.abort()); g.queue.splice(0).forEach(run => run()); }
 export function clearResultReads(thread?: string) {
   for (const [key, g] of groups) if (!thread || thread === g.thread) { dispose(g); groups.delete(key); }
 }

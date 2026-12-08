@@ -30,7 +30,7 @@ async function fixture(page: Page, initial: ViewItem[]) {
 }
 async function open(page: Page) { await page.goto("/"); await expect(page.locator('form[aria-label="会议条件表单"]')).toBeVisible({ timeout: 15000 }); }
 
-test("流式追加保留组件身份，生成中禁止提交，离屏与刷新恢复填写内容", async ({ page }) => {
+test("流式追加保留组件身份，生成中禁止提交，离屏保留草稿且刷新只恢复默认值", async ({ page }) => {
   const partial = answer(reply().slice(0, -3), true);
   const older: ViewItem[] = Array.from({ length: 35 }, (_, index) => ({ itemId: `old-${index}`, orderKey: index,
     contentVersion: 1, details: {}, item: { kind: "message", messageId: `old-${index}`, turnId: `old-${index}`, runId: "old", role: "user", text: `早期消息 ${index} ${"历史内容。".repeat(35)}` } }));
@@ -54,7 +54,7 @@ test("流式追加保留组件身份，生成中禁止提交，离屏与刷新�
   await expect(subject).toHaveCount(0);
   await transcript.evaluate(element => { element.scrollTop = element.scrollHeight; element.dispatchEvent(new Event("scroll")); });
   await expect(subject).toHaveValue("尚未失焦的草稿");
-  await page.reload(); await expect(subject).toHaveValue("尚未失焦的草稿");
+  await page.reload(); await expect(subject).toHaveValue("项目讨论");
   await page.setViewportSize({ width: 390, height: 844 });
   await subject.scrollIntoViewIfNeeded();
   await expect(subject).toBeVisible();
@@ -149,7 +149,7 @@ test("H5 与桌面深色模式可填写表单，存储受限不影响登录", as
   await page.goto("/?view=h5");
   await expect(page.getByRole("form", { name: "会议条件表单" })).toBeVisible();
   await page.getByLabel("会议主题", { exact: true }).fill("H5草稿");
-  await page.reload(); await expect(page.getByLabel("会议主题", { exact: true })).toHaveValue("H5草稿");
+  await page.reload(); await expect(page.getByLabel("会议主题", { exact: true })).toHaveValue("项目讨论");
   await page.goto("/");
   await page.evaluate(() => {
     document.documentElement.dataset.userTheme = "dark";
