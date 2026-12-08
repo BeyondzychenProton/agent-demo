@@ -106,10 +106,29 @@ public class ChatShareServiceImpl implements ChatShareService {
         StringBuilder body = new StringBuilder();
         for (var message : value.messages()) body.append("<article class=\"").append(message.role()).append("\"><h2>")
                 .append("user".equals(message.role()) ? "提问" : "海豚").append("</h2>")
-                .append(renderer.render(markdown.parse(message.text()))).append("</article>");
+                .append(renderSharedMessage(message.text(), "assistant".equals(message.role()))).append("</article>");
         return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
                 + "<title>" + HtmlUtils.htmlEscape(value.title()) + " · 海豚分享</title><style>body{margin:0;background:#f7f9fc;color:#283347;font:16px/1.8 system-ui,sans-serif}main{max-width:896px;margin:40px auto;padding:0 24px}header{margin-bottom:32px}h1{font-size:26px}h2{font-size:14px;color:#4968f4}small{color:#718098}article{background:white;border:1px solid #e1e7f0;border-radius:12px;padding:18px 24px;margin:16px 0;overflow-wrap:anywhere}article.user{background:#eef2ff}pre{overflow:auto;padding:12px;background:#f2f5fb}img{display:none}a{color:#4968f4}</style></head><body><main><header><small>海豚 · 只读对话快照</small><h1>"
                 + HtmlUtils.htmlEscape(value.title()) + "</h1><small>分享时间：" + HtmlUtils.htmlEscape(row.getGmtModified().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")))
                 + " · 后续对话不会自动追加</small></header>" + body + "</main></body></html>";
+    }
+
+    /** 公开快照保留文字摘要，活动 UI 代码块不进入分享页面。 */
+    private String renderSharedMessage(String text, boolean assistant) {
+        var document = markdown.parse(text);
+        if (assistant) {
+            var blocks = new java.util.ArrayList<org.commonmark.node.FencedCodeBlock>();
+            document.accept(new org.commonmark.node.AbstractVisitor() {
+                @Override public void visit(org.commonmark.node.FencedCodeBlock block) {
+                    if ("openui-lang".equals(block.getInfo().strip().split("\\s+", 2)[0])) blocks.add(block);
+                }
+            });
+            for (var block : blocks) {
+                var notice = new org.commonmark.node.Paragraph();
+                notice.appendChild(new org.commonmark.node.Text("交互表单仅可在原会话中使用；请参考本页文字摘要。"));
+                block.insertBefore(notice); block.unlink();
+            }
+        }
+        return renderer.render(document);
     }
 }

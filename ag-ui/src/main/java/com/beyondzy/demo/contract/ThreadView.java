@@ -48,7 +48,15 @@ public final class ThreadView {
             String commandId,
             String continuationRunId,
             boolean canRespond,
-            String unavailableReason) {
+            String unavailableReason,
+            ApprovalPresentation presentation,
+            String outcomeLabel) {
+        public HitlBlock(String requestId, String askPrompt, Object payload, String decision, String decideAt,
+                String auditRef, String interactionStatus, String reason, String commandId, String continuationRunId,
+                boolean canRespond, String unavailableReason) {
+            this(requestId, askPrompt, payload, decision, decideAt, auditRef, interactionStatus, reason, commandId,
+                    continuationRunId, canRespond, unavailableReason, null, null);
+        }
         /** 兼容旧事件投影，完整状态以联合查询为准。 */
         public HitlBlock(String id, String prompt, Object payload, String decision, String at, String audit) {
             this(id, prompt, payload, decision, at, audit, "pending", null, null, null, false, "正在核对交互状态");

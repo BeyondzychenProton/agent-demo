@@ -10,7 +10,9 @@ import { ApprovalBar } from "@/components/ApprovalBar";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { WindowedTranscript } from "@/components/WindowedTranscript";
 import { THREAD_AGENT_ID } from "@/copilot/constants";
-import { getThreadStore, useThreadView } from "@/readmodel/threadStore";
+import { useThreadView } from "@/readmodel/threadStore";
+import { submitMessage } from "@/readmodel/submitMessage";
+import { OpenUiTheme, OpenUiUser } from "@/components/openui/scope";
 import "./h5.css";
 import { ChatComposer, type ChatSkill } from "@/components/chat/ChatComposer";
 import "./chat.css";
@@ -90,7 +92,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
             <button type="button" onClick={newH5Thread} disabled={!threadId}>新对话</button>
           </nav>
         </header>
-        {threadId ? <ChatBody key={threadId} threadId={threadId} h5 /> : (
+        {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} h5 /></OpenUiUser.Provider> : (
           <p className="m-auto text-sm text-muted-foreground" role="status">正在初始化会话…</p>
         )}
       </section>
@@ -127,7 +129,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}
             </header>
-            <ChatBody key={threadId} threadId={threadId} />
+            <OpenUiTheme.Provider value={theme}><OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} /></OpenUiUser.Provider></OpenUiTheme.Provider>
           </section>
         ) : (
           <div className="relative flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -176,7 +178,6 @@ function ChatInput({ threadId, text, setText, h5 }: {
   threadId: string; text: string; setText: (text: string) => void; h5: boolean;
 }) {
   const view = useThreadView(threadId);
-  const store = getThreadStore(threadId);
   const submission = view.submission;
   const [selectedSkill, setSelectedSkill] = useState<ChatSkill>();
   useEffect(() => {
@@ -186,40 +187,13 @@ function ChatInput({ threadId, text, setText, h5 }: {
     }
   }, [submission?.requestId, submission?.phase]);
   const send = async (message: string, retry = false) => {
-    if (!message.trim()) return;
-    const command = retry ? store.retrySubmission() : store.beginSubmission(message, selectedSkill);
-    if (!command) return;
-    setText(""); setSelectedSkill(undefined);
-    try {
-      const response = await apiFetch(`/api/sessions/${encodeURIComponent(threadId)}/turns`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill }),
-        signal: AbortSignal.timeout(15000),
-      });
-      if (response.status === 400 || response.status === 409) {
-        store.rejected(command.requestId, "消息未被接收，请修改后重新发送"); setText(command.text);
-        setSelectedSkill(command.selectedSkill ? { ...command.selectedSkill, description: "" } : undefined); return;
-      }
-      if (!response.ok) throw new Error("尚未确认任务接收结果，请使用同一请求重试");
-      const receipt = await response.json() as { commandId?: string; turnId?: string };
-      if (!receipt.commandId || !receipt.turnId) throw new Error("提交回执不完整，请使用同一请求确认结果");
-      store.accepted(command.requestId, receipt.commandId, receipt.turnId);
-      sessionStorage.setItem("session-chat.active-thread", threadId);
-      window.dispatchEvent(new Event("thread-catalog-changed"));
-      if (store.state.error) void store.reload();
-      else void store.refresh();
-    } catch (error) {
-      store.uncertain(command.requestId, error instanceof Error ? error.message : "接收结果待确认");
-    }
+    await submitMessage(threadId, message, { retry, selectedSkill, onStarted: () => { setText(""); setSelectedSkill(undefined); } });
   };
   const notice = submission?.phase === "uncertain" || submission?.phase === "rejected" ? submission.error
-    : submission?.phase === "sending" ? "正在提交…"
-    : submission?.phase === "accepted" ? "任务已接收，正在等待回复…"
-    : view.status?.pendingCount ? "请先处理待确认的操作"
-    : view.submissionBlocked ? "正在处理当前会话，请稍候…" : "";
+    : "";
   return (
     <div data-copilotkit className="w-full min-w-0 pt-1">
-      {notice && <p role="status" className="mb-2 text-xs text-amber-700">{notice}</p>}
+      {notice && <p role="status" className="mb-2 text-xs text-muted-foreground">{notice}</p>}
       {submission?.phase === "uncertain" && (
         <button onClick={() => void send(submission.text, true)} className="mb-2 text-xs underline">
           重试同一请求

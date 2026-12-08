@@ -110,7 +110,7 @@ public final class HitlService {
                         warning = "答复处理曾中断，需要核对执行事实";
                     }
                     h = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(),
-                            h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning);
+                            h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning, h.presentation(), h.outcomeLabel());
                     adjusted.put(id, new Interaction(i.requestId(), i.turnId(), i.call(), h));
                 });
                 return Collections.unmodifiableMap(adjusted);
@@ -183,7 +183,8 @@ public final class HitlService {
             if (cancelled.contains(request.turnId())) state = "cancelled";
             boolean canRespond = state.equals("pending");
             // 审批摘要只使用请求产生之前的查询事实，后续取消结果或空列表不能改写已审批的内容。
-            Object payload = MeetingApprovalSummary.payload(call, request.turnId(), facts.stream().filter(f -> f.seq() < request.seq()).toList());
+            Object payload = call.getMetadata().containsKey(com.beyondzy.demo.contract.ApprovalPresentation.METADATA_VERSION_KEY)
+                    ? call.getInput() : MeetingApprovalSummary.payload(call, request.turnId(), facts.stream().filter(f -> f.seq() < request.seq()).toList());
             String prompt = "请确认是否执行：" + call.getName();
             if (choice) {
                 var data = new LinkedHashMap<String, Object>(call.getInput());
@@ -195,7 +196,8 @@ public final class HitlService {
                     value, resolution == null ? null : Instant.ofEpochMilli(resolution.occurredAt()).toString(),
                     request.eventId(), state, reason, command == null ? null : command.id(),
                     command == null ? null : commandRuns.get(command.id()), canRespond,
-                    canRespond ? null : state.equals("cancelled") ? "任务已取消" : "该请求已有处理记录，请查看当前状态");
+                    canRespond ? null : state.equals("cancelled") ? "任务已取消" : "该请求已有处理记录，请查看当前状态",
+                    choice ? null : ApprovalPresentations.read(call, request.turnId(), facts.stream().filter(f -> f.seq() < request.seq()).toList()), null);
             result.put(id, new Interaction(id, request.turnId(), call, hitl));
         }
         return Collections.unmodifiableMap(result);
@@ -227,7 +229,7 @@ public final class HitlService {
                 warning = "答复处理曾中断，需要核对执行事实";
             }
             var adjusted = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(),
-                    h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning);
+                    h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning, h.presentation(), h.outcomeLabel());
             result.put(id, new Interaction(id, interaction.turnId(), interaction.call(), adjusted));
         });
         return Collections.unmodifiableMap(result);
@@ -275,6 +277,8 @@ public final class HitlService {
                 if (h.commandId() == null) throw new IllegalStateException("已有处理结果，请查询审批记录");
                 return receipt(false, requestId, session.task(h.commandId()));
             }
+            if (decision.equals("approve") && h.presentation() != null && h.presentation().approvalBlocked())
+                throw new IllegalStateException("关键资料不足或审批快照不可读，请补齐后重新申请");
             var answer = new SessionAnswer.Approval(decision.equals("approve"), normalized);
             try {
                 return receipt(true, requestId, session.respond(requestId, answer));
@@ -289,6 +293,20 @@ public final class HitlService {
      */
     private static AnswerReceipt receipt(boolean created, String id, AgentSession.Task task) {
         return new AnswerReceipt(created, id, task.commandId(), task.turnId(), task.runId(), task.status());
+    }
+
+    /** 新客户端提交固定动作，原因由原快照决定，不能注入新的执行参数或续办指令。 */
+    public AnswerReceipt answerAction(AgentSession session, String requestId, String decision, String reason, String action) {
+        if (action == null) return answer(session, requestId, decision, reason);
+        return coordinated(session.sessionId(), () -> {
+            var current = interactions(session).get(requestId);
+            if (current == null || current.hitl().presentation() == null) throw new IllegalArgumentException("未找到可处理的工具审批");
+            var selected = current.hitl().presentation().actions().stream().filter(a -> a.id().equals(action)).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("审批动作无效"));
+            if (!selected.decision().equals(decision) || reason != null && !reason.isBlank() && !reason.equals(selected.reason()))
+                throw new IllegalArgumentException("审批动作与决定不一致");
+            return answer(session, requestId, selected.decision(), selected.reason());
+        });
     }
 
     private static boolean isChoice(SessionEvent event) {
@@ -388,6 +406,9 @@ public final class HitlService {
                     ? "interrupted" : h.interactionStatus().equals("pending") || h.interactionStatus().equals("processing")
                     ? "suspended" : h.interactionStatus().equals("selected") ? "completed" : card.status();
             String endedAt = h.interactionStatus().equals("selected") ? h.decideAt() : card.endedAt();
+            h = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(), h.decideAt(), h.auditRef(),
+                    h.interactionStatus(), h.reason(), h.commandId(), h.continuationRunId(), h.canRespond(), h.unavailableReason(),
+                    h.presentation(), ApprovalPresentations.outcome(h.presentation(), card.result()));
             return (ThreadView.ChatItem) new ThreadView.ToolCardViewModel(card.kind(), card.toolCallId(), card.turnId(),
                     card.runId(), card.name(), card.displayTitle(), status, card.arguments(), card.result(), card.error(),
                     card.progress(), card.diffStats(), card.evictionRef(), h, card.startedAt(), endedAt, card.durationMs());

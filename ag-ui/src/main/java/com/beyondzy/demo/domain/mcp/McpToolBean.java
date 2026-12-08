@@ -29,6 +29,8 @@ public class McpToolBean extends BaseAuditBean {
     private Integer writeFlag;
     @Schema(description = "调用审批策略：ASK 需要审批，AUTO 无需审批")
     private String approvalPolicy;
+    @Schema(description = "本地审批展示配置，远端目录同步不覆盖")
+    private String approvalDisplayJson;
     @Schema(description = "工具名、说明、输入结构和读写标记规范化后的 SHA-256 十六进制摘要")
     private String definitionHash;
     @Schema(description = "工具独立开关：1 开放，0 关闭")

@@ -90,6 +90,17 @@ public class McpAdminController {
     @Operation(summary = "分页查询操作记录")
     public Mono<Map<String,Object>> history(@PathVariable long id,@RequestParam(defaultValue="1") int page,
             @RequestParam(defaultValue="20") int size) { return admin(a->management.history(id,page,size)); }
+
+    @PutMapping("/{id}/tools/{toolId}/approval-display")
+    @Operation(summary = "修改工具审批展示配置")
+    public Mono<Map<String,Object>> approvalDisplay(@PathVariable long id,@PathVariable long toolId,@RequestBody Map<String,Object> body) {
+        return admin(a->{
+            fields(body,Set.of("approvalDisplay","expectedVersion"));
+            if (!body.containsKey("approvalDisplay")) invalid();
+            return management.approvalDisplay(id,toolId,body.get("approvalDisplay"),version(body),a);
+        });
+    }
+
     private static void fields(Map<String,Object> body,Set<String> allowed) {
         if(!allowed.containsAll(body.keySet())) invalid();
     }

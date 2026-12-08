@@ -10,7 +10,7 @@ type Form = { displayName: string; description: string; ownerName: string };
 type Toggle = { service: McpService; tool?: McpTool };
 const formOf = (s: McpService): Form => ({ displayName: s.displayName, description: s.description || "", ownerName: s.ownerName || "" });
 const errorText = (e: unknown) => e instanceof Error ? e.message : "操作失败，请重试";
-const actionNames: Record<string, string> = { METADATA_UPDATED: "修改服务信息", SERVICE_STATUS_CHANGED: "调整服务启停", TOOL_STATUS_CHANGED: "调整工具开放", TOOL_APPROVAL_POLICY_CHANGED: "调整调用审批", CONNECTION_VERIFIED: "验证连接", CATALOG_SYNCED: "启动发现" };
+const actionNames: Record<string, string> = { TOOL_APPROVAL_DISPLAY_CHANGED: "调整审批展示", METADATA_UPDATED: "修改服务信息", SERVICE_STATUS_CHANGED: "调整服务启停", TOOL_STATUS_CHANGED: "调整工具开放", TOOL_APPROVAL_POLICY_CHANGED: "调整调用审批", CONNECTION_VERIFIED: "验证连接", CATALOG_SYNCED: "启动发现" };
 const resultNames: Record<string, string> = { SUCCESS: "成功", FAILED: "失败", SUPERSEDED: "已被新检测取代" };
 export function McpManagement() {
   const [list, setList] = useState<McpList>({ items: [], total: 0, page: 1, size: 20, counts: { all: 0, enabled: 0, disabled: 0 } });

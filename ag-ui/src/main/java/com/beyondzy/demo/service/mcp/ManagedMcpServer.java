@@ -37,6 +37,10 @@ public final class ManagedMcpServer implements McpServer {
         return delegate.id();
     }
 
+    @Override public com.beyondzy.demo.contract.ApprovalPresentation.Settings approvalDisplay(String name) {
+        return management.approvalDisplay(id(), name);
+    }
+
     @Override public String describeTool(McpToolDefinition tool) { return delegate.describeTool(tool); }
     @Override public String resultNotice(String toolName, boolean success, boolean write) {
         return delegate.resultNotice(toolName, success, write);

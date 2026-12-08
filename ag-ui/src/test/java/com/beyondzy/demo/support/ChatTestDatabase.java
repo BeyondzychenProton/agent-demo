@@ -105,8 +105,13 @@ public final class ChatTestDatabase implements AutoCloseable {
     }
 
     public ChatSessions sessionsWithDirectory(Path workspace, Model model) {
+        return sessionsWithDirectory(workspace, model, List.of());
+    }
+
+    public ChatSessions sessionsWithDirectory(Path workspace, Model model, List<McpServer> additional) {
+        var servers = new java.util.ArrayList<McpServer>(); servers.add(noteTool(workspace)); servers.addAll(additional);
         return new ChatSessions(workspace, model, new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),
-                "1", display, readModels, agentSessions, List.of(noteTool(workspace)));
+                "1", display, readModels, agentSessions, servers);
     }
 
     private static McpServer noteTool(Path workspace) {

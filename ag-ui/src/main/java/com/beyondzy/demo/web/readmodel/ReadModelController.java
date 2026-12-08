@@ -82,6 +82,17 @@ public final class ReadModelController {
         });
     }
 
+    @GetMapping("/{id}/tool-results/{toolCallId}")
+    @Operation(summary = "读取回答引用的原始工具结果")
+    public Mono<String> toolResult(@PathVariable String id, @PathVariable String toolCallId, @RequestParam String answerId) {
+        return AuthRequests.call(() -> {
+            sessions.assertAccessible(id);
+            projection.watch(id);
+            projection.sync(id);
+            return ReadModelStore.json(com.beyondzy.demo.readmodel.ToolResultResolver.resolve(projection.store(), id, answerId, toolCallId));
+        });
+    }
+
     @GetMapping(value = "/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "订阅读模型增量")
     public Flux<ServerSentEvent<String>> events(@PathVariable String id, @RequestParam String after,

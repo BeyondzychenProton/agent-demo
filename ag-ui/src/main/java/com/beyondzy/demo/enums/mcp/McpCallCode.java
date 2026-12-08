@@ -17,6 +17,8 @@ public enum McpCallCode {
     INVALID_ARGUMENT("调用参数不合法"),
     @Schema(description = "工具审批策略不合法")
     INVALID_APPROVAL_POLICY("工具审批策略不合法"),
+    @Schema(description = "工具审批展示配置不合法")
+    INVALID_APPROVAL_DISPLAY("工具审批展示配置不合法"),
     @Schema(description = "工具目录无效")
     INVALID_CATALOG("工具目录无效"),
     @Schema(description = "工具返回错误")

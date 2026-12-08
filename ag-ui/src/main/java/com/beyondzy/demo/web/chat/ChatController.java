@@ -82,7 +82,7 @@ public class ChatController {
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
-        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill()));
+        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(), body.ui_version()));
     }
 
     @GetMapping("/chat/skills")
@@ -216,7 +216,7 @@ public class ChatController {
     public Mono<ResponseEntity<String>> answer(@PathVariable String id,
             @PathVariable String requestId, @RequestBody ApprovalAnswerRequest body) {
         return AuthRequests.call(() -> {
-            var receipt = sessions.answer(id, requestId, body.decision(), body.reason());
+            var receipt = sessions.answerAction(id, requestId, body.decision(), body.reason(), body.action());
             return ResponseEntity.status(receipt.created() ? 202 : 200)
                     .body(JsonUtils.getJsonCodec().toJson(receipt));
         }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));

@@ -236,6 +236,7 @@ public final class ChatSessions implements AutoCloseable {
                         .model(model)
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata))
+                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
@@ -273,6 +274,7 @@ public final class ChatSessions implements AutoCloseable {
                 }
             }
         }
+        agentBuilder.middleware(new com.beyondzy.demo.config.chat.ApprovalPresentationMiddleware(mcpTools, this::approvalFacts));
         agent = agentBuilder.build();
         // 工具在 build 前装入 Toolkit，由 Harness 复制进运行时注册表；本轮不在运行中刷新或切换。
         mcpToolNames = mcpTools.stream().map(McpBoundTool::getName).toList();
@@ -582,6 +584,20 @@ public final class ChatSessions implements AutoCloseable {
         return hitl.answer(session(id(id)), requestId, decision, reason);
     }
 
+    public HitlService.AnswerReceipt answerAction(String id, String requestId, String decision, String reason, String action) {
+        return hitl.answerAction(session(id(id)), requestId, decision, reason, action);
+    }
+
+    private List<io.agentscope.core.session.SessionEvent> approvalFacts(RuntimeContext context) {
+        var recorder = io.agentscope.core.session.SessionRecorder.from(context);
+        // 由当前 writer 提交先前查询事实，禁止另行申请日志租约。
+        recorder.flushNow();
+        var log = store.open(new io.agentscope.core.session.SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
+        var facts = new ArrayList<io.agentscope.core.session.SessionEvent>();
+        log.scan(0, log.head().seq()).forEach(event -> { if (recorder.turnId().equals(event.turnId())) facts.add(event); });
+        return facts;
+    }
+
     public HitlService.AnswerReceipt choose(String id, String requestId, String optionId) {
         return hitl.choose(session(id), requestId, optionId);
     }
@@ -752,13 +768,17 @@ public final class ChatSessions implements AutoCloseable {
 
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
                                                  com.beyondzy.demo.contract.SelectedChatSkill selected) {
+        return submit(session, requestId, text, selected, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+                                                 com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
         assertAccessible(checked);
         if (rewriting.contains(activeUserId() + ":" + checked)) throw new IllegalStateException("正在重写回答，请稍候");
         claim(checked);
-        if (chatSkills == null && selected == null) return session(checked).submit(request, text);
         // 轮次内容身份随官方 Inbox 的接收命令持久化，重启或审批恢复无需重新选择版本。
         // 同 requestId 必须复用原快照，否则一次管理员更新会破坏框架的输入幂等校验。
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -771,8 +791,7 @@ public final class ChatSessions implements AutoCloseable {
         }
         if (accepted != null) {
             accepted.messages().stream().map(Msg::getMetadata)
-                    .filter(m -> m.containsKey(VersionedSkillRepository.TURN_PINS)).findFirst()
-                    .ifPresent(m -> metadata.put(VersionedSkillRepository.TURN_PINS, m.get(VersionedSkillRepository.TURN_PINS)));
+                    .findFirst().ifPresent(metadata::putAll);
         } else if (chatSkills != null) {
             var snapshot = chatSkills.capture(AGENT, activeUserId());
             if (selected != null && snapshot.skills().stream().noneMatch(skill -> skill.getName().equals(selected.name())
@@ -782,6 +801,7 @@ public final class ChatSessions implements AutoCloseable {
         } else if (selected != null) {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
+        if (accepted == null) metadata.putAll(com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.metadata(uiVersion));
         if (selected != null) {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());
@@ -810,6 +830,20 @@ public final class ChatSessions implements AutoCloseable {
                 // 旧日志没有足够信息证明使用的是哪份内容，不静默切到最新绑定继续写操作。
                 return metadata.orElse(Map.of(VersionedSkillRepository.UNPINNED_TURN, true));
             }
+        }
+        return Map.of();
+    }
+
+    /** 恢复同轮执行时读取已接收输入中的 UI 目录，不改用当前页面或升级后的目录。 */
+    private Map<String, Object> turnUiMetadata(RuntimeContext context) {
+        var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
+        var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
+        if (turn == null) return Map.of();
+        for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
+            if (!event.type().equals("inbox/accepted")) continue;
+            var command = event.payload(SessionInbox.Command.class);
+            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId()))
+                return command.messages().stream().map(Msg::getMetadata).findFirst().orElse(Map.of());
         }
         return Map.of();
     }

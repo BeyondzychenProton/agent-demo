@@ -44,7 +44,7 @@ public final class ReadModelTestServer {
         @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database) throws Exception {
             Path workspace = System.getProperty("demo.test.workspace") == null ? Files.createTempDirectory("展示联调-")
                     : Path.of(System.getProperty("demo.test.workspace"));
-            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel());
+            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()));
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
@@ -65,6 +65,17 @@ public final class ReadModelTestServer {
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            if (text.contains("OpenUI会议条件验证")) return Flux.just(ChatResponse.builder().id("meeting-form")
+                    .content(List.of(TextBlock.builder().text("受控测试：请填写条件，不执行真实会议。\n\n```openui-lang\n" + meetingProgram() + "\n```").build()))
+                    .finishReason("stop").build());
+            if (text.startsWith("请按以下已填写条件继续安排会议")) {
+                boolean queried = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream()).anyMatch(b -> "openui-rooms".equals(b.getId()));
+                if (queried) return Flux.just(ChatResponse.builder().id("meeting-results")
+                        .content(List.of(TextBlock.builder().text("受控测试查询完成，房间未锁定。\n\n```openui-lang\nroot = ToolResult(\"openui-rooms\", \"/result/rooms\", [{label: \"会议室\", path: \"/chamberName\"}, {label: \"容量\", path: \"/maxPeople\"}], \"table\")\n```").build())).finishReason("stop").build());
+                Map<String, Object> args = Map.of("startTime", "2040-01-02 09:30:00", "endTime", "2040-01-02 10:00:00", "attendeeCount", 1);
+                return Flux.just(ChatResponse.builder().id("meeting-query").content(List.of(ToolUseBlock.builder().id("openui-rooms").name("room_search")
+                        .input(args).content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(args)).build())).finishReason("tool_calls").build());
+            }
             if (text.contains("过程说明验证")) {
                 boolean checked = messages.stream().flatMap(message -> message.getContentBlocks(ToolResultBlock.class).stream())
                         .anyMatch(result -> "check-time".equals(result.getId()));
@@ -90,6 +101,29 @@ public final class ReadModelTestServer {
                     .id("reply-" + messages.size()).content(List.of(TextBlock.builder().text(index == 4 ? "完成。" : "流式测试片段，").build()))
                     .finishReason(index == 4 ? "stop" : null).build());
         }
+    }
+
+    private static String meetingProgram() {
+        try (var stream = ReadModelTestServer.class.getResourceAsStream("/openui/meeting.openui")) {
+            if (stream == null) throw new IllegalStateException("缺少会议通用组件样例");
+            return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException error) { throw new IllegalStateException(error); }
+    }
+
+    /** 受控返回沿用真实字段结构，独立服务不接触 OA。 */
+    private static com.beyondzy.demo.mcp.McpServer meetingTool() {
+        return new com.beyondzy.demo.mcp.McpServer() {
+            public String id() { return "meeting-fixture"; }
+            public List<com.beyondzy.demo.mcp.McpToolDefinition> listTools() {
+                return List.of(new com.beyondzy.demo.mcp.McpToolDefinition("room.search", "查询测试会议室",
+                        Map.of("type", "object", "properties", Map.of("startTime", Map.of("type", "string"), "endTime", Map.of("type", "string"), "attendeeCount", Map.of("type", "integer"))), false));
+            }
+            public com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String name) { return com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO; }
+            public com.beyondzy.demo.mcp.McpCallResult callTool(String name, Map<String, Object> args, String userId) {
+                return com.beyondzy.demo.mcp.McpCallResult.success(Map.of("status", "SUCCESS", "padding", "受控长结果".repeat(2000), "rooms", List.of(Map.of(
+                        "chamberId", 1, "chamberName", "脚本模型测试会议室", "chamberNumber", "1601", "place", "测试区域", "maxPeople", 8, "facility", "测试设施"))));
+            }
+        };
     }
 
     public static ConfigurableApplicationContext start(int port) {
@@ -124,7 +158,8 @@ public final class ReadModelTestServer {
     }
 
     public static void main(String[] args) {
-        var context = start(18087);
-        System.out.println("展示联调服务已就绪：18087");
+        int port = Integer.parseInt(System.getenv().getOrDefault("READ_MODEL_TEST_PORT", "18087"));
+        var context = start(port);
+        System.out.println("展示联调服务已就绪：" + port);
     }
 }

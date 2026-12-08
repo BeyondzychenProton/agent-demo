@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { presentation } from "./approval-fixture";
 
 test("审批位于输入框上方，可收起与定位，回执不冒充预约成功", async ({ page }) => {
   const thread = "approval-inline-test";
@@ -10,7 +11,8 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
     kind: "tool-card", toolCallId: "reserve", turnId: "turn", runId: "run", name: "room_reserve", displayTitle: "room_reserve",
     status: completed ? "completed" : "suspended", arguments: { meetingTheme: "布局验收", roomId: 12 },
     hitl: { requestId: "reserve", askPrompt: "请确认是否执行：room_reserve", canRespond: !received,
-      interactionStatus: received ? "approved" : "pending", payload: { approvalSummary: {
+      interactionStatus: received ? "approved" : "pending", outcomeLabel: completed ? "预约已创建，待核验" : null,
+      presentation: presentation({ "会议主题": "布局验收", "会议室": "蒲公英会议室（1801）", "时间": "2026-12-08 10:00–11:00 · 60 分钟（北京时间）", "参会人": "测试用户（1 人）" }, "booking"), payload: { approvalSummary: {
         "会议主题": "布局验收", "会议室": "蒲公英会议室（1801）", "开始时间": "2026-12-08 10:00（北京时间）",
         "结束时间": "2026-12-08 11:00", "时长": "60 分钟", "参会人": "测试用户（1 人）", "备注": "无",
       } } },
@@ -35,6 +37,8 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   await expect(approval.getByText("备注", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("审批说明")).toHaveCount(0);
   await expect(approval.getByRole("button", { name: "核对当前状态" })).toBeHidden();
+  await expect(approval.getByText("查看执行详情", { exact: true })).toHaveCount(0);
+  await expect(approval.locator("pre")).toHaveCount(0);
   const input = page.getByRole("textbox", { name: "消息", exact: true });
   const a = await approval.boundingBox(), b = await input.boundingBox();
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
@@ -46,11 +50,10 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   await expect(approval.getByRole("button", { name: "处理中…" })).toBeDisabled();
   release();
   await expect(approval).toContainText("答复已接收");
-  await expect(approval).not.toContainText("预约成功");
+  await expect(approval).not.toContainText("预约已创建，待核验");
   completed = true;
-  await approval.getByText("查看执行详情", { exact: true }).click();
   await approval.getByRole("button", { name: "核对当前状态" }).click();
-  await expect(approval).toContainText("预约成功");
+  await expect(approval).toContainText("预约已创建，待核验");
   await approval.getByRole("button", { name: "收起审批结果" }).click();
   await expect(approval).toHaveCount(0);
 });
@@ -59,10 +62,10 @@ for (const scenario of ["确认取消", "保留预约", "资料缺失"] as const
   test(`取消审批：${scenario}明确展示目标并保持执行决定`, async ({ page }) => {
     const thread = `cancel-summary-${scenario}`;
     const incomplete = scenario === "资料缺失";
-    let submitted: { decision: string; reason: string } | undefined;
+    let submitted: { decision: string; action: string } | undefined;
     const item = { itemId: "cancel", contentVersion: 1, orderKey: 2, details: {}, item: {
       kind: "tool-card", toolCallId: "cancel", turnId: "turn", runId: "run", name: "meeting_cancel", displayTitle: "meeting_cancel", status: "suspended",
-      hitl: { requestId: "cancel", canRespond: true, askPrompt: "确认取消", payload: { approvalSummaryIncomplete: incomplete,
+      hitl: { requestId: "cancel", canRespond: true, askPrompt: "确认取消", presentation: presentation(incomplete ? { "预约编号": "377" } : { "会议主题": "待取消的设计评审", "会议室": "蒲公英会议室", "时间": "2026-12-08 10:00–11:00 · 60 分钟（北京时间）", "参会人": "测试用户（1 人）", "预约编号": "377" }, "cancel", incomplete), payload: { approvalSummaryIncomplete: incomplete,
         approvalSummary: incomplete ? { "预约编号": "377" } : { "会议主题": "待取消的设计评审", "会议室": "蒲公英会议室",
           "开始时间": "2026-12-08 10:00:00（北京时间）", "结束时间": "2026-12-08 11:00:00", "时长": "60 分钟", "参会人": "测试用户（1 人）", "预约编号": "377" } } },
     } };
@@ -85,7 +88,7 @@ for (const scenario of ["确认取消", "保留预约", "资料缺失"] as const
       await expect(card).toContainText("尚未获取这场会议的完整详情");
       await card.getByRole("button", { name: "补齐会议详情" }).click();
       await expect.poll(() => submitted?.decision).toBe("reject");
-      expect(submitted?.reason).toContain("查询我的会议列表");
+      expect(submitted?.action).toBe("modify");
     } else {
       await expect(card).toContainText("待取消的设计评审");
       await expect(card).toContainText("蒲公英会议室");

@@ -8,12 +8,17 @@ export type McpService = {
   instance: { id: string; startedAt: string };
 };
 export type McpApprovalPolicy = "ASK" | "AUTO";
+export type ApprovalDisplayConfig = {
+  schemaVersion: 1; operationName: string; impactText: string;
+  fields: { path: string; label: string; hideWhenEmpty: boolean }[];
+};
 export const approvalLabel = (policy: McpApprovalPolicy) => policy === "AUTO" ? "无需审批" : "需要审批";
 export type McpTool = {
   id: string; toolKey: string; description: string | null; write: boolean; enabled: boolean; serviceEnabled: boolean;
   present: boolean; controlVersion: number; loadedInCurrentInstance: boolean; definitionChanged: boolean;
   approvalPolicy: McpApprovalPolicy;
   inputSchema?: Record<string, unknown>;
+  approvalDisplay?: ApprovalDisplayConfig | null;
 };
 export type McpOperation = { id: string; action: string; actorName: string | null; result: string; detail: unknown; createdAt: string };
 export type McpPage<T> = { items: T[]; total: number; page: number; size: number };
@@ -48,6 +53,8 @@ export function mcpTime(value: string | null): string {
 }
 export function operationLines(op: McpOperation): string[] {
   const d = op.detail && typeof op.detail === "object" ? op.detail as Record<string, unknown> : {};
+  if (op.action === "TOOL_APPROVAL_DISPLAY_CHANGED")
+    return ["工具：" + String(d.toolKey), "审批展示：" + (d.before ? "自定义配置" : "默认展示") + " → " + (d.after ? "自定义配置" : "默认展示")];
   if (op.action === "TOOL_APPROVAL_POLICY_CHANGED")
     return ["工具：" + String(d.toolKey), "调用审批：" + approvalLabel(d.before as McpApprovalPolicy) + " → " + approvalLabel(d.after as McpApprovalPolicy)];
   if (op.action === "SERVICE_STATUS_CHANGED" || op.action === "TOOL_STATUS_CHANGED")

@@ -48,6 +48,8 @@ final class McpHarness {
         try {
             String migration=new ClassPathResource("db/mysql/V23__mcp_approval_policy.sql").getContentAsString(StandardCharsets.UTF_8);
             for(String statement:migration.split(";")) if(!statement.isBlank()) jdbc.execute(statement);
+            String displayMigration=new ClassPathResource("db/mysql/V25__mcp_approval_display.sql").getContentAsString(StandardCharsets.UTF_8);
+            for(String statement:displayMigration.split(";")) if(!statement.isBlank()) jdbc.execute(statement);
         } catch(java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
         MybatisConfiguration config=new MybatisConfiguration(new Environment("mcp",new SpringManagedTransactionFactory(),ds));
         config.setMapUnderscoreToCamelCase(true); config.setLocalCacheScope(LocalCacheScope.STATEMENT);

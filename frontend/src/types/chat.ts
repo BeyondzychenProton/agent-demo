@@ -25,6 +25,24 @@ export interface HitlBlock {
   continuationRunId?: string;
   canRespond?: boolean;
   unavailableReason?: string;
+  presentation?: ApprovalPresentation | null;
+  outcomeLabel?: string | null;
+}
+
+export interface ApprovalPresentation {
+  schemaVersion: number;
+  origin: "snapshot" | "legacy-reconstructed";
+  generatedAt?: string | null;
+  toolCallId: string;
+  turnId: string;
+  toolIdentity: Record<string, string>;
+  configVersion: number;
+  operationName: string;
+  impactText: string;
+  fields: { key: string; label: string; displayValue: string; coveredArgumentPaths: string[]; sourceRefs: unknown[] }[];
+  approvalBlocked: boolean;
+  missingDetails: string[];
+  actions: { id: "approve" | "modify" | "abandon"; label: string; decision: "approve" | "reject"; reason: string }[];
 }
 
 export interface DiffStats {

@@ -1,0 +1,22 @@
+.meeting-openui { margin: 12px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground); min-width: 0; }
+.meeting-openui h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.meeting-openui p { margin: 8px 0; font-size: 12px; color: var(--muted-foreground); white-space: normal; }
+.meeting-openui fieldset { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; min-width: 0; }
+.meeting-openui label { display: grid; gap: 5px; font-size: 13px; min-width: 0; }
+.meeting-openui input, .meeting-openui select, .meeting-openui textarea { border: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: 8px; border-radius: 6px; width: 100%; min-width: 0; box-sizing: border-box; }
+.meeting-openui .meeting-checkbox { display: flex; align-items: center; gap: 8px; }
+.meeting-openui input[type=checkbox] { width: auto; }
+.meeting-openui button { background: var(--primary); color: var(--primary-foreground); border-radius: 6px; padding: 9px 12px; font-size: 13px; }
+.meeting-openui fieldset:disabled button { opacity: .5; cursor: not-allowed; }
+.meeting-openui [role=alert] { color: var(--destructive); }
+.chat-openui .openui-content { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
+.chat-openui .tool-result { min-width: 0; overflow-wrap: anywhere; }
+.chat-openui .tool-result pre { max-height: 360px; overflow: auto; white-space: pre-wrap; }
+.chat-openui .tool-result dl > div { display: grid; grid-template-columns: minmax(80px, 1fr) 3fr; gap: 12px; }
+.chat-openui .tool-result dd { min-width: 0; margin: 0; }
+.meeting-time-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.meeting-table { overflow-x: auto; max-width: 100%; }
+.meeting-table table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.meeting-table th, .meeting-table td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); white-space: normal; }
+.meeting-code-container > code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 560px) { .meeting-time-grid { grid-template-columns: 1fr; } .meeting-openui { padding: 12px; } }

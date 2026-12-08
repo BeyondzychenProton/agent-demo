@@ -1,13 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { ApprovalDisplayConfig } from "../../src/components/mcpApi";
 
-async function mount(page: Page, failure?: 409 | 503) {
+async function mount(page: Page, failure?: 409 | 503, approvalDisplay: ApprovalDisplayConfig | null = null) {
   const service = { id: "1", providerKey: "mantianxing", displayName: "会议服务", description: "", ownerName: "",
     enabled: true, configured: true, controlVersion: 0, health: "HEALTHY", discoveredCount: 1, openCount: 1,
     transport: "HTTP", lastLatencyMs: null, lastCheckedAt: null, lastSuccessAt: null, updatedAt: null,
     instance: { id: "test", startedAt: "" } };
   let tool = { id: "2", toolKey: "room.reserve", description: "预约会议室", write: true, approvalPolicy: "ASK",
     enabled: true, serviceEnabled: true, present: true, controlVersion: 0,
-    loadedInCurrentInstance: true, definitionChanged: false, inputSchema: { type: "object" } };
+    loadedInCurrentInstance: true, definitionChanged: false, approvalDisplay, inputSchema: { type: "object", properties: { to: { type: "string", title: "目标" }, subject: { type: "string" } } } };
   const writes: unknown[] = [];
   let operations: unknown[] = [];
   await page.route("**/api/auth/me", r => r.fulfill({ json: { userId: 1, name: "管理员", admin: true } }));
@@ -16,6 +17,12 @@ async function mount(page: Page, failure?: 409 | 503) {
   await page.route("**/api/admin/permissions", r => r.fulfill({ json: { revision: "1", directory: { users: [], departments: [] }, accounts: [], rules: [], skills: [] } }));
   await page.route("**/api/admin/mcp/services**", async route => {
     const url = new URL(route.request().url());
+    if (url.pathname.endsWith("/approval-display")) {
+      const body = route.request().postDataJSON(); writes.push(body);
+      if (failure) return route.fulfill({ status: failure, json: { code: "MCP_VERSION_CONFLICT", message: "保存失败" } });
+      tool = { ...tool, approvalDisplay: body.approvalDisplay, controlVersion: tool.controlVersion + 1 };
+      return route.fulfill({ json: tool });
+    }
     if (url.pathname.endsWith("/approval-policy")) {
       const body = route.request().postDataJSON(); writes.push(body);
       if (failure) return route.fulfill({ status: failure, json: { code: "MCP_VERSION_CONFLICT", message: "保存失败" } });
@@ -38,6 +45,42 @@ async function mount(page: Page, failure?: 409 | 503) {
   await page.getByRole("button", { name: "room.reserve", exact: true }).click();
   return writes;
 }
+
+test("默认自动展示无需填写或保存，展开查看不会产生配置写入", async ({ page }) => {
+  const writes = await mount(page);
+  const dialog = page.getByRole("dialog", { name: "工具详情" });
+  await expect(dialog.getByText("当前使用默认自动展示，无需填写或保存展示配置。", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/无需逐个 Skill 配置/)).toBeVisible();
+  await expect(dialog.getByLabel("审批操作名称")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "保存展示配置" })).toBeHidden();
+  await dialog.screenshot({ path: "test-results/approval-auto-default.png" });
+  const advanced = dialog.locator("summary");
+  await advanced.click();
+  await expect(dialog.getByLabel("审批操作名称")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "保存展示配置" })).toBeDisabled();
+  await expect(dialog.getByLabel("审批展示预览").locator("dt")).toHaveText(["目标", "subject"]);
+  await advanced.click();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  expect(writes).toEqual([]);
+});
+
+test("已有自定义配置仍默认收起，可查看并保存恢复自动展示", async ({ page }) => {
+  const writes = await mount(page, undefined, { schemaVersion: 1, operationName: "已有操作名称", impactText: "已有提示",
+    fields: [{ path: "/to", label: "收件人", hideWhenEmpty: true }] });
+  const dialog = page.getByRole("dialog", { name: "工具详情" });
+  await expect(dialog.getByText(/当前使用自定义展示设置/)).toBeVisible();
+  await expect(dialog.getByLabel("审批操作名称")).toBeHidden();
+  await dialog.locator("summary").click();
+  await expect(dialog.getByLabel("审批操作名称")).toHaveValue("已有操作名称");
+  await dialog.getByRole("button", { name: "恢复默认展示" }).click();
+  await dialog.getByRole("button", { name: "保存展示配置" }).click();
+  await expect(dialog.getByText(/当前使用默认自动展示/)).toBeVisible();
+  await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+  await page.getByRole("button", { name: "room.reserve", exact: true }).click();
+  await expect(dialog.getByLabel("审批操作名称")).toBeHidden();
+  await expect(dialog.getByText(/当前使用默认自动展示/)).toBeVisible();
+  expect(writes).toEqual([{ expectedVersion: 0, approvalDisplay: null }]);
+});
 
 test("管理员保存审批设置后列表与变更记录同步，读写属性保持独立", async ({ page }) => {
   const writes = await mount(page);
@@ -69,5 +112,38 @@ for (const status of [409, 503] as const) {
       await dialog.getByRole("button", { name: "重新加载当前设置" }).click();
       await expect(dialog.getByRole("radio", { name: /^需要审批/ })).toBeChecked();
     }
+  });
+}
+
+test("管理员编辑共享展示名称与顺序、预览并可恢复默认", async ({ page }) => {
+  const writes = await mount(page);
+  const dialog = page.getByRole("dialog", { name: "工具详情" });
+  await dialog.getByText("高级展示设置（可选）", { exact: true }).click();
+  await dialog.getByLabel("审批操作名称").fill("发送测试邮件");
+  await dialog.locator("summary").click();
+  await expect(dialog.locator("summary")).toContainText("有未保存更改");
+  await dialog.locator("summary").click();
+  await expect(dialog.getByLabel("审批操作名称")).toHaveValue("发送测试邮件");
+  await dialog.getByLabel("审批影响提示").fill("收件人将收到邮件");
+  await dialog.getByLabel("字段名称 to", { exact: true }).fill("收件人");
+  await dialog.getByRole("button", { name: "上移字段 subject", exact: true }).click();
+  const preview = dialog.getByLabel("审批展示预览");
+  await expect(preview).toContainText("发送测试邮件"); await expect(preview).toContainText("收件人将收到邮件");
+  await expect(preview.locator("dt")).toHaveText(["subject", "收件人"]);
+  await page.screenshot({ path: "test-results/approval-display-admin.png", fullPage: true });
+  await dialog.getByRole("button", { name: "保存展示配置" }).click();
+  expect(writes).toMatchObject([{ expectedVersion: 0, approvalDisplay: { schemaVersion: 1, operationName: "发送测试邮件", fields: [{ path: "/subject" }, { path: "/to", label: "收件人" }] } }]);
+  await dialog.getByRole("button", { name: "恢复默认展示" }).click();
+  await dialog.getByRole("button", { name: "保存展示配置" }).click();
+  expect(writes[1]).toEqual({ expectedVersion: 1, approvalDisplay: null });
+});
+for (const status of [409, 503] as const) {
+  test(`展示配置保存${status}时保留草稿`, async ({ page }) => {
+    await mount(page, status); const dialog = page.getByRole("dialog", { name: "工具详情" });
+    await dialog.getByText("高级展示设置（可选）", { exact: true }).click();
+    await dialog.getByLabel("审批操作名称").fill("未保存草稿");
+    await dialog.getByRole("button", { name: "保存展示配置" }).click();
+    await expect(dialog.getByRole("alert")).toBeVisible(); await expect(dialog.getByLabel("审批操作名称")).toHaveValue("未保存草稿");
+    if (status === 409) await expect(dialog.getByRole("button", { name: "保存展示配置" })).toBeDisabled();
   });
 }

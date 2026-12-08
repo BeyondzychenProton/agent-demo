@@ -337,7 +337,10 @@ public class McpManagementService {
                 "loadedInCurrentInstance",loaded!=null,"registeredName",loaded==null?null:loaded.registeredName(),
                 "definitionChanged",loaded!=null && !Objects.equals(loaded.hash(),t.getDefinitionHash()),
                 "invocationAllowed",code==null,"unavailableCode",code,"lastSeenAt",time(t.getLastSeenAt()));
-        if(schema) v.put("inputSchema",parse(t.getInputSchemaJson()));
+        if(schema) {
+            v.put("inputSchema",parse(t.getInputSchemaJson()));
+            v.put("approvalDisplay",parse(t.getApprovalDisplayJson()));
+        }
         return v;
     }
     /** 按乐观锁保存展示名称、说明和负责人，并记一条管理操作。 */
@@ -408,6 +411,38 @@ public class McpManagementService {
                 .set(McpToolBean::getUpdatedBy,actor.id()).set(McpToolBean::getGmtModified,now())));
         audit(id,toolId,"TOOL_APPROVAL_POLICY_CHANGED",actor,"SUCCESS",
                 map("toolKey",t.getToolKey(),"before",t.getApprovalPolicy(),"after",parsed.name()));
+        return toolDetail(id,toolId);
+    }
+
+    /** 一次数据库读取同时取得展示配置和版本，源工具身份不随注册名变化。 */
+    public com.beyondzy.demo.contract.ApprovalPresentation.Settings approvalDisplay(String provider, String sourceName) {
+        var s = services.selectOne(Wrappers.<McpServiceBean>lambdaQuery().eq(McpServiceBean::getProviderKey, provider));
+        if (s == null) throw error(503,"MCP_SNAPSHOT_INVALID","工具目录尚未建立");
+        var t = tools.selectOne(Wrappers.<McpToolBean>lambdaQuery().eq(McpToolBean::getServiceId,s.getId()).eq(McpToolBean::getToolKey,sourceName));
+        if (t == null) throw error(503,"MCP_SNAPSHOT_INVALID","工具目录尚未建立");
+        return new com.beyondzy.demo.contract.ApprovalPresentation.Settings(t.getControlVersion(),
+                com.beyondzy.demo.contract.ApprovalDisplayConfig.parse(parse(t.getApprovalDisplayJson())));
+    }
+
+    /** 本地展示配置与启停、审批策略共用乐观锁及事务审计。 */
+    @Transactional(rollbackFor = Exception.class)
+    public Map<String,Object> approvalDisplay(long id,long toolId,Object value,long version,Actor actor) {
+        com.beyondzy.demo.contract.ApprovalDisplayConfig config;
+        try { config = com.beyondzy.demo.contract.ApprovalDisplayConfig.parse(value); }
+        catch (IllegalArgumentException invalid) { throw error(400,McpCallCode.INVALID_APPROVAL_DISPLAY.name(),invalid.getMessage()); }
+        McpServiceBean s=service(id); McpToolBean t=tool(id,toolId); configured(s);
+        if(!Objects.equals(t.getPresent(),PRESENT)) throw error(409,"MCP_TOOL_UNAVAILABLE","工具已从远端目录移除");
+        if(t.getControlVersion()!=version) conflict(0);
+        String encoded=value==null?null:json(config);
+        if(value==null && t.getApprovalDisplayJson()==null || value!=null
+                && config.equals(com.beyondzy.demo.contract.ApprovalDisplayConfig.parse(parse(t.getApprovalDisplayJson()))))
+            return toolDetail(id,toolId);
+        conflict(tools.update(new LambdaUpdateWrapper<McpToolBean>().eq(McpToolBean::getId,toolId)
+                .eq(McpToolBean::getControlVersion,version).set(McpToolBean::getApprovalDisplayJson,encoded)
+                .set(McpToolBean::getControlVersion,version+1).set(McpToolBean::getUpdatedBy,actor.id())
+                .set(McpToolBean::getGmtModified,now())));
+        audit(id,toolId,"TOOL_APPROVAL_DISPLAY_CHANGED",actor,"SUCCESS",map("toolKey",t.getToolKey(),
+                "before",parse(t.getApprovalDisplayJson()),"after",value==null?null:config));
         return toolDetail(id,toolId);
     }
 

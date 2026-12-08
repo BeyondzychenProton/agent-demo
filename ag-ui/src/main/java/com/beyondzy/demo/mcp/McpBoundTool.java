@@ -26,6 +26,7 @@ public final class McpBoundTool extends ToolBase {
     private final McpServer server;
     private final String sourceName;
     private final boolean write;
+    private final McpToolDefinition definition;
 
     public McpBoundTool(McpServer server, String registeredName, McpToolDefinition definition) {
         super(ToolBase.builder()
@@ -38,6 +39,7 @@ public final class McpBoundTool extends ToolBase {
         this.server = server;
         this.sourceName = definition.name();
         this.write = definition.write();
+        this.definition = definition;
     }
 
     public String sourceName() {
@@ -47,6 +49,13 @@ public final class McpBoundTool extends ToolBase {
     public boolean writes() {
         return write;
     }
+
+    public Map<String, String> approvalIdentity() {
+        return Map.of("serviceKey", server.id(), "sourceToolKey", sourceName, "registeredName", getName(),
+                "definitionHash", McpDefinitions.hash(definition));
+    }
+    public Map<String, Object> approvalSchema() { return copySchema(definition.inputSchema()); }
+    public com.beyondzy.demo.contract.ApprovalPresentation.Settings approvalSettings() { return server.approvalDisplay(sourceName); }
 
     @Override
     public Mono<PermissionDecision> checkPermissions(

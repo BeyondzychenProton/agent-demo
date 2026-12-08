@@ -29,6 +29,11 @@ public interface McpServer {
 
     default void mounted(List<McpBoundTool> tools) {}
 
+    /** 可选本地展示配置；每次生成新审批时读取，不缓存进 Skill。 */
+    default com.beyondzy.demo.contract.ApprovalPresentation.Settings approvalDisplay(String toolName) {
+        return com.beyondzy.demo.contract.ApprovalPresentation.Settings.defaults();
+    }
+
     /** 未受管的新服务默认要求确认；受管服务在每次权限检查时读取管理员策略。 */
     default com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String toolName) {
         return com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK;

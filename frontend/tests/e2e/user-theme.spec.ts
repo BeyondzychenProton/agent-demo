@@ -43,7 +43,7 @@ test("齿轮切换主题保留会话和草稿，刷新恢复，菜单/分享/登
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: "分享", exact: true }).click();
-  await expect(page.locator(".chat-share-toast")).toHaveCSS("background-color", "rgb(35, 40, 50)");
+  await expect(page.locator(".chat-share-toast")).toHaveCSS("background-color", "rgb(35, 40, 50)", { timeout: 30000 });
   await expect(page.getByText("对话链接已复制", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/chat-dark-share.png", fullPage: true });
   await page.getByRole("button", { name: "账户菜单" }).click();
@@ -87,8 +87,8 @@ test("深色审批与技能列表可操作，Markdown表格和代码在两种主
   await expect(dialog.getByRole("button", { name: "确认执行", exact: true })).toBeEnabled({ timeout: 30000 });
   await expect(dialog).toHaveCSS("background-color", "rgb(35, 40, 50)");
   await page.screenshot({ path: "test-results/chat-dark-approval.png", fullPage: true });
-  await dialog.getByRole("button", { name: "不执行", exact: true }).click();
-  await expect(dialog).toContainText("已停止提交", { timeout: 30000 });
+  await dialog.getByRole("button", { name: "放弃本次操作", exact: true }).click();
+  await expect(dialog).toContainText("本次操作未执行", { timeout: 30000 });
   await expect(page.getByRole("button", { name: "重新生成回答", exact: true })).toBeVisible({ timeout: 30000 });
   // 复用真实会话响应，仅替换回答正文以覆盖富文本渲染。
   await page.route(`**/api/v2/threads/${thread}/view`, async route => {

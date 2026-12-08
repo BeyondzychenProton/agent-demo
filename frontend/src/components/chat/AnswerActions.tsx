@@ -145,7 +145,7 @@ export function AnswerActionsProvider({ threadId, messageIds, children }: { thre
   </Context.Provider>;
 }
 
-export function AssistantAnswer({ entry, children }: { entry: ViewItem; children: (text: string) => ReactNode }) {
+export function AssistantAnswer({ entry, children }: { entry: ViewItem; children: (text: string, original: boolean) => ReactNode }) {
   const state = useContext(Context);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -167,7 +167,7 @@ export function AssistantAnswer({ entry, children }: { entry: ViewItem; children
     finally { setBusy(false); }
   };
   return <div>
-    {children(selected === "original" ? item.text : state?.text[selected] ?? item.text)}
+    {children(selected === "original" ? item.text : state?.text[selected] ?? item.text, selected === "original")}
     {item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
     {selected !== "original" && <p className="chat-version-notice">仅重写展示，后续对话以原始回答为准。
       <button type="button" onClick={() => void state?.choose(message, "original")}>查看原回答</button></p>}

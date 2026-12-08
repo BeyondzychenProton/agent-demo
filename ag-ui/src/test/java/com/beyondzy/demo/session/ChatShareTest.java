@@ -17,6 +17,21 @@ import org.springframework.web.server.ResponseStatusException;
 
 class ChatShareTest {
     @TempDir Path workspace;
+    @Test void shareKeepsSummaryButDoesNotExposeActiveUiSource() {
+        var model = mock(Model.class); when(model.getModelName()).thenReturn("share-ui");
+        try (var db = new ChatTestDatabase(); var sessions = db.sessionsWithDirectory(workspace, model)) {
+            db.agentSessions.register(1, "session-chat", "shared");
+            append(sessions, "安排会议", "请填写会议条件。\n\n```openui-lang\nroot = MeetingForm()\n```\n\n北京时间，查询后仍需确认。");
+            var service = new ChatShareServiceImpl(sessions, db.shares, db.agentSessions);
+            UserContext.run("1", () -> {
+                var link = service.shareNow("shared", "ui-share");
+                String html = service.html(key(link.path()));
+                assertTrue(html.contains("请填写会议条件"), html);
+                assertTrue(html.contains("交互表单仅可在原会话中使用"), html);
+                assertFalse(html.contains("MeetingForm")); assertFalse(html.contains("<form"));
+            });
+        }
+    }
     @Test void freezesWhitelistedContentRotatesAndRevokesLinksWithoutGrantingSessionAccess() {
         var model = mock(Model.class); when(model.getModelName()).thenReturn("share-test");
         try (var db = new ChatTestDatabase(); var sessions = db.sessionsWithDirectory(workspace, model)) {

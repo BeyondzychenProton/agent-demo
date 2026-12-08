@@ -1,4 +1,4 @@
-import { createContext, useContext, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CopilotChatAssistantMessage } from "@copilotkit/react-core/v2";
 import { AnswerActionsProvider, AssistantAnswer } from "@/components/chat/AnswerActions";
@@ -10,6 +10,7 @@ import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollo
 import { ToolCardView } from "@/components/ToolCardView";
 import { useThreadView, type ViewItem } from "@/readmodel/threadStore";
 import { isCompletedAnswer } from "@/types/chat";
+const OpenUIReply = lazy(() => import("@/components/openui/OpenUIReply").then(module => ({ default: module.OpenUIReply })));
 
 const ProcessDisclosures = createContext(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
 
@@ -163,8 +164,9 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </div>;
   }
   if (item.role === "assistant") {
-    const body = (text: string) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+    const body = (text: string, original = true) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
       {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
+        : /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply text={text} entry={entry} threadId={threadId} original={original && !inProcess} /></Suspense>
         : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
     </SoftMessageBubble>;
     return <>
