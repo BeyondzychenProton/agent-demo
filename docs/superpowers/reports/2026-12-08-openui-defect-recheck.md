@@ -1,0 +1,89 @@
+# OpenUI 缺陷修复与既有 P1 复核
+
+日期：2026-12-08（Asia/Shanghai）。本轮授权仅修复、回归、复核、记录、Notion 同步和本地提交。无推送、部署、生产按需启用、灰度扩大、真实 OA 或业务库操作。
+
+## 基线与初始清单
+
+实际分支 `cursor/Generative-UI-Engine`；开工 HEAD `ac5f11ba427118385c1267ebb5e42c04f7c5c88c`，无已跟踪差异；原无关未跟踪文件和数据全部保留。原设计 e37b2e7、C0 171bff0、C1 后端/原前端 4aa6503 均保留为历史身份；没有切换或重置。
+
+已阅读实施方案、验收报告、Notion 同步记录，按 §6.2、6.5、10–13.2及正式附条件审批核对。先将既有实现分为以下四类，再补实际缺口：
+
+| 分类 | 开始复核时的项目 | 本次处理 |
+| --- | --- | --- |
+| 已实现 | loader、bootstrap、不可变目录、接受元数据、模型请求副本压缩、恢复与展示门禁 | 核对 owning source 和定向测试，不重复实现 |
+| 已验证（历史） | 225 JUnit、82前端、74浏览器；模型60条、跨JVM4组和性能 | 保留适用commit/分母；不计作本轮全部重跑 |
+| 证据不足 | 当前修复包身份、修复后敏感值/并发在途预算及当前前端展示 | 先失败回归，再修复、浏览器验证、真实重建与包逐项验证 |
+| 确有缺陷 | 模型字段名充当草稿许可；并发在途字节遗漏，JSON失败计费泄漏 | 原位最小修复；不以历史通过覆盖 |
+
+## 缺陷一：草稿
+
+`drafts.ts` 原 persistentFields 仅按 subject/keyword 等名字和敏感词过滤。合法 Form 的这些名字仍可承载合成口令或邮箱；模型字段名、标签、formName都不是可信场景契约。当前没有宿主批准的场景/字段政策，因此不新增策略框架，全部模型表单值默认仅有界内存。format=3只存 source 身份摘要、过期时间和 submitted 标记，不存字段、完整 DSL 或结果。摘要和 submitted 都不是授权或服务端收据。
+
+读取/写入前仅扫描 `session-chat.openui.`；旧format=2剥除所有字段，不恢复或迁移其原值。合法摘要/TTL/提交标记可以保留；无效或过期记录删除。不会清登录、pending submission、HTTP回执或源SessionLog。namespace外的key拒绝读写。存储异常仍可使用有界内存。
+
+兼容性取舍：普通表单字段也不跨刷新恢复，而是回到 DSL 中的默认值；虚拟行卸载/重挂和流式追加仍可用内存草稿。模型默认值本来就是回答的一部分，不把它当恢复的用户输入。退出/换账号沿用原清理。原提交锁、已提交只读、同requestId不确定回执重试保持。
+
+## 缺陷二：结果读取预算
+
+`resultReads.ts` 原 g.bytes 只累计完成结果，每个流检查时看不到其他在途响应；两份合法约1.2MB中文JSON可同时完成至约2.4MB。原实现还在 JSON.parse 前加缓存计数，非法JSON不能释放。
+
+现沿用原所有groups合计2MiB作用域，在每个chunk解码前同步检查并预留到g.bytes；成功解析直接保留占用，失败/超限/网络/非法JSON释放本响应预留。dispose清计数、abort活动流并拒绝队列；旧请求通过disposed检查不能写入替代组。访问时清理过期组；不创建后台服务。保留同源Promise去重、每组两并发/四来源、原账号会话key与取消语义。没有提高预算、串行化所有读取、重执行业务工具或修改服务端授权。
+
+## 本次测试
+
+先新增 `frontend/tests/openuiRuntimeFix.test.ts`，在旧源码运行10项：5失败/5通过。失败对应通用字段泄漏、旧format=2恢复、同组/跨组交错在途突破预算、非法JSON预算未释放。原始日志 `frontend/openui-fix-red.log`。随后增加超限流取消、已缓存占用、活动/排队取消与旧请求隔离，最终新增12项。全部数据为合成数据，使用内存Response和受控后端，不接真实OA。
+
+最终执行结果与制品身份见文末交付补录；历史225/82/74及上一轮35 JUnit/9浏览器是不同范围的既有记录，不冒充本次执行。
+
+## 既有 P1 源码与验收复核
+
+| 项目 | owning source / 当前证据 | 结论 |
+| --- | --- | --- |
+| 内部只读loader、固定无参、精简bootstrap、manifest | OpenUiCatalogTool / OpenUiPolicy / OpenUiCatalogTest / 资产检查 | 已实现；不注册MCP、不触发业务审批，名称冲突拒绝 |
+| 显式Skill过滤、快照、当前权限 | ChatSessions装配与submit；SkillApprovalVersionTest、ChatSessionsSkillWiringTest | 不改SkillFilter.only、pins、MCP授权；本次定向回归 |
+| 同requestId、并发去重、补载、原生压缩与Markdown | CatalogState同步load/observe；CatalogTest和RecoveryTest | 一次全文；最多一次补载；失败降级；无业务重放 |
+| 模型副本与混合结果 | onModelCall新ModelCallInput/withContent；CatalogTest | 原messages/SessionLog和业务结果不改，options/model保持 |
+| Web出口仅摘要及不可引用 | OpenUiCatalogExposure、ChatController snapshot/raw/view SSE、AguiEventProjection、ThreadViewAssembler、ReadModelController、ToolResultResolver、AnswerActionServiceImpl | 精确工具身份隔离，详情无全文，ToolResult拒绝；分享静态，源日志保留 |
+| 关闭新接受后的完整恢复 | RecoveryTest 10例：真实FS Inbox/SessionLog、关闭实例、新实例inline恢复 | 本次实际重跑通过；同requestId/turnId/pins及业务0/1计数保持 |
+| 旧目录、缺文件/hash、紧急开关 | 同组恢复与Policy测试 | 本次重跑；没有以仅解码代替恢复 |
+| 4KiB、完整变体、流式、复制/重写/分享 | ReadModelStoreTest、ChatShareTest、SharedPageSecurityTest、OpenUI浏览器、生产构建样本重放 | 门禁仍是4096-byte/1024-codepoint；不自动取全文 |
+| 模型/token统计 | 本地 model-r3/model-final.jsonl 60条及token-probe.json/validation.json | 核对原始记录与分母，未重新调用真实模型 |
+| 跨进程与MySQL | 历史process-recovery/report.json 4组有不同PID、journal路径；历史jar/hash核验一致 | 本轮不启动MySQL、不重跑跨JVM；后端产品源码无变更，复用已标明版本证据 |
+| 性能与安全门槛 | 历史TTFT/资源JSON与identity SHA一致 | 未重跑外网模型/200轮TTFT/长会话，不声称修复包有新的性能数值或生产安全放行 |
+
+历史模型为deepseek-v4.1-flash-1017，temperature=0、max_tokens=6000，非流式，60个合成场景。适宜UI19/20；普通20/20无loader；合法UI26个，每端26/26显示、原正文0/60截断。显式Skill10个是合成提示，真实Skill装配由JUnit另证；故障10个是受控协议。保留r1/r2失败和r3网络重试，不删失败子集。原usage base40、bootstrap+schema423，新增383；全文r3为5907、旧inline9275。普通20条total15194对192664降92.11%，cached已包含于prompt，不重复累加或推断账单。
+
+历史性能适用4aa6503运行时代码及ac5f11b测试交付：受控浏览器inline/on-demand各100轮，p95 1910.64/1916.37ms（+0.30%）；冷30、热100、parser100、500组件100次更新的边界保持原报告。不是本轮修复的新增性能验收；目标环境、长会话和运维10分钟SLO仍证据不足。
+
+## 未释放门槛
+
+P2生产发布另批；数据治理负责人确认历史结果开放语义/生产范围；正式安全处置或豁免、分发许可、字体/安装遥测/原追踪审计；生产目标commit和V20–V25状态；目标设备网络/长会话性能、UI额外往返费用接受；至少5名批准PC用户≥100轮并观察1工作日，H5独立批准；生产配置外置与C1运维切换演练。历史audit17 high/6 low未在本次重扫或清零，不视作生产安全通过。
+
+## 最终执行结果与交付
+
+本次 P0/P1 **本地技术范围复核通过**：两处已复现缺陷已修复，新增失败回归收敛，既有P1实现、持久化实例恢复、4KiB门禁与交互链未发现新的阻塞缺陷。此结论复用已标版本的历史模型/跨JVM/性能证据，不等于重新执行所有历史验收或放行生产P2。
+
+| 本次执行 | 结果与证据 |
+| --- | --- |
+| 前端全部单测 | 94个不同用例通过（原82+新增12），失败/跳过0；最终全套94日志 `openui-fix-unit-final.log`，随后仅将新用例夹具改为官方Form完整Buttons形态，12/12定向复验 `openui-fix-green-final.log` |
+| 资产/TypeScript/生产构建 | `npm run build`含prebuild资产检查通过，`openui-fix-build-final.log`；保留大chunk警告。入口依赖无升级；最终OpenUIReply gzip597.66kB，不用包尺寸冒充延迟 |
+| 定向JUnit | 45/45，0失败/错误/跳过；Catalog5、Recovery10、Policy4、Turn3、ToolResult3、SkillWiring2、SkillApproval10、ChatShare3、SharedPage1、ReadModelStore4；`ag-ui/openui-fix-junit.log`及新包evidence/junit-current.json |
+| 主浏览器 | 47个不同用例最终通过：首轮41通过/6失败；其中4项旧刷新恢复断言已按安全取舍改为DSL默认值，6项复验4通过/2夹具仍失败；修正官方Form的Buttons夹具后2/2通过。分别见 `openui-fix-browser.log`、`openui-fix-browser-retest.log`、`openui-fix-browser-final.log`。包含离屏内存、存储失败登录、已提交只读、旧format2剥值/保留提交标记、原requestId刷新重试、流式/完整变体/复制/分享/8开关组合及真实合成口令/邮箱输入 |
+| 按需PC/H5 | 2个不同用例最终通过；首次H5通过、PC动态import加载失败（保留该失败，未据此改产品规则），单独PC复跑通过。`openui-fix-catalog-browser.log`及`openui-fix-catalog-retest.log` |
+| 生产资产模型输出重放 | 3个不同用例最终通过，PC/H5各60条历史Java投影及3个来源在两端展示；初次PC因同时重建dist导致HTTP导航失败，已停止构建后单独PC复验通过；H5和来源用例通过。`openui-fix-evaluation.log`与`openui-fix-evaluation-retest.log`。本轮只重放既有输出，不调用provider；每端合法UI26/26展示、0/60原文截断，ToolResult合成来源3/3每端可见 |
+| 汇总 | 浏览器47+2+3=52个不同用例，重复复验不累加；不把首轮失败抹成一次全绿 |
+| 未执行 | 全套225 JUnit、全部历史74浏览器、真实模型/API/token重新采样、MySQL迁移/跨JVM重启、200轮TTFT/500组件性能、生产/真实OA；它们保持历史或生产待测标记 |
+
+运行时代码提交 `a251c42173952aaef77838668a6f6bade72a4e89`。本次6个代码/测试文件，提交前diff格式检查通过；按precommit-java-conventions核对，无Java产品/测试差异。正式资料另作本地记录提交，不混入未跟踪数据/敏感配置。未推送。
+
+新交付目录 `C:/Users/shanH/.codex/tmp/openui-delivery-20261208/c1-fix-a251c42/`：
+
+- `frontend.zip`是本次真实生产构建重新打包，SHA256 `71fdc9b836eaf5403253f0cc7630c29da75779f841b6cc194227c1f928cfc104`。2175项逐个验证文件名与解压字节等于frontend/dist；`frontend-assets-sha256.json`另存每项hash。
+- 后端产品源码与4aa6503完全相同，明确复用原C1 `app.jar`，没有虚称后端重建；SHA256 `db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553`。该后端不能搭配旧frontend.zip声称包含本轮修复。
+- `identity.json`分别记录frontendSourceCommit=a251c42、backendSourceCommit=4aa6503、backendRebuilt=false、lock/catalog/hash、2175项验证及默认disabled/inline。原c0/c1目录和identity不覆盖；两份旧前端包含已知缺陷，仅作历史，不再声称安全修复版或推荐回滚组合。
+- 默认generation/render/interaction关闭、generation-mode=inline、policyRevision=disabled；未编辑应用配置。历史源journal与证据索引保留。新包仅供本地技术审阅，生产配置外置及安全/许可门槛继续生效。
+- 新包evidence保留本次失败/通过日志、45项Surefire报告、当前恢复JSONL、当前PC/H5逐条重放结果和hash索引。历史跨JVM报告hash `2957f88f28632e2c51c380eb5411a7c9fc01dfe0b7c9fda45354cbdf0e314b3f`、TTFT `ceabab013f307644cf404cde6913844dbdc56d3d34f6c8e03c3eb4dd6a1c758c`、资源 `5ebc22ec50483f71774e627e28926ca3b7e24b533f389c701ec67f9d8d635244`及原JAR/ZIP均实际核验与旧identity一致；真实性核对不等于重新执行。
+
+## Notion 核验与未保存项
+
+本轮开工已保存并读回主任务进行中/C0进行中/C1待验收，发布仍待验收；四页错误本地Markdown域名链接已修复并读回。最终重读发生连续Transport/HTTP request failed，最终C0/C1完成与主任务待验收摘要尚未保存；不能声称已核验这些目标状态。准确最后状态、任务ID及可重放摘要见[Notion同步记录最新段](2026-12-08-openui-notion-sync.md)。本地技术通过与远端状态同步分别报告。

@@ -1,5 +1,7 @@
 # OpenUI P0/P1 本地验收与 P2 审批材料
 
+> 后续缺陷复核：ac5f11b及原C0/C1存在草稿泄漏和并发预算两项缺陷，历史通过不能覆盖。当前修复、回归和新制品身份以[缺陷修复复核报告](2026-12-08-openui-defect-recheck.md)为准。以下225/82/74、模型和性能均为原阶段历史证据，不表示本次全部重跑；原4aa6503前端包不含修复。
+
 日期：2026-12-08，Windows 11，Asia/Shanghai。仓库 `BeyondzychenProton/agent-demo`，工作分支 `cursor/Generative-UI-Engine`。以[实施方案](../plans/2026-12-08-smart-brain-openui-implementation.md) §6.2、10–13.2和用户本轮开工授权为准；用户明确不要求Linux双平台。
 
 ## 交付结论与构建
