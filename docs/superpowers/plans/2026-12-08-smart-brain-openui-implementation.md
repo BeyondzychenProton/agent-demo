@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | **2026-12-08用户确认开工；P0实施中，P2生产发布另行审批** |
+| 状态 | **P0已验收；P1.2真实恢复及模型验收完成，固定C1构建中；P2生产发布另批** |
 | 日期 | 2026-12-08，Asia/Shanghai |
 | 仓库 / 设计分支 | `BeyondzychenProton/agent-demo` / `cursor/local-mcp-meeting-464a` |
 | 审批修订时工作区 | `cursor/Generative-UI-Engine`；HEAD仍为下列设计基线，未自动切换分支 |
@@ -10,7 +10,7 @@
 | 设计输入 | 《智慧大脑 · Web Generative UI（OpenUI）架构完善设计 V1.1》，完整阅读 246 行 |
 | 输入文件校验 | SHA-256 `2F2C272765541E0C61BBA13CA8FF2ABEB3159A35921A4499E5693D4F4DD6FC0E`；原件 `D:/download/2026-12-08-smart-brain-openui-design-v1.1.md` |
 | 已读实施记录 | [会议 / 通用 OpenUI](2026-12-07-meeting-openui.md)、[通用审批](2026-12-07-generic-approval.md) |
-| 本次交付范围 | 源码分析、实施设计、独立技术评审和本 Markdown；不修改业务代码、运行配置、Skill、数据库或部署 |
+| 本次交付范围 | 用户随后确认本地P0/P1开发、测试、阶段提交及可执行隔离验证/发布准备；不推送或部署，不执行真实业务/业务库操作。最新执行证据见§15 |
 | 独立技术评审 | 初稿已完成独立初审与复核；历史记录见第13.1节。本轮依据正式审批修订，未声称对本轮修订重新独立复核 |
 | 正式审批 | 2026-12-08用户在本会话提供“附条件批准”；五项修订及D01–D10审批状态见第13.2节，不发送外部审批消息 |
 
@@ -812,3 +812,15 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 - onModelCall仅过滤本工具schema；按真实平台注册调用ID、当前轮次提交结果和摘要识别目录，旧轮次结果只在请求副本压为短收据，混合业务结果/ID/次序/选项不改。原SessionLog保留全文。当前请求最多保留一份完整目录，正常全文一次；恢复/压缩丢失最多补载一次，再丢失关闭本执行UI指导，不提高maxIters、不开放filesystem工具。
 - 本轮真实Harness/Inbox/SessionLog与隔离H2：定向16/16通过（OpenUiCatalog4、OpenUiPolicy4、OpenUiTurn3、SkillWiring2、ToolResultResolver3），无失败/跳过。覆盖普通问答零全文、一次自主加载、下轮历史压缩、并发两调用仅一份全文、非声明/旧inline隐藏schema、内部零业务审批、真实Web副本摘要及保留源日志、名称冲突拒绝。原装配测试因精确本地允许集新增内部工具而失败，已更新断言并保持无MCP wildcard。
 - 证据`ag-ui/openui-p11-{catalog,final,wiring}.log`与Surefire。当前只是C1候选，下一步P1.2必须关闭实例、切回inline、用固定新格式记录真正恢复，以及原生压缩/缺失资产/紧急开关验证；未以本阶段编译或解码测试宣称正式回滚目标成立。
+
+
+### P1.2：真实恢复与兼容目录验收
+
+- 在已接受on-demand的真实FS Inbox/SessionLog关闭ChatSessions实例后，用全新模型和会话实例、当前接受模式inline恢复：目录前choice挂起、目录后业务审批挂起、同requestId复用固定metadata、generation紧急关闭前/后均通过。H2恢复测试10/10，无失败/跳过；源日志保留在报告记录的临时工作区，未靠删日志或仅解码宣称恢复。
+- 实际安装SDK的CompactionMiddleware触发一次真实摘要，ToolResultEvictionMiddleware低阈值触发目录丢失，允许补载一次后再丢失安全Markdown；不开放filesystem工具、不调整生产压缩限额。另覆盖缺失资产、hash损坏、兼容新revision，以及旧r1真实持久化/关闭/当前manifest下恢复。r1保持原SHA，r2/r3仅纠正模型指令、示例和参数说明，不修改组件语义/安全准入。当前r3 SHA256 `0b488c4c3c6e975d339412f6172567482a7683e580c3979db959c7a22a4109ef`，manifest同时保留r1/r2。
+- 显式SelectedChatSkill通过真实VersionedSkillRepository固定内容后自主加载目录，无业务审批、内容hash不变。P1关键组36个用例通过；扩大到全量JUnit224例：首次221通过、3个显式MySQL环境条件跳过，随后在3个新建隔离库将这3例补跑3/3通过，最终224个不同用例全部通过，无未解释失败/跳过。既有撤权、Skill pins、原choice/HITL、原MCP权限、分享和重写均纳入回归。
+- 仅本机13389/独立数据目录启动MySQL8.0.45，V2–V25共24个现有迁移顺序成功；真实Mapper/ReadModel及Harness目录前/后挂起两种关闭实例恢复2/2通过，受控业务写入计数0/1符合预期且无重复。随后停止仅本轮的MySQL进程。未读取应用业务库配置或操作业务库；新增表/迁移为0。
+- Windows资产检查、前端82/82及TypeScript/生产构建通过。测试/性能工具均留在test/scripts，不添加运行服务或产品调试入口。用户已明确不要求Linux双平台。
+- 真实模型首轮r1/r2发现参数位置、隐式state、固定前缀后又拼接单位以及低输出token上限导致失败；保持拒绝规则，用兼容r3说明精确表达式并将测试max_tokens改6000，不强制UI/SOP或新增业务确认。r3固定60条合成场景，19/20适宜UI合法、普通问答20/20无loader；显式Skill提示样本7/10选择UI且7/7合法，原生Skill装配另由上面的真实Harness验证。故障集10/10Markdown，目录不可用请求为受控回执，不冒充真实OA测试。
+- r3首次有1条RemoteDisconnected，单独重试后60/60收到回答；首轮与重试记录均保留。PC/H5分别重放60条经真实Java 4096-byte投影的回答：meeting5/5、procurement5/5、tickets4/5（1条自主Markdown）、readonly5/5、Skill7/10（3条自主Markdown）；合法UI的实际展示分别为5/5、5/5、4/4、5/5、7/7，正文截断0/60。不是扩大ReadModel或自动取全文的结果，无需触发截断全文专项。
+- 当前本地交付目录`C:/Users/shanH/.codex/tmp/openui-delivery-20261208/`包含原始模型usage/失败/重试、投影、浏览器逐条统计、恢复JSONL与源工作区入口；正式代码/报告在仓库，Notion仅保留阶段状态和入口。详细token、性能、依赖和发布门禁见随后的验收报告。P1技术验收不等于生产安全/数据/发布审批已通过。

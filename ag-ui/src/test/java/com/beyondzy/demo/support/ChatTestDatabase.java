@@ -43,10 +43,21 @@ public final class ChatTestDatabase implements AutoCloseable {
     public final com.beyondzy.demo.mapper.chat.ChatShareMapper shares;
     public final com.beyondzy.demo.service.session.AgentSessionService agentSessions;
 
-    public ChatTestDatabase() {
-        var source = new JdbcDataSource();
-        source.setURL("jdbc:h2:mem:chat_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
+    private final boolean isolatedMysql;
+    public ChatTestDatabase() { this(null); }
+    /** Only the separately initialized acceptance database is allowed; never reads business configuration. */
+    public ChatTestDatabase(String isolatedMysqlUrl) {
+        isolatedMysql = isolatedMysqlUrl != null;
+        javax.sql.DataSource source;
+        if (isolatedMysql) {
+            if (!isolatedMysqlUrl.equals("jdbc:mysql://127.0.0.1:13389/openui_acceptance?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai"))
+                throw new IllegalArgumentException("只能连接显式隔离验收数据库");
+            source = new org.springframework.jdbc.datasource.DriverManagerDataSource(isolatedMysqlUrl, "root", "");
+        } else {
+            var h2 = new JdbcDataSource(); h2.setURL("jdbc:h2:mem:chat_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1"); source = h2;
+        }
         jdbc = new JdbcTemplate(source);
+        if (!isolatedMysql) {
         try (var input = getClass().getResourceAsStream("/db/mysql/V3__agent_session.sql")) {
             String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
                     .replaceAll("(?m)^--[^\\r\\n]*", "").replaceAll("(?i)\\) ENGINE=InnoDB[^;]*", ")")
@@ -74,6 +85,7 @@ public final class ChatTestDatabase implements AutoCloseable {
                     .replaceAll("(?i)UNIQUE KEY \\w+\\s*\\(", "UNIQUE (");
             for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        }
         var configuration = new com.baomidou.mybatisplus.core.MybatisConfiguration(new Environment("chat-test", new SpringManagedTransactionFactory(), source));
         var global = new com.baomidou.mybatisplus.core.config.GlobalConfig();
         global.setBanner(false); global.setDbConfig(new com.baomidou.mybatisplus.core.config.GlobalConfig.DbConfig());
@@ -117,9 +129,13 @@ public final class ChatTestDatabase implements AutoCloseable {
         return sessionsWithDirectory(workspace, model, additional, openUiPolicy());
     }
     public ChatSessions sessionsWithDirectory(Path workspace, Model model, List<McpServer> additional, com.beyondzy.demo.config.chat.OpenUiPolicy policy) {
+        return sessionsWithDirectory(workspace, model, additional, policy, List.of());
+    }
+    public ChatSessions sessionsWithDirectory(Path workspace, Model model, List<McpServer> additional, com.beyondzy.demo.config.chat.OpenUiPolicy policy,
+            List<io.agentscope.core.middleware.MiddlewareBase> middleware) {
         var servers = new java.util.ArrayList<McpServer>(); servers.add(noteTool(workspace)); servers.addAll(additional);
         return new ChatSessions(workspace, model, new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),
-                "1", display, readModels, agentSessions, servers, null, null, null, null, 100, policy);
+                "1", display, readModels, agentSessions, servers, null, null, middleware, null, 100, policy);
     }
 
     private static McpServer noteTool(Path workspace) {
@@ -155,5 +171,5 @@ public final class ChatTestDatabase implements AutoCloseable {
         return (T) factory.getProxy();
     }
 
-    @Override public void close() { jdbc.execute("SHUTDOWN"); }
+    @Override public void close() { if (!isolatedMysql) jdbc.execute("SHUTDOWN"); }
 }

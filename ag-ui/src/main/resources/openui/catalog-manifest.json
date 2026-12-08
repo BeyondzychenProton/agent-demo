@@ -3,6 +3,18 @@
   "catalogs": [
     {
       "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r3",
+      "sha256": "0b488c4c3c6e975d339412f6172567482a7683e580c3979db959c7a22a4109ef",
+      "resource": "/openui/catalogs/chat-ui-v1/r3.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r2",
+      "sha256": "4c7f04ef03f6f0dd385c880ce8baecfe918b45b5a41a0960b03718450543de24",
+      "resource": "/openui/catalogs/chat-ui-v1/r2.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
       "catalogRevision": "r1",
       "sha256": "24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77",
       "resource": "/openui/catalogs/chat-ui-v1/r1.txt"

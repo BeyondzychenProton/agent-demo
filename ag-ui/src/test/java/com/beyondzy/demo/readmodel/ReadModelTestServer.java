@@ -44,7 +44,10 @@ public final class ReadModelTestServer {
         @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database) throws Exception {
             Path workspace = System.getProperty("demo.test.workspace") == null ? Files.createTempDirectory("展示联调-")
                     : Path.of(System.getProperty("demo.test.workspace"));
-            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()));
+            var policy = "on-demand".equals(System.getenv("READ_MODEL_TEST_OPENUI_MODE"))
+                    ? new com.beyondzy.demo.config.chat.OpenUiPolicy(true, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.ON_DEMAND,
+                            true, true, true, true, Set.of("1"), "isolated-on-demand") : ChatTestDatabase.openUiPolicy();
+            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()), policy);
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
@@ -65,6 +68,10 @@ public final class ReadModelTestServer {
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            boolean loader = tools.stream().anyMatch(t -> "load_ui_catalog".equals(t.getName()));
+            if (text.contains("OpenUI会议条件验证") && loader) return Flux.just(ChatResponse.builder().id("catalog-request")
+                    .content(List.of(ToolUseBlock.builder().id("isolated-catalog-" + UUID.randomUUID()).name("load_ui_catalog")
+                            .input(Map.of()).content("{}").build())).finishReason("tool_calls").build());
             if (text.contains("OpenUI会议条件验证")) return Flux.just(ChatResponse.builder().id("meeting-form")
                     .content(List.of(TextBlock.builder().text("受控测试：请填写条件，不执行真实会议。\n\n```openui-lang\n" + meetingProgram() + "\n```").build()))
                     .finishReason("stop").build());

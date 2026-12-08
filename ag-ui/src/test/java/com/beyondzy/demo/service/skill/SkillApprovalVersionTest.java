@@ -156,6 +156,40 @@ class SkillApprovalVersionTest {
         }
     }
 
+    @Test
+    void explicitSkillStillAllowsInternalCatalogWithoutBusinessApproval() throws Exception {
+        try (var h = SkillAdminHarness.open(); var db = new ChatTestDatabase()) {
+            h.user(1, null, 0, true);
+            h.admin.create(1, new SkillDraft("ui-skill", "界面业务说明", "SKILL_BODY_PINNED", "0", null, "0", List.of()));
+            h.admin.replaceBindings(1, "session-chat", List.of("ui-skill"), 0);
+            var repo = repository(h); var observed = new CopyOnWriteArrayList<String>();
+            Model model = new Model() {
+                public String getModelName() { return "explicit-skill-catalog"; }
+                public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+                    String text = com.beyondzy.demo.readmodel.ReadModelStore.json(messages); observed.add(text);
+                    boolean loaded = text.contains("Component Signatures");
+                    if (!loaded) assertTrue(tools.stream().anyMatch(t -> t.getName().equals("load_ui_catalog")));
+                    ContentBlock block = loaded ? TextBlock.builder().text("```openui-lang\nroot = TextContent(\"受控Skill\")\n```").build()
+                            : ToolUseBlock.builder().id("internal-catalog").name("load_ui_catalog").input(Map.of()).content("{}").build();
+                    return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString()).content(List.of(block)).finishReason(loaded ? "stop" : "tool_calls").build());
+                }
+            };
+            var policy = new com.beyondzy.demo.config.chat.OpenUiPolicy(true, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.ON_DEMAND,
+                    true, true, true, true, Set.of("1"), "explicit-isolated");
+            try (var sessions = new ChatSessions(workspace, model, new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),
+                    "1", db.display, db.readModels, null, List.of(), repo, null, List.of(), h.visibility, 100, policy)) {
+                var option = sessions.skillOptions().getFirst();
+                sessions.submit("explicit-ui", "ui", "显示受控业务界面", new SelectedChatSkill(option.name(), option.contentHash()),
+                        com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.VERSION, "web-pc");
+                await(() -> sessions.task("explicit-ui", "ui").settled());
+                assertEquals("completed", sessions.task("explicit-ui", "ui").status());
+                assertEquals(2, observed.size()); assertTrue(observed.stream().allMatch(t -> t.contains("SKILL_BODY_PINNED")));
+                assertTrue(sessions.snapshot("explicit-ui").pending().isEmpty());
+                assertEquals(option.contentHash(), sessions.skillOptions().getFirst().contentHash());
+            }
+        }
+    }
+
     private ChatSessions sessions(ChatTestDatabase db,Model model,VersionedSkillRepository repository,
             SkillVisibilityService visibility,McpServer server,MiddlewareBase observer) {
         return new ChatSessions(workspace,model,new WorkspaceSessionLogStore(new LocalFilesystem(workspace)),

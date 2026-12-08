@@ -65,3 +65,17 @@ test("路径只选原始值，工具中的伪 UI 节点仍作为文本", () => {
   for (const path of ["/__proto__", "/constructor", "/toString", "/items/~2", "items"]) assert.equal(atPointer(raw, path), undefined);
   assert.equal(resultCell({ type: "element", typeName: "Button" }), '{"type":"element","typeName":"Button"}');
 });
+
+
+test("compatible catalogs retain immutable r1/r2 and verify every manifest asset", async () => {
+  const { createHash } = await import("node:crypto");
+  const base = new URL("../../ag-ui/src/main/resources/openui/", import.meta.url);
+  const manifest = JSON.parse(readFileSync(new URL("catalog-manifest.json", base), "utf8"));
+  assert.equal(manifest.catalogs[0].catalogRevision, "r3");
+  for (const catalog of manifest.catalogs) {
+    const body = readFileSync(new URL(catalog.resource.replace("/openui/", ""), base), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(createHash("sha256").update(body).digest("hex"), catalog.sha256);
+  }
+  assert.equal(manifest.catalogs.find(c => c.catalogRevision === "r1").sha256, "24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77");
+  assert.equal(manifest.catalogs.find(c => c.catalogRevision === "r2").sha256, "4c7f04ef03f6f0dd385c880ce8baecfe918b45b5a41a0960b03718450543de24");
+});

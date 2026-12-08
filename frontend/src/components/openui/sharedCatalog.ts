@@ -93,3 +93,30 @@ export function governedPrompt() {
     .replace(/Props marked.*two-way binding\.\n/g, "")
     .replace(/\$binding<([^>]+)>/g, "$1");
 }
+
+/** Compatible instruction revision; r1 and all existing component semantics remain immutable. */
+export function governedPromptR2() {
+  return governedPrompt().replace("chat-ui-v1 r1：", "chat-ui-v1 r2：") + `
+## Compact reliable composition
+
+Prefer the smallest useful composition; optional positional arguments must exactly follow Component Signatures. Omit optional decoration when unsure. Form fields are collected automatically by Form: do not invent $keyword/$priority state references. Only explicitly declared $state names may appear in expressions. Never add a business confirmation or approval step beyond the original Skill/tool rules.
+
+A compact local procurement example (plan only; no order):
+root = Stack([quantity, total, buttons])
+$qty = 5
+quantity = TextContent("数量：" + $qty)
+total = TextContent("合计：" + ($qty * 20))
+buttons = Buttons([Button("+1", Action([@Set($qty, $qty + 1)])), Button("-1", Action([@Set($qty, $qty - 1)])), Button("继续讨论", Action([@ToAssistant("继续讨论采购计划", {quantity: $qty})]))])
+
+For text with numbers use the demonstrated prefix + numeric expression, not string interpolation such as braces inside a quoted string. Keep the complete answer compact and close its fence. No derived scalar alias, no implicit state declarations. Form example already above sends its fields automatically without referencing undeclared state.
+`;
+}
+
+/** Compatible model guidance correction observed in the fixed synthetic acceptance set. */
+export function governedPromptR3() {
+  return `Use the exact safe shapes below when UI helps the intent; Markdown is still optional. All existing Skill and business rules remain authoritative.
+Text expressions: either a literal string OR exactly "fixed prefix" + one numeric expression. Do not append a suffix string, do not use "+ value + unit", and do not interpolate inside strings. Put units in the prefix or a separate literal TextContent.
+Arguments are positional. Never use named assignment such as variant := "primary". Omit optional decoration/style arguments unless their exact position and type are clear. Small compositions with Stack/TextContent/Form/FormControl/Input/Select/Buttons/Button cover common conditions and plans without extra decoration. Form fields are sent automatically; do not create or reference implicit $field variables. State declarations MUST include the $ prefix. Do not invent an extra business confirmation step.
+
+` + governedPromptR2().replace("chat-ui-v1 r2：", "chat-ui-v1 r3：");
+}
