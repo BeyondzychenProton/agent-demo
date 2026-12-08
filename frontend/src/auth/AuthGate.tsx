@@ -1,3 +1,4 @@
+import { clearResultReads } from "@/components/openui/resultReads";
 import { ReactNode, useCallback, useEffect, useState } from "react";
 import { AuthExpiredError, fetchMe, logout, type AuthUser } from "@/auth/api";
 import { LoginPage } from "@/auth/LoginPage";
@@ -21,9 +22,9 @@ export function AuthGate({ children, demoLogin }: {
       const user = await (demoLogin ?? fetchMe());
       try {
         const prior = sessionStorage.getItem("session-chat.openui-user");
-        if (prior !== String(user?.userId ?? "")) clearUiDrafts();
+        if (prior !== String(user?.userId ?? "")) { clearUiDrafts(); clearResultReads(); }
         sessionStorage.setItem("session-chat.openui-user", String(user?.userId ?? ""));
-      } catch { clearUiDrafts(); /* 草稿存储不可用不影响已登录身份。 */ }
+      } catch { { clearUiDrafts(); clearResultReads(); } /* 草稿存储不可用不影响已登录身份。 */ }
       setState(user ? { status: "authenticated", user } : { status: "anonymous" });
     } catch {
       setState({ status: "anonymous" });
@@ -37,7 +38,7 @@ export function AuthGate({ children, demoLogin }: {
   useEffect(() => {
     const onUnhandled = (event: PromiseRejectionEvent) => {
       if (event.reason instanceof AuthExpiredError) {
-        clearUiDrafts();
+        clearUiDrafts(); clearResultReads();
         setState({ status: "anonymous" });
       }
     };
@@ -49,7 +50,7 @@ export function AuthGate({ children, demoLogin }: {
     setLogoutError("");
     try {
       await logout();
-      clearUiDrafts();
+      clearUiDrafts(); clearResultReads();
       sessionStorage.removeItem("session-chat.active-thread");
       setState({ status: "anonymous" });
     } catch (error) {

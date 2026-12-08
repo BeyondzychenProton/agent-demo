@@ -2,6 +2,7 @@ import "./runtime.ts";
 import { defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
 import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui/genui-lib";
 import { z } from "zod/v4";
+import { resourceComponents } from "./policy.ts";
 
 export const OPENUI_VERSION = "chat-ui-v1";
 const pointer = z.string().max(500).regex(/^(\/.*)?$/);
@@ -46,4 +47,33 @@ export function sharedPrompt() {
   prompt = prompt.split("Always pass a Buttons(...) reference as the third Form argument.").join("Always pass Buttons as the second Form argument: Form(name, buttons, fields).")
     .split("passed to the assistant as hidden data").join("included as JSON in the visible user message");
   return prompt;
+}
+
+/** The revisioned catalog uses official extension/removal, keeping schema references closed. */
+export function governedLibrary() {
+  const base = createSharedLibrary(() => null);
+  const narrowed = base.extend({ components: { override: [
+    { ...base.components.Input, props: z.object({ ...base.components.Input.props.shape,
+      type: z.enum(["text", "email", "number"]).optional(),
+      rules: z.object({ required: z.boolean().optional(), min: z.number().optional(), max: z.number().optional(),
+        minLength: z.number().optional(), maxLength: z.number().optional(), pattern: z.literal("^[0-9]*[05]$").optional() }).optional() }) },
+    { ...base.components.ListItem, props: base.components.ListItem.props.omit({ image: true }) },
+    { ...base.components.ContextCardItem, props: base.components.ContextCardItem.props.omit({ bgImageSrc: true, bgImageAlt: true }) },
+  ] } });
+  return narrowed.extend({ components: { remove: [...resourceComponents] } });
+}
+export function governedPrompt() {
+  return governedLibrary().prompt({ inlineMode: true, bindings: false, builtinFunctions: false, toolCalls: false, editMode: false,
+    preamble: "chat-ui-v1 r1：所有业务Skill共用的受治理Web表达目录。是否使用UI由你按用户意图判断。",
+    examples: ['root = Form("conditions", buttons, [field])\nfield = FormControl("主题", Input("subject", "主题", "text", {required: true}))\nbuttons = Buttons([Button("继续", Action([@ToAssistant("按已填条件继续")]))])',
+      'root = ToolResult("真实callId", "/result/items", [{label:"名称", path:"/name"}], "table")'],
+    additionalRules: [
+      "只使用顶层闭合的openui-lang围栏；每块完整root，外围保留可读正文，尽量紧凑使完整回答不超过4096 UTF-8 bytes。普通问答直接Markdown。",
+      "仅支持字面量、有界组件组合引用、字面量标量$state；数值表达式仅数字状态与常数的简单算术及Round/Abs/Floor/Ceil。文字可用固定前缀+一个数值表达式。",
+      "不支持Each、派生标量别名链、动态集合、成员/索引、脚本、Query/Mutation/Run、任意正则或资源图片。Input仅text/email/number；pattern只允许精确^[0-9]*[05]$，其输入最多10位数字。",
+      "Action最多4步：Set仅对本块已声明标量作同类型常量赋值，数字可作$qty+1式固定增减；Reset回默认值；最多一次ToAssistant。表单Form(name, buttons, fields)发送可见消息，不是业务授权或审批。外链未开放。",
+      "真实结果仅用ToolResult引用本轮在前的真实业务工具callId和JSON Pointer；禁止引用load_ui_catalog。框架完成不等于业务成功，保留原状态。原choice/HITL、Skill和MCP权限继续有效。",
+      "每块最多16000字符、200声明、32层、500组件；表格20列100行，图表最多8series/1000points；不支持的构造直接Markdown降级。不编造替代工具结果。",
+    ],
+  });
 }

@@ -200,3 +200,42 @@ test("原文截断但完整变体可只读显示，复制所选版本移除活�
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain("仅在原会话中查看"); expect(copied).not.toContain("TextContent");
 });
+
+test("安全子集拒绝危险程序和外发资源，粘贴在setter前受限", async ({ page }) => {
+  const dangerous = 'root=TextContent("safe")\na="x"\nb=a+a\nc=b+b';
+  const f = await fixture(page, [answer(dangerous)]);
+  const external: string[] = [];
+  page.on("request", request => { if (!new URL(request.url()).hostname.match(/^(127\.0\.0\.1|localhost)$/)) external.push(request.url()); });
+  await page.goto("/"); await expect(page.getByRole("alert").filter({ hasText: "交互界面格式未完成或不受支持" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const baseline = new Set(external); external.length = 0;
+  console.log("OPENUI_EXISTING_EXTERNAL_FONT_URLS", JSON.stringify([...baseline]));
+  f.set([answer('root=Stack([Image("https://unapproved.example/test.png"), TextContent("![image](https://unapproved.example/md.png) [link](https://unapproved.example/path)")])')]);
+  await page.reload(); await expect(page.getByText("该资源组件暂不支持", { exact: false })).toBeVisible();
+  await expect(page.locator(".chat-openui img, .chat-openui a[href]")).toHaveCount(0); expect(external.filter(url => !baseline.has(url))).toEqual([]);
+  f.set([answer(tickets)]); await page.reload();
+  const input = page.getByLabel(/^工单关键词/); await input.fill("z".repeat(10000));
+  expect((await input.inputValue()).length).toBeLessThanOrEqual(2000);
+  await page.getByRole("button", { name: "查询工单" }).click();
+  await expect.poll(() => f.sent.length).toBe(1); expect(String(f.sent[0].message).length).toBeLessThan(8000);
+});
+test("同源结果去重与两并发四来源预算", async ({ page }) => {
+  const program = 'root=Stack([' + ["a", "a", "b", "c", "d", "e"].map(id => `ToolResult("${id}")`).join(",") + '])';
+  const f = await fixture(page, [answer(program)]); let running = 0, max = 0; const reads: string[] = [];
+  await page.route(`**/api/v2/threads/${f.thread}/tool-results/*`, async route => {
+    const call = new URL(route.request().url()).pathname.split("/").pop()!; reads.push(call); max = Math.max(max, ++running);
+    await new Promise(resolve => setTimeout(resolve, 150)); running--;
+    await route.fulfill({ json: { sourceItemId: call, toolCallId: call, turnId: "turn", name: "query", status: "completed", result: { value: call } } });
+  });
+  await page.goto("/"); await expect(page.getByText("结果引用数量超限", { exact: false })).toBeVisible();
+  await expect(page.getByRole("region", { name: "工具结果" })).toHaveCount(5);
+  expect(reads.sort()).toEqual(["a", "b", "c", "d"]); expect(max).toBeLessThanOrEqual(2);
+});
+test("草稿只持久化普通字段和摘要，人员和本地状态不落盘", async ({ page }) => {
+  await fixture(page, [answer(meeting)]); await page.goto("/");
+  await page.getByLabel(/^会议主题/).fill("可持久化普通规划");
+  await page.getByLabel(/^参会人姓名/).fill("敏感参会人资料");
+  const stored = await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui.")).map(k => sessionStorage.getItem(k)).join(""));
+  expect(stored).toContain("可持久化普通规划"); expect(stored).not.toContain("敏感参会人资料");
+  expect(stored).not.toContain("root ="); expect(stored).not.toContain("participants"); expect(stored).not.toContain("$qty");
+});

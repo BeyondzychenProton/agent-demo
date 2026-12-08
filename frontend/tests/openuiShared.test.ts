@@ -33,13 +33,13 @@ test("显式动作只发送作用域表单及 context，不泄露其他表单或
   assert.throws(() => actionMessage({ type: "continue_conversation", humanFriendlyMessage: "x".repeat(8001) }), /过长/);
 });
 
-test("宿主动作回传可见消息，链接限于 HTTP(S)", async () => {
+test("宿主动作回传可见消息，模型外链默认关闭", async () => {
   const messages: string[] = [], urls: string[] = [];
   const host = { send: async (message: string) => { messages.push(message); }, openUrl: (url: string) => { urls.push(url); } };
   await dispatchAction({ type: "continue_conversation", humanFriendlyMessage: "继续", params: {} }, host);
   assert.deepEqual(messages, ["继续"]);
-  await dispatchAction({ type: "open_url", params: { url: "https://example.com" } }, host);
-  assert.deepEqual(urls, ["https://example.com/"]);
+  await assert.rejects(dispatchAction({ type: "open_url", params: { url: "https://example.com" } }, host));
+  assert.deepEqual(urls, []);
   for (const url of ["javascript:alert(1)", "data:text/html,unsafe", "file:///test", "/relative"])
     await assert.rejects(dispatchAction({ type: "open_url", params: { url } }, host));
 });

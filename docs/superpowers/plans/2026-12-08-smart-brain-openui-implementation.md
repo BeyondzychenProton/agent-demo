@@ -782,3 +782,13 @@ token：bootstrap/schema/catalog/history/total、缓存语义、基线对照
 - 真实ReadModelStore投影→浏览器PC/H5实测：会议1947 bytes、采购179 bytes、工单122 bytes；每个场景每个渠道各1个主动UI回答。每渠道三类业务合法UI3/3、截断0/3、展示3/3；每场景每渠道1/1、0/1、1/1。显式Skill组本阶段无样本，不能推断其展示率。
 - Unicode边界每渠道各3个样本：4095/4096均展示，4097产生details.text且0活动块/0结果读取；边界合法3/3、截断1/3、展示2/3，属于预期安全降级。未修改4096-byte/1024-code-point限制，不自动拼接详情页。
 - 证据：`frontend/openui-p02-{unit,e2e,retest,final,build}.log`、`ag-ui/openui-p02-backend-final.log`、`ag-ui/target/openui-projection.json`及Playwright附件。测试只用隔离H2/受控模型工具，无真实业务操作。提交前检查Java diff仅涉及静态分享与隔离测试，无数据库访问变更。
+
+### P0.3：固定安全子集与资源边界
+
+- 官方tokenize/split/parseExpression仅用于固定准入检查，求值/状态/渲染仍全部交官方运行时。policy约150行：固定组件/动作名单、标量字面量与简单数值形态、直接限额和有界引用遍历。拒绝未使用声明中的危险表达式、Each/派生标量链/动态索引/原型键/任意pattern；没有自研求值器、类型推导、符号执行或资源证明。流式更新合并到requestAnimationFrame，最终非法块清空旧活动frame。
+- 白名单外资源组件变静态占位，父组件直接消费的image/URL属性也清理；内部Markdown禁图片/链接外发。EditableTable无典型编辑需求，本轮降级为有界只读文本；其余官方组件原位复用。输入在官方setter前限制，所有表单命名与$state分离，固定数字pattern保留。模型OpenUrl默认拒绝，不新增确认步骤。
+- 动作在JSON序列化前检查纯JSON、循环/深度/字段预算，再检查8000字符/32KiB。ToolResult同回答4来源/2并发、promise去重、有界流读取、5分钟缓存及会话/账号切换取消；不自动重试业务。
+- 草稿格式2只存source长度/非授权用途摘要、允许的普通规划字段和提交收据，敏感/未列入字段仅内存，不落完整DSL/结果/$state。内存80条、单草稿32KiB、sessionStorage40条/1MiB、24小时TTL；旧全量格式丢弃，存储失败不影响身份/HTTP回执。摘要只用于状态身份，不作为授权。
+- 本轮单测79/79通过，无失败/跳过；TypeScript/构建通过。OpenUI浏览器24个不同用例通过（全量首轮23/24、资源占位修复后安全/流式3/3复验）；另外2/2来源并发及敏感草稿复验通过。此前初次包装导致React change失效，已定位为capture写值影响value tracker，改用change capture且仅修改越界值，原生提交和草稿已恢复。
+- 浏览器捕获全部非宿主请求发现既有页面Google Fonts请求；该路径来自原页面字体，新增模型资源/Markdown/动作未新增非宿主目的地。测试记录字体基线并校验UI增量为0；不把它描述为整个应用零外网。生产网络/字体政策留在发布门禁，未擅自修改全局字体。
+- 证据：`frontend/openui-p03-{unit-final,final,security,last,build}.log`。准入检查100次、1803-byte/100文字组件样本输出p50/p95于unit-final日志；仅为固定语法检查耗时，不冒充完整Renderer或首屏性能。预算按本机三类样本保留，生产容量/设备验收仍需独立证据。新目录schema由官方extend/remove生成且验证引用闭包，旧inline资产不覆盖。

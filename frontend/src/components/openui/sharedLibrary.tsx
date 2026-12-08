@@ -1,10 +1,26 @@
-import { Fragment, useContext, type ReactNode } from "react";
+import { Fragment, useContext, type ReactNode, type FormEvent } from "react";
+import ReactMarkdown from "react-markdown";
 import type { ComponentRenderProps, ElementNode } from "@openuidev/react-lang";
 import { createSharedLibrary } from "./sharedCatalog";
 import { ToolResult } from "./ToolResult";
 import { createMeetingLibrary } from "./catalog";
 import { MeetingForm, MeetingResult } from "./legacyMeeting";
 import { ScopeContext } from "./scope";
+import { resourceComponents } from "./policy";
+
+// Resource props may be consumed directly by a parent, without renderNode. Strip them there too.
+function safeProps(value: unknown, depth = 0): unknown {
+  if (depth > 32) return undefined;
+  if (Array.isArray(value)) return value.map(x => safeProps(x, depth + 1));
+  if (value && typeof value === "object") {
+    if ("typeName" in value && resourceComponents.has(String(value.typeName))) return { ...value, typeName: "TextContent", props: { text: "该资源组件暂不支持，请参考文字说明。" } };
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !/^(src|href|url|image|bgImageSrc|__proto__|prototype|constructor)$/i.test(key))
+      .map(([key, child]) => [key, safeProps(child, depth + 1)]));
+  }
+  return value;
+}
+const safeMarkdown = { img: () => null, a: ({ children }: { children?: ReactNode }) => <span>{children}</span> };
+const controls = new Set("Form Input TextArea Select DatePicker Slider CheckBoxGroup RadioGroup SwitchGroup Chips OptionCards Button Buttons IconButton MeetingForm".split(" "));
 
 // 参照 QwenPaw 的稳定语句身份适配：较早的前向引用到达时，不卸载已经填写的字段。
 function renderStable(value: unknown, render: ComponentRenderProps["renderNode"]): ReactNode {
@@ -25,10 +41,25 @@ export const library = combined.extend({ components: { override: Object.values(c
   const Original = definition.component;
   function StableComponent(props: ComponentRenderProps) {
     const scope = useContext(ScopeContext);
-    const content = <Original {...props} renderNode={value => renderStable(value, props.renderNode)} />;
+    if (resourceComponents.has(definition.name)) return <p>该资源组件暂不支持，请参考文字说明。</p>;
+    if (["TextContent", "MarkDownRenderer"].includes(definition.name)) return <ReactMarkdown skipHtml components={safeMarkdown}>{String(props.props.text ?? props.props.textMarkdown ?? "")}</ReactMarkdown>;
+    // No typical workflow requires spreadsheet editing; retain a bounded, inert text view.
+    if (definition.name === "EditableTable") return <pre>{JSON.stringify(props.props.rows ?? props.props).slice(0, 32000)}</pre>;
+    const sanitized = safeProps(props.props) as ComponentRenderProps["props"];
+    const content = <Original {...props} props={sanitized} renderNode={value => renderStable(value, props.renderNode)} />;
+    const limitInput = (event: FormEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
+      const rules = props.props.rules as { maxLength?: number; pattern?: string } | undefined;
+      const max = Math.min(target instanceof HTMLTextAreaElement ? 8000 : 2000, rules?.maxLength ?? 8000);
+      target.maxLength = max;
+      const next = rules?.pattern === "^[0-9]*[05]$" ? target.value.replace(/\D/g, "").slice(0, 10) : target.value.slice(0, max);
+      if (target.value !== next) target.value = next;
+    };
     // 禁止历史表单发起动作，但只读结果的原生翻页仍可使用。
-    return definition.name === "Form" || definition.name === "Button"
-      ? <fieldset className="openui-content" disabled={scope?.readOnly}>{content}</fieldset> : content;
+    return controls.has(definition.name) || props.props.action
+      ? <fieldset className="openui-content" disabled={scope?.readOnly} onChangeCapture={limitInput}
+          onClickCapture={event => { if (scope?.readOnly) { event.preventDefault(); event.stopPropagation(); } }}>{content}</fieldset> : content;
   }
   return { ...definition, component: StableComponent };
 }) } });

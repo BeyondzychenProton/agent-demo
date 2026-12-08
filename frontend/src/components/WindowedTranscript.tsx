@@ -1,3 +1,4 @@
+import { clearResultReads } from "./openui/resultReads";
 import { originalDisplay, renderEligible, type AnswerDisplay } from "./openui/answerDisplay";
 import { createContext, useContext, lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -20,6 +21,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
   threadId: string; diagnostic?: boolean; emptyState?: ReactNode;
 }) {
   const view = useThreadView(threadId);
+  useEffect(() => () => clearResultReads(threadId), [threadId]);
   const showWelcome = emptyState && !view.items.length && !view.error && !view.submission && !view.loading;
   const scroll = useRef<HTMLDivElement>(null);
   const following = useRef(true);

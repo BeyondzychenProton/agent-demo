@@ -1,7 +1,8 @@
 import "./runtime";
+import { checkProgram } from "./policy";
 import { resultEligible, type AnswerDisplay } from "./answerDisplay";
 import { activeUiBlocks } from "./markdown";
-import { Component, createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createStreamingParser, Renderer, type ActionEvent } from "@openuidev/react-lang";
@@ -44,13 +45,16 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   const displayed = useRef("");
   const streaming = entry.item.kind === "message" && !!entry.item.partial;
   const frame = useMemo(() => {
-    if (source.length > 16000) return { source: "", error: true };
+    if (!checkProgram(source).ok) {
+      if (!streaming) displayed.current = "";
+      return { source: streaming ? displayed.current : "", error: !streaming };
+    }
     try {
       const result = parser.set(source, !streaming);
       const errors = result.meta.errors.some(e => e.severity !== "warning");
       if (result.queryStatements.length || result.mutationStatements.length) return { source: "", error: true };
       const complete = !!(result.root || result.rootExpression) && !result.meta.incomplete && !errors;
-      if (!streaming && (!complete || !closed || result.meta.unresolved.length)) return { source: "", error: true };
+      if (!streaming && (!complete || !closed || result.meta.unresolved.length)) { displayed.current = ""; return { source: "", error: true }; }
       if (complete) displayed.current = source;
       return { source: displayed.current, error: false };
     } catch { return { source: streaming ? displayed.current : "", error: !streaming }; }
@@ -86,7 +90,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   </div>;
 }
 
-interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean; display: AnswerDisplay }
+interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean; display: AnswerDisplay; blocks?: ReturnType<typeof activeUiBlocks> }
 const MarkdownContext = createContext<MarkdownScope | null>(null);
 // 稳定的组件类型让 Markdown 流式重算不会反复卸载运行时。
 const Code: NonNullable<Components["code"]> = ({ className, children, node, ...props }) => {
@@ -96,7 +100,9 @@ const Code: NonNullable<Components["code"]> = ({ className, children, node, ...p
   const source = String(children).replace(/\n$/, "");
   if (!source.trimEnd().startsWith(previous.current.trimEnd())) revision.current++;
   previous.current = source;
-  if (className !== "language-openui-lang" || !activeUiBlocks(scope.text).some(block => block.start === node?.position?.start.offset)) return <code className={className} {...props}>{children}</code>;
+  if (className !== "language-openui-lang" || !scope.blocks?.some(block => block.start === node?.position?.start.offset)) return <code className={className} {...props}>{children}</code>;
+  const active = scope.blocks ?? [];
+  if (active.length > 8 || active.reduce((n, b) => n + new TextEncoder().encode(b.source).length, 0) > 131072 || active.reduce((n, b) => n + checkProgram(b.source).components, 0) > 1000) return <p>界面内容超出展示预算，请参考文字说明。</p>;
   const start = node?.position?.start.offset ?? 0, end = node?.position?.end.offset ?? scope.text.length;
   const lines = scope.text.slice(start, end).trimEnd().split("\n");
   const opening = /^\s*(`{3,}|~{3,})/.exec(lines[0] ?? "")?.[1] ?? "```";
@@ -106,5 +112,16 @@ const Code: NonNullable<Components["code"]> = ({ className, children, node, ...p
 };
 const markdownComponents: Components = { code: Code, pre: ({ children }) => <div className="meeting-code-container">{children}</div> };
 export function OpenUIReply(scope: MarkdownScope) {
-  return <MarkdownContext.Provider value={scope}><ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm]} skipHtml>{scope.text}</ReactMarkdown></MarkdownContext.Provider>;
+  const latest = useRef(scope.text); latest.current = scope.text;
+  const pending = useRef<number | undefined>(undefined);
+  const [sample, setSample] = useState(scope.text);
+  const streaming = scope.display.phase === "streaming";
+  useEffect(() => {
+    if (!streaming) { if (pending.current !== undefined) cancelAnimationFrame(pending.current); pending.current = undefined; return; }
+    if (pending.current === undefined) pending.current = requestAnimationFrame(() => { pending.current = undefined; setSample(latest.current); });
+  }, [scope.text, streaming]);
+  useEffect(() => () => { if (pending.current !== undefined) cancelAnimationFrame(pending.current); }, []);
+  const text = streaming ? sample : scope.text;
+  const blocks = useMemo(() => activeUiBlocks(text), [text]);
+  return <MarkdownContext.Provider value={{ ...scope, text, blocks }}><ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm]} skipHtml>{text}</ReactMarkdown></MarkdownContext.Provider>;
 }
