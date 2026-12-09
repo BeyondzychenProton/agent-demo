@@ -20,6 +20,11 @@ function cleanState(state: unknown): Record<string, unknown> {
     if (++count > 200 || depth > 4 || key.startsWith("$") || ["__proto__", "prototype", "constructor"].includes(key)) return undefined;
     if (typeof value === "string") return value.length <= 8000 ? value : undefined;
     if (typeof value === "boolean" || typeof value === "number" && Number.isFinite(value)) return value;
+    if (value instanceof Date) {
+      if (Object.getPrototypeOf(value) !== Date.prototype || Object.keys(value).length) return undefined;
+      const time = Date.prototype.getTime.call(value);
+      return Number.isFinite(time) ? new Date(time) : undefined;
+    }
     if (Array.isArray(value)) {
       if (value.length > 1000) return undefined;
       const entries = value.map(child => typeof child === "string" || typeof child === "number" || typeof child === "boolean"

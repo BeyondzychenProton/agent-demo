@@ -3,6 +3,9 @@ import type { ToolResultSource } from "./toolResults";
 type Group = { thread: string; expires: number; calls: Set<string>; cache: Map<string, Promise<ToolResultSource>>;
   controllers: Set<AbortController>; running: number; queue: (() => void)[]; bytes: number; disposed: boolean };
 const groups = new Map<string, Group>();
+export function resultGroupKey(user: string, thread: string, answer: string, version: number, displayVersion = "original") {
+  return JSON.stringify([user, thread, answer, version, displayVersion]);
+}
 function group(key: string, thread: string): Group {
   for (const [id, value] of groups) if (value.expires <= Date.now()) { dispose(value); groups.delete(id); }
   const prior = groups.get(key);
@@ -59,6 +62,6 @@ export function readResult(key: string, thread: string, call: string, fetcher: (
   g.cache.set(call, task); return task;
 }
 function dispose(g: Group) { g.disposed = true; g.bytes = 0; g.controllers.forEach(c => c.abort()); g.queue.splice(0).forEach(run => run()); }
-export function clearResultReads(thread?: string) {
-  for (const [key, g] of groups) if (!thread || thread === g.thread) { dispose(g); groups.delete(key); }
+export function clearResultReads(thread?: string, groupKey?: string) {
+  for (const [key, g] of groups) if ((!thread || thread === g.thread) && (!groupKey || key === groupKey)) { dispose(g); groups.delete(key); }
 }

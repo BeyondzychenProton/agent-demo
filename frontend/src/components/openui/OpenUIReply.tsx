@@ -12,6 +12,7 @@ import { OpenUiTheme, OpenUiUser, ScopeContext } from "./scope";
 import { dispatchAction } from "./actions";
 import { ThemeProvider } from "@openuidev/react-ui";
 import { draftKey, readDraft, writeDraft } from "./drafts";
+import { clearResultReads, resultGroupKey } from "./resultReads";
 import { getThreadStore, submissionBlocked, useThreadView, type ViewItem } from "@/readmodel/threadStore";
 import { submitMessage } from "@/readmodel/submitMessage";
 import { isCompletedAnswer } from "@/types/chat";
@@ -80,7 +81,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   const readOnly = !canSend() || view.submissionBlocked;
   return <div className="meeting-openui chat-openui" aria-busy={streaming} data-openui-block={blockId}>
     {frame.error || failure ? <p role="alert">交互界面格式未完成或不受支持，请参考文字说明或让助手重新生成。</p>
-      : <ScopeContext.Provider value={{ userId, entry, threadId, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><UiBoundary>
+      : <ScopeContext.Provider value={{ userId, entry, threadId, displayVersion: display.versionKey, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><UiBoundary>
         <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={uiTheme} darkTheme={uiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
           onStateUpdate={state => { if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
           onError={errors => { if (!streaming && errors.some(e => e.severity !== "warning")) setFailure("invalid"); }}
@@ -114,6 +115,17 @@ const Code: NonNullable<Components["code"]> = ({ className, children, node, ...p
 };
 const markdownComponents: Components = { code: Code, pre: ({ children }) => <div className="meeting-code-container">{children}</div> };
 export function OpenUIReply(scope: MarkdownScope) {
+  const userId = useContext(OpenUiUser);
+  const groupKey = resultGroupKey(userId, scope.threadId, scope.entry.itemId, scope.entry.contentVersion, scope.display.versionKey);
+  // One reply owns all of its blocks. Replacing or unmounting it must not cancel another answer's shared reads.
+  const resultOwner = useRef({ groupKey });
+  useEffect(() => {
+    const owner = { groupKey }; resultOwner.current = owner;
+    return () => { queueMicrotask(() => {
+      // React StrictMode immediately replays the same effect; retain that live owner's deduplicated request.
+      if (resultOwner.current === owner || resultOwner.current.groupKey !== groupKey) clearResultReads(scope.threadId, groupKey);
+    }); };
+  }, [scope.threadId, groupKey]);
   const latest = useRef(scope.text); latest.current = scope.text;
   const pending = useRef<number | undefined>(undefined);
   const [sample, setSample] = useState(scope.text);

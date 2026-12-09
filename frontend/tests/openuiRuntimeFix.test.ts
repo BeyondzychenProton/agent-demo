@@ -162,3 +162,44 @@ test('official untyped field envelopes still submit scalar values after memory r
     assert.ok(!s.getItem(key).includes('ordinary'));
   } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
 });
+
+test('clearing one answer result group cancels only its requests in the same thread', async () => {
+  clearResultReads(); const a = controlled(), b = controlled(); let keptSignal!: AbortSignal;
+  const old = readResult('old-answer', 'same-thread', 'call', async () => a.response);
+  const kept = readResult('other-answer', 'same-thread', 'call', async signal => { keptSignal = signal; return b.response; });
+  const settled = Promise.allSettled([old, kept]);
+  a.put('{"part":"' + '中'.repeat(400000)); await tick();
+  // The second argument scopes disposal to the replaced/unmounted answer.
+  Reflect.apply(clearResultReads, undefined, ['same-thread', 'old-answer']);
+  assert.equal(keptSignal.aborted, false);
+  b.put('{"kept":true}'); b.end();
+  const result = await settled;
+  assert.equal(result[0].status, 'rejected'); assert.equal(result[1].status, 'fulfilled');
+  assert.ok(await readResult('new-answer','same-thread','new',async()=>new Response(JSON.stringify({ text:'中'.repeat(400000) }))));
+  clearResultReads();
+});
+
+test('official calendar dates and ranges survive memory remount and submit the selected local days', () => {
+  const s = storage(); clearUiDrafts(); const key = draftKey('u', 't', 'dates', 0);
+  try {
+    const single = new Date(2027,0,2), from = new Date(2027,0,3), to = new Date(2027,0,5);
+    const state = { conditions: { day: { value: single, componentType: undefined },
+      period: { value: { from, to }, componentType: undefined } } };
+    writeDraft(key, { source, state }); const restored = readDraft(key, source).state;
+    assert.deepEqual(restored, state);
+    const message = actionMessage({ type:'continue_conversation',humanFriendlyMessage:'继续',formName:'conditions',formState:restored });
+    assert.deepEqual(JSON.parse(message.split('\n\n')[1]!).form, { day:'2027-01-02',period:{from:'2027-01-03',to:'2027-01-05'} });
+    assert.ok(!s.getItem(key).includes('2027')); assert.ok(!s.getItem(key).includes('period'));
+  } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
+});
+
+test('date normalization is limited to form fields and never executes custom serialization', () => {
+  const event = { type:'continue_conversation',humanFriendlyMessage:'继续',formName:'f' } as const;
+  const date = new Date(2027,0,2);
+  assert.equal(JSON.parse(actionMessage({ ...event, formState:{f:{date:{value:date,componentType:undefined}}} }).split('\n\n')[1]!).form.date, '2027-01-02');
+  assert.throws(()=>actionMessage({...event,params:{context:{date}}}));
+  assert.throws(()=>actionMessage({...event,formState:{f:{date:{value:new Date(NaN),componentType:undefined}}}}));
+  let called = false; const custom = new Date(); custom.toJSON = () => { called = true; return 'unexpected'; };
+  assert.throws(()=>actionMessage({...event,formState:{f:{date:{value:custom,componentType:undefined}}}}));
+  assert.equal(called,false);
+});

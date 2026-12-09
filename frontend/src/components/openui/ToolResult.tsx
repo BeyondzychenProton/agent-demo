@@ -1,4 +1,4 @@
-import { readResult, reserveResult } from "./resultReads";
+import { readResult, reserveResult, resultGroupKey } from "./resultReads";
 import { useContext, useEffect, useMemo, useState } from "react";
 import type { ComponentRenderProps } from "@openuidev/react-lang";
 import { openuiLibrary } from "@openuidev/react-ui/genui-lib";
@@ -13,11 +13,11 @@ const OfficialTable = openuiLibrary.components.Table.component;
 export function ToolResult({ props }: ComponentRenderProps<z.infer<typeof toolResultSchema>>) {
   const scope = useContext(ScopeContext)!;
   const view = useThreadView(scope.threadId);
-  const groupKey = JSON.stringify([scope.userId, scope.threadId, scope.entry.itemId, scope.entry.contentVersion]);
+  const groupKey = resultGroupKey(scope.userId, scope.threadId, scope.entry.itemId, scope.entry.contentVersion, scope.displayVersion);
   const withinBudget = scope.allowResults && reserveResult(groupKey, scope.threadId, props.toolCallId);
   const local = useMemo(() => withinBudget && scope.userId && scope.allowResults ? localToolResult(view.items, scope.entry, props.toolCallId, true) : undefined, [view.items, scope.entry, props.toolCallId, scope.userId, scope.allowResults, withinBudget]);
   const answerId = scope.entry.itemId;
-  const sourceKey = JSON.stringify([scope.userId, scope.threadId, answerId, scope.entry.contentVersion, props.toolCallId]);
+  const sourceKey = JSON.stringify([groupKey, props.toolCallId]);
   const [remote, setRemote] = useState<{ key: string; source: ToolResultSource }>();
   const [unavailable, setUnavailable] = useState("");
   useEffect(() => {

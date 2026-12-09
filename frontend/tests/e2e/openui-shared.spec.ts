@@ -353,3 +353,69 @@ test("异常长度规则在控件挂载前安全降级", async ({ page }) => {
   await expect(page.getByLabel(/^工单关键词/)).toHaveCount(0);
   expect(errors).toEqual([]); expect(f.sent).toHaveLength(0);
 });
+
+test("TextArea异常长度规则也在控件挂载前降级", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
+  await fixture(page, [answer('root=TextArea("notes","备注",3,{maxLength:-1})')]);
+  await page.goto("/");
+  await expect(page.getByRole("alert").filter({ hasText: "交互界面格式未完成或不受支持" })).toBeVisible();
+  await expect(page.locator(".chat-openui textarea")).toHaveCount(0); expect(errors).toEqual([]);
+});
+
+for (const mode of ["single", "range"]) test(`日期控件${mode}内存重挂并提交本地日历日期`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-09T04:00:00Z"));
+  const program = `root=Form("schedule",buttons,[day])\nday=FormControl("计划日期",DatePicker("day","${mode}"))\nbuttons=Buttons([Button("提交日期",Action([@ToAssistant("继续计划")]))])`;
+  const f = await fixture(page, [answer(program)]); let render = true;
+  await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
+    generationEnabled: true, generationMode: "inline", renderEnabled: render,
+    interactionEnabled: true, openUrlEnabled: false, uiVersion: "chat-ui-v1", policyRevision: String(render),
+  } }));
+  await page.goto("/");
+  const input = page.locator(".openui-date-picker-renderer-floating-input-container");
+  await input.click();
+  await page.getByRole("button", { name: /December 15th, 2026/ }).click();
+  if (mode === "range") await page.getByRole("button", { name: /December 17th, 2026/ }).click();
+  await expect(input).toContainText("15");
+  render = false; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+  render = true; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(input).toContainText("15");
+  await page.getByRole("button", { name: "提交日期", exact: true }).click();
+  await expect.poll(() => f.sent.length).toBe(1);
+  const data = JSON.parse(String(f.sent[0].message).split("\n\n")[1]!);
+  expect(data.form.day).toEqual(mode === "single" ? "2026-12-15" : { from: "2026-12-15", to: "2026-12-17" });
+  const stored = await page.evaluate(() => Object.keys(sessionStorage).filter(k => k.startsWith("session-chat.openui.")).map(k => sessionStorage.getItem(k)).join(""));
+  expect(stored).not.toContain("2026-12-15"); expect(stored).not.toContain("schedule");
+});
+
+for (const change of ["replace", "preview"]) test(`回答${change}取消旧结果读取且不取消其他回答`, async ({ page }) => {
+  const first = answer('root=ToolResult("slow-a")');
+  const second: ViewItem = { ...answer('root=ToolResult("slow-b")'), itemId: "other-answer", orderKey: 21,
+    item: { ...answer('root=ToolResult("slow-b")').item, messageId: "other-answer" } } as ViewItem;
+  const f = await fixture(page, [first, second]);
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    const probe = { started: [] as string[], aborted: [] as string[], finish: {} as Record<string, () => void> };
+    Reflect.set(window, "openuiResultProbe", probe);
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      const call = /\/tool-results\/(slow-[ab])/.exec(url)?.[1];
+      if (!call) return original(input, init);
+      probe.started.push(call);
+      return new Promise<Response>((resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => { probe.aborted.push(call); reject(new DOMException("cancelled", "AbortError")); });
+        probe.finish[call] = () => resolve(new Response(JSON.stringify({ sourceItemId: call, toolCallId: call,
+          turnId: "turn", name: "query", status: "completed", result: { value: "other-answer-result" } })));
+      });
+    };
+  });
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "openuiResultProbe").started.length)).toBe(2);
+  const replacement = answer('root=TextContent("已替换回答")'); replacement.contentVersion = 3;
+  if (change === "preview") replacement.details.text = { bytes: 5000, encoding: "text" };
+  f.set([replacement, second]);
+  await page.evaluate(async thread => { const modulePath = "/src/readmodel/threadStore.ts"; const module = await import(modulePath); await module.getThreadStore(thread).refresh(); }, f.thread);
+  await expect.poll(() => page.evaluate(() => Reflect.get(window, "openuiResultProbe").aborted)).toEqual(["slow-a"]);
+  await page.evaluate(() => Reflect.get(window, "openuiResultProbe").finish["slow-b"]());
+  await expect(page.getByRole("region", { name: "工具结果" })).toContainText("other-answer-result");
+});

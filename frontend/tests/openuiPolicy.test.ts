@@ -83,6 +83,17 @@ test("invalid input length rules are rejected before DOM setters and official va
   assert.equal(checkProgram('root=Input("subject","填写","text",{minLength:0,maxLength:10})').ok, true);
 });
 
+test("all governed field controls reject invalid length rules before mounting", () => {
+  for (const source of ['root=TextArea("notes","填写",3,{maxLength:-1})',
+    'root=Select("choice",[],"选择",{minLength:-1})',
+    'root=DatePicker("date","single",{maxLength:1.5})',
+    'root=Slider("qty","continuous",0,10,1,[5],"数量",{maxLength:-1})',
+    'root=CheckBoxGroup("choices",[],{maxLength:-1})',
+    'root=RadioGroup("choice",[],"x",{maxLength:-1})',
+    'root=Chips("choices","multiple",[],{maxLength:-1})',
+    'root=OptionCards("choices","single",[],{maxLength:-1})']) assert.equal(checkProgram(source).ok, false, source);
+});
+
 test("revisioned prompt does not advertise excluded runtime constructs", async () => {
   const { governedPrompt } = await import("../src/components/openui/sharedCatalog.ts");
   const prompt = governedPrompt();

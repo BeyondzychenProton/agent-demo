@@ -4,6 +4,9 @@ export const resourceComponents = new Set(["Image", "ImageBlock", "ImageGallery"
 export const safeComponents = new Set(("Card CardHeader Stack Tabs TabItem Accordion AccordionItem Steps StepsItem Carousel Separator TextContent Callout TextCallout InlineHeader Label TagBlock Tag Icon Text BoldText IconText Table Col BarChart LineChart AreaChart RadarChart HorizontalBarChart Series PieChart RadialChart SingleStackedBarChart Slice ScatterChart ScatterSeries Point Form FormControl TextArea Select SelectItem DatePicker Slider CheckBoxGroup CheckBoxItem RadioGroup RadioItem SwitchGroup SwitchItem ChipItem Chips OptionCard OptionCards Input Button Buttons IconButton EditableTable MarkDownRenderer CodeBlock EntityList ListBlock ListItem MetricIndicatorInline MetricIndicatorWithStrikethrough SnippetCardItem SnippetCardBlock OverviewCardItem OverviewCardBlock ContextCardItem ContextCardBlock CompositeCardItem CompositeCardBlock ToolResult MeetingForm MeetingResult").split(" "));
 const forbiddenKeys = new Set(["__proto__", "prototype", "constructor"]);
 const fieldComponents = new Set("Input TextArea Select DatePicker Slider CheckBoxGroup RadioGroup SwitchGroup Chips OptionCards EditableTable Form".split(" "));
+// Fixed public prop positions in the installed official catalog; all rule-bearing controls share the same check.
+const fieldRulesAt: Record<string, number> = { Input: 3, TextArea: 3, Select: 3, DatePicker: 2, Slider: 7,
+  CheckBoxGroup: 2, RadioGroup: 3, Chips: 3, OptionCards: 3 };
 const literal = (n: ASTNode): boolean => ["Str", "Num", "Bool", "Null"].includes(n.k);
 const fail = (): never => { throw new Error("unsupported_or_over_budget"); };
 
@@ -99,7 +102,11 @@ export function checkProgram(source: string): { ok: boolean; fields: string[]; c
           }
           if (n.name === "Input") {
             if (n.args[2] && !(n.args[2].k === "Str" && ["text", "email", "number"].includes(n.args[2].v))) fail();
-            const rules = n.args[3]?.k === "Ref" ? nodes.get(n.args[3].n) : n.args[3];
+          }
+          const rulesIndex = fieldRulesAt[n.name];
+          if (rulesIndex !== undefined) {
+            const argument = n.args[rulesIndex];
+            const rules = argument?.k === "Ref" ? nodes.get(argument.n) : argument;
             if (rules?.k === "Obj") for (const [key, value] of rules.entries) {
               if (["minLength", "maxLength"].includes(key)) {
                 const length = numberLiteral(value);
