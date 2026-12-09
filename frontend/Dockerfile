@@ -3,6 +3,8 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --registry=https://registry.npmmirror.com --no-audit --fund=false
 COPY . .
+# 构建上下文只有前端目录。prebuild 仍要读取与后端一起发布的提示词，因此放到脚本解析出的位置。
+COPY resources/openui/ /ag-ui/src/main/resources/openui/
 RUN npm run build
 
 FROM docker.m.daocloud.io/library/nginx:stable-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311

@@ -15,13 +15,19 @@ root.walkRules(rule => {
   rule.selectors = rule.selectors.flatMap(selector => [":root", "body", "html"].includes(selector)
     ? [scope] : [`${scope} ${selector}`, `${scope}:is(${selector})`]);
 });
+const prompts = [
+  ["meeting-v1.txt", meetingPrompt() + "\n"],
+  ["chat-ui-v1.txt", sharedPrompt() + "\n"],
+];
 const assets = [
-  ["../../ag-ui/src/main/resources/openui/meeting-v1.txt", meetingPrompt() + "\n"],
-  ["../../ag-ui/src/main/resources/openui/chat-ui-v1.txt", sharedPrompt() + "\n"],
+  ...prompts.flatMap(([name, content]) => [
+    [`../../ag-ui/src/main/resources/openui/${name}`, content],
+    [`../resources/openui/${name}`, content],
+  ]),
   ["../src/components/openui/official.css", "/* Generated from @openuidev/react-ui@0.18.0 (MIT); scoped to the chat UI. */\n" + root.toString().trimEnd() + "\n"],
 ];
-for (const [path, content] of assets) {
-  const target = new URL(path, import.meta.url);
+for (const [assetPath, content] of assets) {
+  const target = new URL(assetPath, import.meta.url);
   if (process.argv.includes("--check")) {
     if (await readFile(target, "utf8") !== content) throw new Error("OpenUI 目录或样式资产已过期，请运行 npm run openui:prompt");
   } else {

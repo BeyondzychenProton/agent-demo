@@ -8,6 +8,8 @@
 !scripts/h5-demo.ts
 !src/
 !src/**
+!resources/
+!resources/**
 !public/
 !public/**
 !nginx.conf.template
