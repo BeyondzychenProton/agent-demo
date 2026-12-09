@@ -1,5 +1,7 @@
 # OpenUI P0/P1 本地验收与 P2 审批材料
 
+> **当前审批入口（2026-12-09）：P0 两项缺陷已修复，P1.1/P1.2 本地技术复核通过；P2 发布准备材料已收尾，待负责人审阅和外部条件补证，尚不具备生产放行结论。** 最新制品、风险、操作与逐项签核见本文末「P2 发布准备与审批收尾」。旧草稿迁移提示为非阻塞细节，不列为发布前置。以下历史阶段计数按适用版本复用，不表示本阶段重跑。
+
 > 后续缺陷复核：ac5f11b及原C0/C1存在草稿泄漏和并发预算两项缺陷，历史通过不能覆盖。当前修复、回归和新制品身份以[缺陷修复复核报告](2026-12-08-openui-defect-recheck.md)为准。以下225/82/74、模型和性能均为原阶段历史证据，不表示本次全部重跑；原4aa6503前端包不含修复。
 
 日期：2026-12-08，Windows 11，Asia/Shanghai。仓库 `BeyondzychenProton/agent-demo`，工作分支 `cursor/Generative-UI-Engine`。以[实施方案](../plans/2026-12-08-smart-brain-openui-implementation.md) §6.2、10–13.2和用户本轮开工授权为准；用户明确不要求Linux双平台。
@@ -114,7 +116,7 @@ Node实际模型26个合法UI程序循环100次，准入+官方parser p50/p95=0.
 
 本地可执行的首文本/长任务/堆观测已经补齐。真实生产设备/网络、长会话/批准用户观察、原部署追踪与10分钟运维切换SLO仍保留发布门禁，不把本机受控测量当生产SLO。
 
-构建与同机P0.1相比入口gzip102.20→103.38kB（+1.15%），UI594.85→597.66kB（+0.47%）；普通无UI不下载runtime、关render不下载runtime/不回取结果已测。保留大chunk警告。安装包MIT/OpenUI许可已核对；lockfile共10项license缺失、24项MPL-2.0等需按生产分发规则复核，未宣称全树许可清关。
+构建与同机P0.1相比入口gzip102.20→103.38kB（+1.15%），UI594.85→597.66kB（+0.47%）；普通无UI不下载runtime、关render不下载runtime/不回取结果已测。保留大chunk警告。安装包MIT/OpenUI许可已核对；原统计10项license缺失包含根项目，2026-12-09按同一锁文件排除根项目复核为9个依赖节点；24项MPL-2.0均为dev标记节点。仍需按实际生产分发物复核，未宣称全树许可清关。
 
 本轮npm audit：23个受影响节点，17 high、6 low，critical0（包含传递影响，不是23个独立漏洞）。主要高危来自[Zod超大集合内存耗尽](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)与[Vite开发服务器/编辑器路径](https://github.com/advisories/GHSA-698v-4r3x-3vcv)等。OpenUI准入先限字节/AST/集合，再进入Zod；这不等于其他旧组件链路全部不可利用。Vite未用于生产服务，但开发面风险仍需处置；没有擅自npm audit fix/升级/正式豁免。审计JSON留本地，生产安全门禁未通过。
 
@@ -131,7 +133,7 @@ C1不是仅解码器：四个当前格式持久化案例均先接受on-demand、
 1. 记录运行commit、catalog hash、policyRevision、故障范围与接受中的requestId；保存源SessionLog/Inbox及既有MySQL备份策略。不要重新提交业务。
 2. 先停止新on-demand接受：`chat.openui.generation-mode=inline`（若允许既有inline策略）；必要时`generation-enabled=false`紧急转Markdown。配置按原部署重启生效，不假设热更新。render/interaction可各自关闭；原choice/HITL审批保持。
 3. 在线页面focus/visibility或30秒刷新收紧能力。验证普通问答、旧完整变体、待恢复新格式、原审批与ToolResult授权；不能靠UI开关撤销数据权限。
-4. 如需代码回滚，只使用经验证的C1后端/匹配前端及r1/r2/r3资产，核对identity的SHA256。保留原workspace与数据库，不删除日志/回滚业务数据或V25。新格式启用后不得退到C0。
+4. 如需代码回滚，只使用经验证且包含两项修复的C1组合：后端4aa6503 + 前端a251c42及r1/r2/r3资产，准确SHA与生产重制要求见本文末P2材料。原c1/frontend.zip与C0均不能作本次正式回滚前端。保留原workspace与数据库，不删除日志/回滚业务数据或V25。
 5. 使用原requestId/原choice或审批继续，核对业务执行次数和cursor；观察失败率、fallback、结果读取、重复写入及挂起数量。记录开始/结束时间。10分钟目标未做真实部署SLO演练，不能用本机测试时长代替。
 
 P2申请必须补齐：数据治理负责人确认既有历史结果开放语义和范围；正式安全处置/豁免及分发许可、外网字体/安装遥测/原追踪审计；生产目标commit和V20–V25状态；目标网络设备/长会话性能复测（本地浏览器TTFT/长任务/堆已补齐）；接受UI额外往返代价；至少5名批准PC用户≥100轮并观察1工作日，H5单独批准；生产制品配置外置及C1运维切换演练；最后取得P2发布及投放名单审批。未批准前不启用生产按需或扩大灰度。
@@ -139,4 +141,140 @@ P2申请必须补齐：数据治理负责人确认既有历史结果开放语义
 
 ## Notion同步状态
 
-开工、各阶段及最终交付均已按0.0.6同步并重新fetch核验。最终同步曾发生Transport closed/HTTP request failed，恢复连接后已补写并逐页核验：C0/C1已完成，主任务/发布材料待验收，生产门禁未勾完成。精确任务入口与故障恢复历史见[Notion同步记录](2026-12-08-openui-notion-sync.md)。方案/代码/报告仍以仓库为准，没有创建新schema或复制整份方案。
+2026-12-08原交付同步成功记录与后续缺陷修复最终同步失败记录应分别阅读。2026-12-09已重新读取、最小增量更新并逐页回读核验四个原任务：C0/C1已完成（本地技术范围），主任务/发布材料待验收，G01–G10生产条件仍待补证/签核。每次调用携带instructions_version="0.0.6"，准确任务入口和时间见[Notion同步记录](2026-12-08-openui-notion-sync.md)顶部。方案/代码/报告仍以仓库为准，没有创建新schema或复制整份方案。
+
+## P2 发布准备与审批收尾（2026-12-09）
+
+### 范围、完成项与证据复用
+
+接手 `cursor/Generative-UI-Engine` / `b34b4d610ec5d71686c2418fe7ebb338f4a54e84`，已跟踪文件无差异；既有未跟踪目录、脚本、数据和压缩包原样保留。本阶段仅改发布材料与现有 Notion 任务，不改产品、测试代码、锁文件或配置。没有重新全面审查、升级依赖、业务写入、迁移、推送、部署或生产投放。
+
+| 已完成准备 | 适用版本 / 处理 |
+| --- | --- |
+| P0缺陷与P1技术结论 | a251c42修复及b34b4d6记录；94前端、45定向JUnit、52不同浏览器，详见[复核报告](2026-12-08-openui-defect-recheck.md)。不重开P0/P1 |
+| 真实模型/token/4KiB | 4aa6503/r3，deepseek-v4.1-flash-1017，60条合成样本、26合法UI、两端各26/26；修复包已重放60条/端。生成提示、模型链和Read Model未变，复用，不再调用provider |
+| 实例/跨JVM/MySQL | 4aa6503后端；10实例恢复已在缺陷复核重跑，8 JVM/4组和24迁移/3个MySQL集成测试保留历史证据。后端产品代码相同，不重跑 |
+| 浏览器与性能 | 修复包52个不同浏览器证据；TTFT和500组件性能适用4aa6503运行时/ac5f11b测试交付，不宣称a251c42重新压测。目标设备/网络/长会话仍待补 |
+| 制品和证据身份 | 本阶段重新计算JAR/ZIP SHA；ZIP全部2175项与固定资产清单一致，29份修复证据逐项hash一致；JAR三个catalog和当前lock/修复源码hash一致；跨JVM、TTFT、资源JSON hash一致 |
+| 操作与审批材料 | 下文配置清单、迁移顺序、关闭/恢复步骤、风险责任与G01–G10验收卡已补齐；未将外部待验收项写为通过 |
+
+机器核验结果与24个既有迁移脚本的SHA见[发布身份清单](2026-12-09-openui-release-manifest.json)。这是文件身份检查，不是新功能/性能测试；本阶段无产品改动，未机械重跑历史全套。后续只有制品/配置/依赖变更或具体证据缺口才补对应回归。
+
+### 正式 C1 组合与生产制品身份
+
+本次唯一推荐的正式回滚**源码组合**为下表的修复版C1，既有本地包是技术审阅参考件。生产需从同一源码组合按现有构建流程重制无内嵌秘密的包，并把新SHA及配置版本填入G01；不得直接把本地参考包当作已批准生产制品，也不得把前后端写成同一源码提交。
+
+| 身份 | 固定值 |
+| --- | --- |
+| 本地参考组合 | `C:/Users/shanH/.codex/tmp/openui-delivery-20261208/c1-fix-a251c42/identity.json`；不覆盖历史identity |
+| 前端来源 | `a251c42173952aaef77838668a6f6bade72a4e89`；`frontend.zip` SHA256 `71fdc9b836eaf5403253f0cc7630c29da75779f841b6cc194227c1f928cfc104`；2175项 |
+| 后端来源 | `4aa650305e9deded0895adda6a1408b55ef3d852`；复用原JAR，未重建；`app.jar` SHA256 `db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553` |
+| 锁文件 | `frontend/package-lock.json` SHA256 `8abd622507def055577bbbdb691155e448ee5dfe1f219e7311e05ee2d73c3510` |
+| 浏览器库 / 协议 | react-lang/lang-core 1.0.0、react-ui/react-headless 0.18.0；`chat-ui-v1`；模型接受metadata format=1；草稿format=3（全部模型值仅内存） |
+| 当前目录 | r3 / `0b488c4c3c6e975d339412f6172567482a7683e580c3979db959c7a22a4109ef` |
+| 保留历史目录 | r2 / `4c7f04ef03f6f0dd385c880ce8baecfe918b45b5a41a0960b03718450543de24`；r1 / `24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77` |
+| bootstrap | `0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92`；与JAR manifest配套；同协议只允许向后兼容revision |
+| 默认配置身份 | generation/render/interaction/PC/H5=false；mode=inline；users为空；policyRevision=disabled。生产配置另需独立版本/摘要、环境及批准记录 |
+| 排除目标 | C0=171bff0、旧c1/frontend.zip及e37b2e7不是本次正式回滚组合；旧前端含已修复缺陷，C0缺新格式完整恢复 |
+
+JAR版本名1.0-SNAPSHOT、前端package版本2.1.0-BETA1均不能唯一标识交付，必须使用源码SHA、制品SHA、目录hash和配置版本。当前HEAD相比上述前后端产品来源没有差异；文档提交不会改变包身份。操作人员以`Get-FileHash -Algorithm SHA256 -LiteralPath <制品路径>`对照签核清单，核对解压静态资源清单及JAR内r1/r2/r3，不只看文件名。
+
+### 安全、许可、网络与遥测风险处置表
+
+审计快照为2026-12-08 `openui-delivery-20261208/audit.json`，锁文件hash仍相同。本阶段复核快照及安装源码，不重新安装/升级；17 high、6 low、0 critical是23个受影响节点（含传递影响），不是23个独立漏洞，也不是2026-12-09全树最新扫描结论。补查官方[Zod公告](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)和[launch-editor公告](https://github.com/advisories/GHSA-698v-4r3x-3vcv)，实际公告与旧快照可有修订，以发布时扫描和安全负责人可达性判断为准。
+
+| ID / 影响 | 现有控制与不足 | 建议处置 / 发布前必须交付 / 建议责任角色 |
+| --- | --- | --- |
+| R01 Zod内存耗尽 | 锁定zod4.4.3、zod3别名3.25.76及多份嵌套依赖；OpenUI先限字节/AST/集合，不能证明其他CopilotKit/A2UI链均不可达 | 按锁文件逐条映射输入路径、限制与可达性；安全负责人给出修复方案或有期限/范围/补偿措施的正式豁免。未处置可利用高危阻止发布；不在本阶段升级 |
+| R02 DOMPurify XSS | 锁定3.4.13；历史快照含多条hook/IN_PLACE/模板重解析风险，含[高危模板绕过](https://github.com/advisories/GHSA-hrxw-jjj6-2g2j)。OpenUI禁HTML不代表其他Markdown/富文本路径自动免疫 | 前端与安全负责人确认实际导入、选项及二次解析路径，保留复现或不可达依据；发布前处置或正式豁免，不能漏在Zod汇总里 |
+| R03 Vite开发/编辑器面 | 实际锁定8.2.0（package声明范围不是安装版本）；快照含命令执行/文件读取等，部分仅特定OS/文件/编辑器条件可利用 | 生产仅发布dist，确认不运行dev/preview服务器；开发/CI限制可信代码与网络入口。安全负责人逐条接受或整改；dist不暴露Vite不能代替开发面处置 |
+| R04 KaTeX信任绕过 | 锁定0.16.47；[公告](https://github.com/advisories/GHSA-238p-pmpm-9mq7)以已有原型污染为条件；快照low不等于可以忽略 | 核对数学渲染是否打包、trust选项及污染来源；安全负责人在完整清单留判断、处置/豁免日期 |
+| R05 全依赖供应链 | npm快照不覆盖JAR全部依赖，也未证明最终生产包的全树漏洞状态 | 发布工程提供最终前后端SBOM/扫描及与本清单的差异；安全负责人签署无未处置可利用高危或正式例外；不把构建通过当安全通过 |
+| R06 分发许可 | 安装OpenUI包MIT已核对，尚无最终全分发物NOTICE/许可证包。锁文件9个依赖缺license字段；24个MPL-2.0节点是dev构建依赖（含平台变体），不是24次独立法律结论 | 9项：@ag-ui/client、core、encoder、proto 0.0.57，@copilotkit/core、web-inspector 1.69.3，react-headless嵌套@ag-ui/core 0.0.53，format0.2.2、khroma2.1.0。按实际包内LICENSE/上游和打包范围补证；负责人审核NOTICE、修改/分发义务、字体及后端依赖。缺元数据不直接等于无许可，dev标记也不替代实际分发核对 |
+| R07 外部字体 / 非宿主网络 | frontend/index.html仍连fonts.googleapis.com/fonts.gstatic.com（Manrope/Space Grotesk），泄露网络元数据且弱网可影响体验；历史浏览器证据仅证明UI增量外网请求0 | 网络/隐私负责人选择允许域名并接受数据流，或批准后续自托管/系统字体修正；最终环境记录CSP、阻断/允许下体验与请求清单。当前未改字体，不宣称全应用零外网 |
+| R08 安装遥测 | lang-core/postinstall与dist/postinstall.cjs明确有PostHog安装事件，包含盐化项目ID、Node/OS/包管理器/CI元数据，服务端可见IP | 批准的安装/CI在进程作用域设OPENUI_TELEMETRY_DISABLED=1或DO_NOT_TRACK=1，保留CI配置及无遥测出站验证；不改全局环境，不把运行开关当安装开关 |
+| R09 运行追踪与正文 | OpenUI Renderer的publishObservability=false已存在；原application.properties的langfuse.enabled=true；LangfuseSpanEnricher采集agent/model/tool输入输出，不能以OpenUI关闭观测推断正文不出站 | 数据/安全负责人确认Langfuse目的地、字段、脱敏、访问及保留期；未确认前批准配置应关闭langfuse.enabled或暂停生产启用。变更需记录配置版本和必要冒烟，当前未改运行配置 |
+| R10 配置与参考包 | 本地参考JAR包含既有本地应用配置，只供受控审阅；外置覆盖配置并不会从JAR内删除秘密 | 发布工程从同源重制无内嵌秘密制品，走既有秘密管理，重新登记SHA并验证启动/恢复；若发现凭证曾泄露由现有流程处理，不在审批材料复制值 |
+
+R01–R10均未获本阶段生产签核。安全豁免需具名负责人、环境/版本、原因、补偿措施、到期及复查条件；本表仅是建议处置，没有代签。后续若批准依赖/字体/追踪代码变更，只补对应回归及身份，不重建权限或服务体系。
+
+### 目标环境配置与既有迁移操作单
+
+以下是供获批后执行的准备清单，本阶段未访问目标数据库/生产配置。具体主机、服务管理器、制品库、发布路径与凭证引用未提供，不编造生产命令。执行人应在现有发布工单填入这些值及复核人，避免直接复制本机端口/目录。
+
+| 配置/资源 | 目标环境必须核对并记录的值 |
+| --- | --- |
+| 前端静态资源 | 新前端ZIP的批准SHA/发布路径/资源清单；原子切换index与整套assets，保留旧缓存所需hash资产；不能只替换HTML或复用旧修复前ZIP |
+| 后端 | JDK21及实际补丁、同源重制JAR/镜像SHA、启动命令、实例列表、外置配置引用与摘要；不直接用本地application-local.properties |
+| 数据源与workspace | 数据库脱敏标识、MySQL版本/备份编号、chat.workspace绝对持久化路径/权限/现有部署访问方式；保存原SDK journal/Inbox和业务库，不把新空workspace当恢复成功 |
+| 代理与会话 | /api、/agui及SSE的既有转发/超时/缓冲、/share/后端路由、HTTPS/cookie/实际登录域名；Vite server.proxy只在开发生效，不是生产反向代理配置 |
+| 模型/追踪 | chat.model及provider部署版本、endpoint/秘密引用（不写明文）；langfuse.enabled和目的地/数据审批编号；改变模型/参数后补相关样本，不沿用旧质量数字放行 |
+| UI策略 | chat.openui.generation-mode、generation-enabled、render-enabled、interaction-enabled、pc-enabled、h5-enabled、rollout-user-ids、policy-revision，逐项纳入版本化配置；用户ID是实际认证ID，不是姓名 |
+| 原链路 | chat.read-model-v2-enabled及实际旧路径适用状态、原Skill/MCP/审批配置引用；不通过UI开关替代原数据/工具授权，不改变4096-byte/1024-codepoint窗口 |
+
+配置初始安全模板（仅文本示例，未写入运行配置）：
+
+```properties
+chat.openui.generation-enabled=false
+chat.openui.generation-mode=inline
+chat.openui.render-enabled=false
+chat.openui.interaction-enabled=false
+chat.openui.pc-enabled=false
+chat.openui.h5-enabled=false
+chat.openui.rollout-user-ids=
+chat.openui.policy-revision=disabled
+```
+
+后续每次策略变更换用唯一policy-revision并记录旧值、配置摘要/审批号；不要复用disabled标识来掩盖配置变化。Spring配置按既有发布/滚动重启生效，不假定有热更新；多实例必须全部核验。
+
+迁移沿用仓库 `ag-ui/src/main/resources/db/mysql/V*.sql` 手工流程，无新增OpenUI表/迁移，也无本轮逆迁移。先由DBA在批准工单记录备份和只读结构核对结果：查询`information_schema.tables/columns/statistics`及对相关表`SHOW CREATE TABLE`，结合原迁移执行记录判断每个版本；不能只凭一个最大版本号、文件存在或假设有Flyway历史表决定重跑。应用包含部分历史schema runner，不能据此推断V20–V25会自动执行。
+
+| 顺序 | 已有脚本 / 后置核验 | 本阶段状态 |
+| --- | --- | --- |
+| 0 | 核对V2–V19全部适用前置；全新库按数值顺序V2→V25（24个脚本），存量库仅执行逐项确认缺失的脚本；若已部分执行由DBA确定续行，禁止整段盲重跑 | 脚本及SHA清单已列；目标现状未知 |
+| 1 | V20__chat_answer_actions.sql：chat_answer_variant、chat_answer_feedback及原唯一索引 | 待目标核验 |
+| 2 | V21__chat_share.sql：chat_share、分享键/会话唯一索引 | 待目标核验 |
+| 3 | V22__login_captcha_remember.sql：V5前置；auth_session.remember_me、auth_login_captcha；ALTER仅一次 | 待目标核验 |
+| 4 | V23__mcp_approval_policy.sql：V14等前置；ai_mcp_tool.approval_policy、control_version及原write_flag回填。回填会影响存量策略，不可重复覆盖管理员后续设置 | 待目标核验与DBA执行批准 |
+| 5 | V24__agent_skill_revision.sql：V13前置；ai_agent_skill_config、session-chat修订行 | 待目标核验 |
+| 6 | V25__mcp_approval_display.sql：ai_mcp_tool.approval_display_json JSON NULL，ALTER仅一次 | 待目标核验 |
+| 7 | DBA记录各脚本SHA、前后结构、耗时/结果/异常和复核人；缺列阻止新后端启动；完成后再按批准发布顺序切后端/前端并冒烟 | 未执行 |
+
+历史隔离MySQL8.0.45 V2–V25 24/24、三组集成和真实恢复通过可以复用；不能证明目标库已应用。代码回滚保留全部既有列、数据与V25，禁止DROP/删日志/回滚业务状态。
+
+### 获批后的发布、关闭与恢复步骤
+
+**发布顺序：** G01–G10获相应批准 → 核对备份/持久化与迁移 → 安全部署同源重制C1后端、默认全关/inline → 原子切换修复版前端 → 核对每实例/浏览器身份与普通问答、旧历史/变体/分享、受控挂起恢复 → 先批准PC名单内渲染/必要交互、生成仍关闭 → 获准后才开生成，on-demand最后单独切换 → 执行批准观察窗口。H5保持关闭直至独立批准。本材料不授权执行这些生产步骤。
+
+| 步骤 | 执行与验证（记录执行人、开始/结束时间、revision与证据入口） |
+| --- | --- |
+| Q0 故障留证 | 值班负责人记录制品/配置身份、影响用户/请求、原requestId/turnId/cursor/Skill pins和挂起数；保全SessionLog/Inbox与数据库备份引用。业务结果不因UI异常重做 |
+| Q1 停止新按需接受 / 关闭生成 | generation-mode=inline停止新on-demand；需要完全停止UI生成时同批设generation-enabled=false。只改inline仍会保留获批的旧inline生成，不能称全部生成关闭；已接受轮次保留原metadata与C1恢复代码 |
+| Q2 关闭交互 | interaction-enabled=false，让已显示表单停止@ToAssistant等外发；原choice/HITL独立继续。若事故涉及数据外发或重复交互，Q1/Q2/Q3应在一个紧急配置版本中同时关闭，无须等待多次重启 |
+| Q3 关闭渲染 | render-enabled=false，停止新runtime加载和ToolResult回取，清相关读取缓存/取消在途并转可读Markdown。它不撤销已经下载的JS/数据，也不代替后端鉴权；必要时另走原安全应急流程 |
+| Q4 生效验证 | 用既有发布工具重启/切换并确认所有实例同revision；登录批准用户与未批准用户分别GET /api/chat/ui-capabilities?channel=web-pc（H5用web-h5），核对三项false、mode=inline、openUrl=false。在线可见页面focus/visibility或30秒刷新；目标≤60秒待实测，后台/离线页不能承诺同步 |
+| Q5 行为验证 | 干净浏览器普通聊天/历史fence不新增OpenUI runtime网络加载、ToolResult回取=0、UI交互外发=0；已加载页不要求“卸载已下载JS”。验证旧全文变体、可读复制/静态分享、原choice/approval；用批准的受控记录验证同requestId不重复受理、C1挂起恢复及紧急Markdown，禁止发起真实业务写入来探测 |
+| Q6 代码回滚（若仍必要） | 核对批准生产C1组合SHA与配置版本，先Q1–Q3，再用现有发布系统切匹配后端/前端；保留workspace、DB、r1/r2/r3、pins/回执。复用原requestId恢复，不重发业务意图、不降到C0/旧前端。复核Q4/Q5及挂起/错误计数 |
+| Q7 观察与结案 | t0=故障处置开始；记录配置部署完成、在线收敛、恢复完成各时间。10分钟端到端恢复目标需包括处置/发布/核验，不以单次本机恢复耗时替代；超时继续保持全关并升级值班负责人。保留失败样本和未恢复请求逐项处置 |
+| Q8 恢复开放 | 负责人确认根因/风险已处置，核验同源C1身份和恢复队列后，按新revision先开批准PC渲染（生成/交互仍关）→验证阅读/授权→再按批准范围开交互→开inline生成验证→最后另批on-demand；恢复原批准名单，H5单独审批，重新开始批准观察窗口。任一步异常回Q1–Q3 |
+
+### 发布验收卡与负责人决策
+
+以下均是**未完成发布条件**；角色为建议责任分工，实际具名负责人和日期待发布工单填写。未获外部条件不阻碍本阶段材料交付，但不能勾选生产通过。
+
+| ID / 建议负责人 | 可判定的验收与需提交证据 | 当前缺失 / 决策 |
+| --- | --- | --- |
+| G01 发布工程/运维 | 签定前端a251c42+后端4aa6503同源C1；生成无内嵌秘密的生产JAR/ZIP/镜像，登记SHA、catalog/lock、SBOM、配置引用/摘要、环境/实例/路径；定向启动/恢复/前后端资源冒烟通过，归档可取回的回滚件 | 当前只有已核验本地参考包，生产制品和配置身份未知；负责人决定构建/交付方式，禁止直接分发参考JAR |
+| G02 安全 | R01–R05逐条可达性、前后端最终扫描、处置或正式限期豁免，已知未处置可利用高危0；保留原告警/失败，不以17 high简单归零 | 安全负责人/审计条件和签核未提供 |
+| G03 许可/网络/隐私 | R06–R09的实际分发LICENSE/NOTICE、9缺字段依据、MPL/字体处置、目标CSP与非宿主网络记录、CI禁安装遥测证据、Langfuse正文范围/保留期/访问批准 | 需决定字体允许/自托管及追踪关闭/受控启用；未自动更改产品 |
+| G04 数据治理 | 具名确认“原会话归属下历史业务结果可读”的既有语义、生产数据种类/用户范围、分享/追踪保留和撤销边界；内部目录不作业务来源。若要求当前MCP撤权撤回全部历史，另立跨view/content/variants/share/cache设计并暂停扩大 | 未获数据治理签字；不新建ACL、不以UI开关替代权限 |
+| G05 DBA/运维 | 目标库脱敏标识/MySQL版本、V2–V25逐项适用/结构/执行记录、备份和恢复责任、缺失迁移的批准执行结果；完成上述操作单 | 无目标连接/当前结构/执行窗口；本阶段未访问或修改生产库 |
+| G06 性能/产品 | 批准的目标PC及拟发布H5设备/浏览器/网络/内容规模下，inline/on-demand普通首文本各≥100轮，同条件退化≤10%；UI冷≥30/热≥100、parser p95≤16ms候选及长任务/堆/结果预算记录；长会话至少覆盖拟批准观察窗口，提前确定堆/失败/fallback阈值，不事后挑样本 | 缺目标硬件/网络、长会话基线及具名接受阈值；本地性能复用但不冒充目标验收 |
+| G07 运维/值班 | 用目标等价环境和获批受控请求演练Q0–Q8，覆盖各实例/旧在线页/挂起前后/原requestId；配置部署后在线可见能力≤60秒，t0起恢复≤10分钟，旧历史/原审批可用、业务重复执行0；记录时间线、失败/剩余挂起及值班联系人 | 无目标发布系统/权限/演练窗口，SLO未证；新增监控服务不在范围，复用既有日志/浏览器网络/工单 |
+| G08 模型/成本负责人 | 确认部署模型仍为评测版本/参数；接受UI多一轮目录请求及历史UI p95 12107ms/费用风险，明确预算和降级阈值；模型版本变化才补相关评测 | 延迟/成本接受与预算未签，不以普通token下降92.11%推断UI费用必降 |
+| G09 产品/灰度负责人 | 先批准PC≥5名具名认证用户、累计≥100轮、持续≥1工作日；记录起止时区/时间、业务范围、成功/失败/fallback/长会话/挂起、停止与恢复负责人。H5另行批准名单/设备/窗口 | 名单与起止时间未批准、观察未开始。条件满足前不安排或执行生产投放；原始数据/重复业务/权限异常任一出现立即全关，性能/失败率按事先签定阈值停投 |
+| G10 发布/业务负责人 | 对G01–G09逐项证据签名/日期/结论，明确环境、前后端SHA、配置revision、PC/H5范围、C1回滚件、开关变更与停止条件；批准生产发布和生产按需分别留记录 | 本阶段仅交付可审批材料，尚无发布批准；若仅批准材料收尾，生产保持原状态 |
+
+审批记录直接附在现有发布工单/Notion任务：`验收ID、具名负责人、证据入口、适用SHA/配置、日期、通过/拒绝/有期限例外、例外到期、下一动作`。G01–G08是投放前条件；G09需先批准计划，再在批准投放后完成观察，不能要求未授权时先做生产观察。G10可分“允许指定范围开始观察”和“观察通过后继续/扩大”两次决定，后者必须引用G09结果。H5不随PC自动放行，真实业务写入仍需具体授权。
+
+**本阶段交付判断：** 本地可完成的P2材料、风险清单、C1身份核验、配置/迁移/回滚操作单和验收卡已完成；外部条件与签核全部保持待验收。没有因缺目标环境而停掉其他准备，也没有把准备完成写为生产发布完成。

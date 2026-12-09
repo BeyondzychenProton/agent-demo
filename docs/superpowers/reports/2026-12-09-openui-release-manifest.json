@@ -1,0 +1,161 @@
+{
+  "verifiedDate": "2026-12-09",
+  "timezone": "Asia/Shanghai",
+  "purpose": "P2 review only; no production deployment or approval",
+  "checkoutBaseline": "b34b4d610ec5d71686c2418fe7ebb338f4a54e84",
+  "branch": "cursor/Generative-UI-Engine",
+  "referenceC1Directory": "C:\\Users\\shanH\\.codex\\tmp\\openui-delivery-20261208\\c1-fix-a251c42",
+  "identitySha256": "261d34dd4dc9573d57a17b598d517adb9c8bc0bbe727065332aacdf13d74c6e7",
+  "frontendSourceCommit": "a251c42173952aaef77838668a6f6bade72a4e89",
+  "backendSourceCommit": "4aa650305e9deded0895adda6a1408b55ef3d852",
+  "backendRebuilt": false,
+  "artifactsSha256": {
+    "app.jar": "db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553",
+    "frontend.zip": "71fdc9b836eaf5403253f0cc7630c29da75779f841b6cc194227c1f928cfc104"
+  },
+  "lockSha256": "8abd622507def055577bbbdb691155e448ee5dfe1f219e7311e05ee2d73c3510",
+  "catalogs": [
+    {
+      "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r3",
+      "sha256": "0b488c4c3c6e975d339412f6172567482a7683e580c3979db959c7a22a4109ef",
+      "resource": "/openui/catalogs/chat-ui-v1/r3.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r2",
+      "sha256": "4c7f04ef03f6f0dd385c880ce8baecfe918b45b5a41a0960b03718450543de24",
+      "resource": "/openui/catalogs/chat-ui-v1/r2.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r1",
+      "sha256": "24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77",
+      "resource": "/openui/catalogs/chat-ui-v1/r1.txt"
+    }
+  ],
+  "bootstrapSha256": "0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92",
+  "frontendAssetEntriesVerified": 2175,
+  "frontendAssetsManifestSha256": "dd827e0d0b4d3c03ce316b40c6e929d2588b959569910e5dd1bbcada02df5705",
+  "fixEvidenceFilesVerified": 29,
+  "fixEvidenceManifestSha256": "f6446bd8ce9b240f0ac338c7343d82ceab8e55ef47bb283a6c1d3364783c3c79",
+  "historicalEvidenceHashVerifiedNotRerun": {
+    "process-recovery/report.json": "2957f88f28632e2c51c380eb5411a7c9fc01dfe0b7c9fda45354cbdf0e314b3f",
+    "openui-browser-ttft.json": "ceabab013f307644cf404cde6913844dbdc56d3d34f6c8e03c3eb4dd6a1c758c",
+    "openui-browser-resources.json": "5ebc22ec50483f71774e627e28926ca3b7e24b533f389c701ec67f9d8d635244"
+  },
+  "auditSnapshotDate": "2026-12-08",
+  "auditSha256": "5787c589921d30dac164f65e544012428bc4601d5833e6e9379cbae8b55d570e",
+  "productSourceComparedToReference": "identical",
+  "checksExecuted": [
+    "artifact SHA256",
+    "all ZIP entries vs immutable asset manifest",
+    "fix evidence manifest and every file",
+    "JAR catalog manifest and normalized catalog contents",
+    "current lock and frontend fix source hashes",
+    "product source differences",
+    "historical process/performance evidence SHA256",
+    "migration inventory only"
+  ],
+  "functionalTestsRerun": false,
+  "productionArtifactIdentity": "PENDING sanitized release build, config reference, owner signatures and targeted smoke",
+  "targetEnvironmentVerified": false,
+  "migrationScripts": [
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V2__app_user.sql",
+      "sha256": "8b715ba4d22fd1d9269eeeecceba6175fde24f12d7c68d253b77493b483a9610"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V3__agent_session.sql",
+      "sha256": "e4ba4f09ed615fba30cf2ea97dd6cb1a46a1ebb98ae3b4dd8a6203f7c518321a"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V4__session_read_models.sql",
+      "sha256": "71e61c21385abad9728b27b2dcd57cf2bec42fcc1333bc0f95a89cb6e244b24b"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V5__auth_session.sql",
+      "sha256": "a3894f430d336f64f3617d0c5961bac280db0a07e69168ab34cdccf1efef003f"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V6__agent_skill.sql",
+      "sha256": "06e97fe7695d16a69537376027c65a56e2cb7c8217c830c40f38fa74a5ebe7c7"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V7__app_directory.sql",
+      "sha256": "03209b24c64be753de80735323e1c04b7f7899de05fe8d0d0ace587164b015fe"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V8__app_user_mantianxing.sql",
+      "sha256": "2800f797b39bd6d7bfce7ce9bfd36eac853e8a0130850d13ff54a6c804c37f26"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V9__app_user_password_change.sql",
+      "sha256": "f4ed4ba2eecd4fe0c96b759def540411810264d9f401ff5eb31740612fbe9675"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V10__app_user_admin.sql",
+      "sha256": "ac3aaf12bcccce7023425de678b7f9abaf8c77e76afba21afc75bdb665845cf1"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V11__skill_governance.sql",
+      "sha256": "aaf76978720629faa600ab77e5fb8e27f0c27790c1bfaef4fce22b6b2e9eb8ca"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V12__skill_import_version.sql",
+      "sha256": "7bfd4edcbd9b17c10a258f26268d2c48b5eaf8b80a69de52427438e0efd39d8c"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V13__skill_release_binding.sql",
+      "sha256": "9bfa04213181ffffdd4b65201c462119c5072068ce1b6aa07688ca2208d63753"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V14__mcp_management.sql",
+      "sha256": "75bc372386cab644ca3b1be16759124ee7e398a23474365d352726bd4ee91cd8"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V15__skill_operations_archive.sql",
+      "sha256": "06fa99f9942ac27df7198babf0b15a0368b27b9652f59ef62d2bbff42e65c68d"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V16__app_directory_user_posts.sql",
+      "sha256": "1911c1e3976b278359e073e4288c4ee12bd7bbb9b6ff32c102cae888935528f0"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V17__user_permissions.sql",
+      "sha256": "8d2b401f41f3f72a3772dcf3c8b0848342e00dae3a64a51d79307f7e147e303c"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V18__directory_profile_fields.sql",
+      "sha256": "381d7b06c5e0447931c68f393ca68492b90718c54bb4cd6052f1b76f62915504"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V19__permission_legacy_tool_baseline.sql",
+      "sha256": "4a474e9a75d0d61c5ec3e01cdef6a8a00342461acd1ed63a47f9779e48b9e524"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V20__chat_answer_actions.sql",
+      "sha256": "83a8d983a24935c3ee3e9c725c71713cdfba8153c9ea9bbcbd780ecff92faf20"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V21__chat_share.sql",
+      "sha256": "e0789602a9132a8604f103f3db83afb26abe662a4a7b1fa3eb81fb8fd5c5c395"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V22__login_captcha_remember.sql",
+      "sha256": "2eed6360806a4278d8ddb3cc1a597bf9d448af86562449a3ca4073279e6f5cfe"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V23__mcp_approval_policy.sql",
+      "sha256": "bcefc062ad0dbd96bd7d55a7f59eec529754675118bd8a3fda268283f91da5cd"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V24__agent_skill_revision.sql",
+      "sha256": "4789c4a76031630013f0e38488a4bdbf3de326518712c30169a8a8d95d2ad79b"
+    },
+    {
+      "file": "ag-ui/src/main/resources/db/mysql/V25__mcp_approval_display.sql",
+      "sha256": "ffab6f50b6fe1263b86a93a2142c62b27790413a2d5c39100c0eccd691f0154f"
+    }
+  ]
+}
