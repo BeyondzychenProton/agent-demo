@@ -89,3 +89,28 @@ P2生产发布另批；数据治理负责人确认历史结果开放语义/生�
 2026-12-08历史：本轮开工已保存并读回主任务进行中/C0进行中/C1待验收，发布仍待验收；四页错误本地Markdown域名链接已修复并读回。最终重读发生连续Transport/HTTP request failed，当时最终C0/C1完成与主任务待验收摘要尚未保存，不能把当时目标状态写为已核验。
 
 2026-12-09补正：P2材料收尾时连接恢复，重新读四页后增量补写并逐页fetch核验，当前C0/C1已完成（本地技术范围），主任务/发布材料待验收；生产门槛保留未完成。旧失败稿已解决，不再重放。准确任务ID与本次结果见[Notion同步记录顶部](2026-12-08-openui-notion-sync.md)。P2制品/风险/操作与负责人验收项统一见[验收报告P2章节](2026-12-08-openui-acceptance.md#p2-发布准备与审批收尾2026-12-09)，未重跑本报告的测试。
+
+## 后续本地编码补齐（2026-12-09，当前实现）
+
+用户要求从方案和源码定位真正未完成的编码，从da247ac继续。源码提交`80a23907a2685d6be808bff12baca58fa4386ac8`，3个产品文件及3个测试文件；后端、目录/提示资产、锁和配置无变化。既有P1功能复用，旧草稿迁移提示未作为前置。
+
+| 方案要求 / 真实缺口 | 修复与边界 |
+| --- | --- |
+| §6.2/6.3派生集合预算 | 官方Slider会按min/max/step创建离散选项和刻度；原policy只数DSL字面量，百万选项短程序可通过。现在要求范围/步长为有效固定数值字面量，离散选项≤1000，默认/绑定值1–2个且在范围内；超限先于官方Renderer拒绝 |
+| §6.1/6.2所有控件只读 | 原fieldset和click拦截挡不住Radix滑块ArrowRight，浏览器实测关闭interaction后5→6。共享包装增加只读keydown（Tab除外）和pointerdown拦截；不重写官方控件，不影响只读结果翻页 |
+| §6.2输入规则准入 | maxLength=-1会在DOM属性赋值抛IndexSizeError；负数/非整数/动态长度规则在Input准入阶段拒绝，命名规则对象同样检查；合法minLength/maxLength保留 |
+| §6.5内存草稿 | 原cleanState丢弃所有数组，Slider/Chips状态离屏重挂后丢失。现仅保留有界标量数组，继续200节点/32KiB和禁状态引用等原限制；不接受嵌套/非有限/对象数组，不把失败的部分选择伪装为完整选择。官方useStateField的componentType自有键即使为undefined仍在内存保留，使恢复后动作提交字段值而非value包装对象 |
+| §6.5 TTL | 原memory优先返回绕过24h存储期限；现每次读写清到期内存，存储不可用也执行，恢复时沿用原expires，保持最大80条。全部模型字段仍仅内存，format3仍只含身份摘要/TTL/submitted，不改原requestId/提交锁/回执 |
+
+验证及失败记录：
+
+- 首次两文件单测22项，19通过/3失败，分别复现Slider派生预算、数组草稿、内存TTL。补边界和真实字段封装用例后，相关5文件最终40/40，失败/跳过0；`frontend/openui-local-gaps-regression-final.log`。
+- 首次两个浏览器用例：一个因新夹具将Chips option误写为button超时（已纠正）；另一个确实复现只读键盘滑块5→6。保留`openui-local-gaps-red.log`，不把夹具失败记成产品缺陷。
+- 随后共享浏览器套件30项29通过/1失败；该失败确认了官方useStateField的undefined componentType键在内存清理后丢失、导致恢复后发送`{value:[6]}`而非`[6]`，已原位修复。`openui-local-gaps-browser.log`保留首次结果。
+- 额外非法长度规则浏览器复现IndexSizeError及未提交，日志`openui-local-input-red.log`；最终改为挂载前安全降级，未放宽校验。
+- 最后仅复验6项：会议表单、历史结果翻页、输入上限/外发安全、滑块与多选真实卸载/重挂/原动作提交及刷新默认值、交互关闭后的键盘、非法规则降级，6/6通过；`openui-local-gaps-browser-final.log`。前后去重31个浏览器用例最终通过，重复不累加，未声称最后一次跑全套31项。
+- `npm run build`含资产检查/TypeScript/生产构建通过，日志`openui-local-gaps-build-final.log`，保留大chunk警告。只在产品变更后重建，无依赖安装/升级。
+- 当前policy/官方parser对复制到新交付目录的旧60条模型投影重放，26/26原合法UI保留、原截断0/60；`openui-local-gaps-model-replay.log`及`model-validation.json`。脚本只改副本，历史原始证据未动，未调用模型provider，不把其Node计时当新浏览器性能结论。
+- 未重跑后端225/45 JUnit、真实provider/token、MySQL/跨JVM、浏览器性能/目标SLO；后端和相关链路未变，原证据按4aa6503/ac5f11b适用范围复用。
+
+当前前端已真实重建，准确ZIP/源码、后端复用和证据SHA见[更新后的发布身份清单](2026-12-09-openui-release-manifest.json)；a251c42包保持历史，不能冒充本次新修复。既有安全/许可/数据/目标环境/观察/P2发布条件未因此通过。未推送、部署、真实业务写入或生产变更。

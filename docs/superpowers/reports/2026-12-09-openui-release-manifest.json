@@ -2,16 +2,16 @@
   "verifiedDate": "2026-12-09",
   "timezone": "Asia/Shanghai",
   "purpose": "P2 review only; no production deployment or approval",
-  "checkoutBaseline": "b34b4d610ec5d71686c2418fe7ebb338f4a54e84",
+  "checkoutBaseline": "da247ac18949dd1a0dda98ff10f546f5e864e6fc",
   "branch": "cursor/Generative-UI-Engine",
-  "referenceC1Directory": "C:\\Users\\shanH\\.codex\\tmp\\openui-delivery-20261208\\c1-fix-a251c42",
-  "identitySha256": "261d34dd4dc9573d57a17b598d517adb9c8bc0bbe727065332aacdf13d74c6e7",
-  "frontendSourceCommit": "a251c42173952aaef77838668a6f6bade72a4e89",
+  "referenceC1Directory": "C:\\Users\\shanH\\.codex\\tmp\\openui-local-implementation-20261209",
+  "identitySha256": "979bc752920c1735f1760bd6747fb8deb84ff300a06e3c438136c5b31687b1ae",
+  "frontendSourceCommit": "80a23907a2685d6be808bff12baca58fa4386ac8",
   "backendSourceCommit": "4aa650305e9deded0895adda6a1408b55ef3d852",
   "backendRebuilt": false,
   "artifactsSha256": {
     "app.jar": "db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553",
-    "frontend.zip": "71fdc9b836eaf5403253f0cc7630c29da75779f841b6cc194227c1f928cfc104"
+    "frontend.zip": "2a55f8cc60b884bf70aab9cd2fd84e0e1255b14183dd455156343249f22f28ad"
   },
   "lockSha256": "8abd622507def055577bbbdb691155e448ee5dfe1f219e7311e05ee2d73c3510",
   "catalogs": [
@@ -36,9 +36,9 @@
   ],
   "bootstrapSha256": "0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92",
   "frontendAssetEntriesVerified": 2175,
-  "frontendAssetsManifestSha256": "dd827e0d0b4d3c03ce316b40c6e929d2588b959569910e5dd1bbcada02df5705",
-  "fixEvidenceFilesVerified": 29,
-  "fixEvidenceManifestSha256": "f6446bd8ce9b240f0ac338c7343d82ceab8e55ef47bb283a6c1d3364783c3c79",
+  "frontendAssetsManifestSha256": "51aacbe119d84abe9cf85d9d0d1b942e8a695cfd0594b2e0c5737585d38db980",
+  "fixEvidenceFilesVerified": 11,
+  "fixEvidenceManifestSha256": "52e2e4fbf14fce72b1ee7f31d649dca18d8f3756bdbc3391743cb552f3515f95",
   "historicalEvidenceHashVerifiedNotRerun": {
     "process-recovery/report.json": "2957f88f28632e2c51c380eb5411a7c9fc01dfe0b7c9fda45354cbdf0e314b3f",
     "openui-browser-ttft.json": "ceabab013f307644cf404cde6913844dbdc56d3d34f6c8e03c3eb4dd6a1c758c",
@@ -46,18 +46,19 @@
   },
   "auditSnapshotDate": "2026-12-08",
   "auditSha256": "5787c589921d30dac164f65e544012428bc4601d5833e6e9379cbae8b55d570e",
-  "productSourceComparedToReference": "identical",
+  "productSourceComparedToReference": "backend identical to 4aa6503; frontend rebuilt from 80a23907a2685d6be808bff12baca58fa4386ac8",
   "checksExecuted": [
-    "artifact SHA256",
-    "all ZIP entries vs immutable asset manifest",
-    "fix evidence manifest and every file",
-    "JAR catalog manifest and normalized catalog contents",
-    "current lock and frontend fix source hashes",
-    "product source differences",
-    "historical process/performance evidence SHA256",
-    "migration inventory only"
+    "frontend relevant unit tests 40/40",
+    "31 distinct browser cases finally passed; documented retests",
+    "TypeScript, asset checks and production build",
+    "60 historical model outputs admission and official parser replay; 26 legal UI preserved; no provider calls",
+    "all ZIP entries vs dist and asset manifest",
+    "JAR SHA256 and backend product source equality",
+    "evidence files and hashes",
+    "historical evidence reuse; no process or performance rerun",
+    "existing migration inventory; no database execution"
   ],
-  "functionalTestsRerun": false,
+  "functionalTestsRerun": true,
   "productionArtifactIdentity": "PENDING sanitized release build, config reference, owner signatures and targeted smoke",
   "targetEnvironmentVerified": false,
   "migrationScripts": [
@@ -157,5 +158,23 @@
       "file": "ag-ui/src/main/resources/db/mysql/V25__mcp_approval_display.sql",
       "sha256": "ffab6f50b6fe1263b86a93a2142c62b27790413a2d5c39100c0eccd691f0154f"
     }
-  ]
+  ],
+  "currentVerification": {
+    "targetedFrontendTests": 40,
+    "distinctBrowserTestsFinallyPassed": 31,
+    "firstBrowserRun": {
+      "tests": 30,
+      "passed": 29,
+      "failed": 1
+    },
+    "finalTargetedBrowserRun": {
+      "tests": 6,
+      "passed": 6,
+      "failed": 0
+    },
+    "historicalModelAnswersRevalidated": 60,
+    "historicalLegalUiStillValid": 26,
+    "providerCalled": false,
+    "backendTestsRerun": false
+  }
 }
