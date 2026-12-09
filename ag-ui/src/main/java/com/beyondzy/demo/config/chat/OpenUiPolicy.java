@@ -16,7 +16,9 @@ public record OpenUiPolicy(boolean generationEnabled, OpenUiGenerationMode mode,
         return new OpenUiPolicy(false, OpenUiGenerationMode.INLINE, false, false, false, false, Set.of(), "disabled");
     }
     public boolean channelEnabled(String user, String channel) {
-        return users.contains(user) && ("web-pc".equals(channel) && pcEnabled || "web-h5".equals(channel) && h5Enabled);
+        // 通配符只覆盖已认证用户；UI 能力不替代控制器的身份与业务权限校验。
+        return user != null && !user.isBlank() && (users.contains("*") || users.contains(user))
+                && ("web-pc".equals(channel) && pcEnabled || "web-h5".equals(channel) && h5Enabled);
     }
     public Map<String, Object> capabilities(String user, String channel) {
         boolean render = channelEnabled(user, channel) && renderEnabled;

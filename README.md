@@ -83,6 +83,10 @@ npm run dev
 
 实际端口和代理以本地配置为准。默认后端 8087，前端开发地址通常为 `http://localhost:5173`。
 
+OpenUI 默认对所有已登录用户开放 PC 和 H5 的生成、渲染及交互，生成模式为 `on-demand`。`chat.openui.rollout-user-ids=*` 表示全部已登录用户，指定逗号分隔的用户 ID 可收窄范围，显式空值关闭用户范围。原有 `generation-enabled`、`render-enabled`、`interaction-enabled`、`pc-enabled`、`h5-enabled` 和 `generation-mode` 配置仍可覆盖默认值；外部配置优先，修改后需重启后端。OpenUI 不授予业务工具、数据或审批权限。已有发布材料中的关闭配置仍是可用的显式覆盖，不代表当前代码默认值。
+
+平台共享触发规则：需要补齐两个及以上适合表单收集的结构化条件时，优先使用 OpenUI；按需模式先加载目录，再生成表单，无需用户点名 OpenUI。普通问答、单个简单缺项、用户明确要求纯文字及原有 choice/HITL 流程按原方式处理。目录或受支持的表单不可用时回退 Markdown。当前目录修订为 r4，r1–r3 保留原文与摘要供历史恢复；更新提示后运行 `npm run openui:prompt` 生成后端资源，重启后端后对新轮次生效。
+
 `chat.projection-poll-millis` 可通过环境变量 `CHAT_PROJECTION_POLL_MILLIS` 覆盖，范围 50–1000ms，默认 100ms。后台投影与 v2 SSE 使用相同间隔；同会话订阅共享初始化和短期状态查询，每个 SSE 连接保留自己的续读游标。
 
 ## 验证

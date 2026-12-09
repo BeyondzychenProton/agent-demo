@@ -40,14 +40,14 @@ import org.springframework.context.annotation.Configuration;
 public class ChatConfiguration {
 
     @Bean
-    OpenUiPolicy openUiPolicy(@Value("${chat.openui.generation-enabled:false}") boolean generation,
-            @Value("${chat.openui.generation-mode:inline}") String mode,
-            @Value("${chat.openui.render-enabled:false}") boolean render,
-            @Value("${chat.openui.interaction-enabled:false}") boolean interaction,
-            @Value("${chat.openui.pc-enabled:false}") boolean pc,
-            @Value("${chat.openui.h5-enabled:false}") boolean h5,
-            @Value("${chat.openui.rollout-user-ids:}") String ids,
-            @Value("${chat.openui.policy-revision:disabled}") String revision) {
+    OpenUiPolicy openUiPolicy(@Value("${chat.openui.generation-enabled:true}") boolean generation,
+            @Value("${chat.openui.generation-mode:on-demand}") String mode,
+            @Value("${chat.openui.render-enabled:true}") boolean render,
+            @Value("${chat.openui.interaction-enabled:true}") boolean interaction,
+            @Value("${chat.openui.pc-enabled:true}") boolean pc,
+            @Value("${chat.openui.h5-enabled:true}") boolean h5,
+            @Value("${chat.openui.rollout-user-ids:*}") String ids,
+            @Value("${chat.openui.policy-revision:default-all-authenticated-v1}") String revision) {
         return new OpenUiPolicy(generation, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.fromCode(mode), render,
                 interaction, pc, h5, java.util.Arrays.stream(ids.split(",")).map(String::strip).filter(v -> !v.isEmpty())
                     .collect(java.util.stream.Collectors.toUnmodifiableSet()), revision);

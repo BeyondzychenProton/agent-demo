@@ -1,5 +1,6 @@
 /* 用户端主题同时覆盖挂在 body 下的菜单/弹窗，不改管理端或 H5 的配色。 */
-:is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice) {
+:is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice),
+html:not([data-view="h5"]) [class*="openui-theme-portal-"] {
   --background: #f7f9fc;
   --card: #fff;
   --card-foreground: #283347;
@@ -19,7 +20,7 @@
   color-scheme: light;
 }
 
-html[data-user-theme="dark"]:not([data-view="h5"]) :is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice) {
+html[data-user-theme="dark"]:not([data-view="h5"]) :is(.pc-chat-shell, .chat-thread-menu, .chat-account-menu, .chat-dialog-overlay, .chat-share-toast, .login-screen, .auth-screen, .auth-notice, [class*="openui-theme-portal-"]) {
   --background: #191c23;
   --card: #232832;
   --card-foreground: #e6e9ef;

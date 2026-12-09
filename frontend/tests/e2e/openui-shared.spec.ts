@@ -364,7 +364,7 @@ test("TextArea异常长度规则也在控件挂载前降级", async ({ page }) =
 
 for (const mode of ["single", "range"]) test(`日期控件${mode}内存重挂并提交本地日历日期`, async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-09T04:00:00Z"));
-  const program = `root=Form("schedule",buttons,[day])\nday=FormControl("计划日期",DatePicker("day","${mode}"))\nbuttons=Buttons([Button("提交日期",Action([@ToAssistant("继续计划")]))])`;
+  const program = `root=Form("schedule",buttons,[day])\nday=FormControl("计划日期",DatePicker("day","${mode}",{required:true}))\nbuttons=Buttons([Button("提交日期",Action([@ToAssistant("继续计划")]))])`;
   const f = await fixture(page, [answer(program)]); let render = true;
   await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
     generationEnabled: true, generationMode: "inline", renderEnabled: render,
@@ -372,10 +372,14 @@ for (const mode of ["single", "range"]) test(`日期控件${mode}内存重挂并
   } }));
   await page.goto("/");
   const input = page.locator(".openui-date-picker-renderer-floating-input-container");
+  await page.getByRole("button", { name: "提交日期", exact: true }).click();
+  await expect(page.getByText("This field is required", { exact: true })).toBeVisible();
+  expect(f.sent).toHaveLength(0);
   await input.click();
   await page.getByRole("button", { name: /December 15th, 2026/ }).click();
   if (mode === "range") await page.getByRole("button", { name: /December 17th, 2026/ }).click();
   await expect(input).toContainText("15");
+  await expect(page.getByText("This field is required", { exact: true })).toHaveCount(0);
   render = false; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(page.locator("[data-openui-block]")).toHaveCount(0);
   render = true; await page.evaluate(() => window.dispatchEvent(new Event("focus")));

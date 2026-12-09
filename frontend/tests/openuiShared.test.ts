@@ -71,7 +71,7 @@ test("compatible catalogs retain immutable r1/r2 and verify every manifest asset
   const { createHash } = await import("node:crypto");
   const base = new URL("../../ag-ui/src/main/resources/openui/", import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL("catalog-manifest.json", base), "utf8"));
-  assert.equal(manifest.catalogs[0].catalogRevision, "r3");
+  assert.equal(manifest.catalogs[0].catalogRevision, "r4");
   for (const catalog of manifest.catalogs) {
     const body = readFileSync(new URL(catalog.resource.replace("/openui/", ""), base), "utf8").replace(/\r\n/g, "\n");
     assert.equal(createHash("sha256").update(body).digest("hex"), catalog.sha256);

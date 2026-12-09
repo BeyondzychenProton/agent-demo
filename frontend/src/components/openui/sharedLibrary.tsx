@@ -7,6 +7,7 @@ import { createMeetingLibrary } from "./catalog";
 import { MeetingForm, MeetingResult } from "./legacyMeeting";
 import { ScopeContext } from "./scope";
 import { resourceComponents } from "./policy";
+import { DatePickerValidation } from "./DatePickerValidation";
 
 // Resource props may be consumed directly by a parent, without renderNode. Strip them there too.
 function safeProps(value: unknown, depth = 0): unknown {
@@ -46,7 +47,8 @@ export const library = combined.extend({ components: { override: Object.values(c
     // No typical workflow requires spreadsheet editing; retain a bounded, inert text view.
     if (definition.name === "EditableTable") return <pre>{JSON.stringify(props.props.rows ?? props.props).slice(0, 32000)}</pre>;
     const sanitized = safeProps(props.props) as ComponentRenderProps["props"];
-    const content = <Original {...props} props={sanitized} renderNode={value => renderStable(value, props.renderNode)} />;
+    const original = <Original {...props} props={sanitized} renderNode={value => renderStable(value, props.renderNode)} />;
+    const content = definition.name === "DatePicker" ? <DatePickerValidation>{original}</DatePickerValidation> : original;
     const limitInput = (event: FormEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;

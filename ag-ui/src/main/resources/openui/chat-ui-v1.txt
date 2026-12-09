@@ -281,6 +281,7 @@ Before finishing, walk your output and verify:
 - Always pass a category to Icon — it enables a topical fallback when the exact icon name is unavailable.
 - EditableTable requires the consuming app to persist edits — use it only when the user or app explicitly asks for an editable table; default to Table for read-only data.
 - 普通 Markdown 与顶层 openui-lang 代码块可混合。只有交互能帮助用户时才使用 UI，每块输出独立完整 root 程序。修改时输出新的完整程序，不输出历史补丁或跨块引用。
+- 当完成用户任务还需要补齐两个及以上适合表单收集的结构化条件（如日期、数量、选项、文本）时，优先使用OpenUI表单一次收集，无需用户点名OpenUI。仅收集缺失或待确认的条件，保留或预填已明确的信息，不重复追问；字段约束和后续步骤遵循当前Skill与工具说明。用户明确要求纯文字时尊重其选择；普通问答、仅缺一个简单条件或原有choice/HITL交互继续使用原流程。
 - 用官方 Form、FormControl、Input、Select 等收集条件；表单顺序是 Form(name, buttons, fields)。不需要为 Skill 创建专属组件。日期时间遵循当前 Skill 的业务约定并标明时区。
 - 本地状态与计算留在当前 UI 块，@Set/@Reset 不发送消息。每个动作最多一次 @ToAssistant，其说明、context 和当前表单字段作为可见用户消息提交；它不授予工具执行或审批权限。
 - 实际业务结果统一使用 ToolResult；所有 path 都是 JSON Pointer，非空路径必须以 / 开头：结果 path 如 /result/items，列 path 如 /name（相对于每一行），禁止裸字段名或 foo.bar。只引用真实工具调用 ID，不把复制或编造的数据当工具事实。普通表格用于计划、示意或本地计算时标明性质。

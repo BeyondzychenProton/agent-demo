@@ -24,11 +24,15 @@ html[data-view="h5"] .auth-screen button[type="submit"] {
   min-height: 44px;
 }
 
-.h5-shell {
+.h5-shell,
+html[data-view="h5"] [class*="openui-theme-portal-"] {
   --primary: #14765f;
   --accent: #eaf6f0;
   --muted-foreground: #5e6a66;
   --border: #e2eae6;
+}
+
+.h5-shell {
   width: min(100%, 40rem);
   height: 100vh;
   height: var(--h5-viewport-height, 100dvh);

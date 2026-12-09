@@ -1,9 +1,11 @@
 import "./runtime.ts";
 import { defineComponent, type ComponentRenderer } from "@openuidev/react-lang";
-import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui/genui-lib";
+// 与宿主 ThemeProvider 使用同一入口，避免独立打包的 genui-lib 创建另一份主题上下文。
+import { openuiLibrary, openuiPromptOptions } from "@openuidev/react-ui";
 import { z } from "zod/v4";
 import { generateSystemPrompt } from "@openuidev/lang-core";
 import { resourceComponents } from "./policy.ts";
+import { structuredConditionsRule } from "./triggerPolicy.ts";
 
 export const OPENUI_VERSION = "chat-ui-v1";
 const pointer = z.string().max(500).regex(/^(\/.*)?$/);
@@ -33,6 +35,7 @@ export function sharedPrompt() {
     additionalRules: [
       ...(openuiPromptOptions.additionalRules ?? []).filter(rule => !/query|queries|@Run|realistic\/plausible/i.test(rule)),
       "普通 Markdown 与顶层 openui-lang 代码块可混合。只有交互能帮助用户时才使用 UI，每块输出独立完整 root 程序。修改时输出新的完整程序，不输出历史补丁或跨块引用。",
+      structuredConditionsRule,
       "用官方 Form、FormControl、Input、Select 等收集条件；表单顺序是 Form(name, buttons, fields)。不需要为 Skill 创建专属组件。日期时间遵循当前 Skill 的业务约定并标明时区。",
       "本地状态与计算留在当前 UI 块，@Set/@Reset 不发送消息。每个动作最多一次 @ToAssistant，其说明、context 和当前表单字段作为可见用户消息提交；它不授予工具执行或审批权限。",
       "实际业务结果统一使用 ToolResult；所有 path 都是 JSON Pointer，非空路径必须以 / 开头：结果 path 如 /result/items，列 path 如 /name（相对于每一行），禁止裸字段名或 foo.bar。只引用真实工具调用 ID，不把复制或编造的数据当工具事实。普通表格用于计划、示意或本地计算时标明性质。",
@@ -119,4 +122,12 @@ Text expressions: either a literal string OR exactly "fixed prefix" + one numeri
 Arguments are positional. Never use named assignment such as variant := "primary". Omit optional decoration/style arguments unless their exact position and type are clear. Small compositions with Stack/TextContent/Form/FormControl/Input/Select/Buttons/Button cover common conditions and plans without extra decoration. Form fields are sent automatically; do not create or reference implicit $field variables. State declarations MUST include the $ prefix. Do not invent an extra business confirmation step.
 
 ` + governedPromptR2().replace("chat-ui-v1 r2：", "chat-ui-v1 r3：");
+}
+
+/** 仅更新通用表单触发规则；旧修订、组件 schema、业务与审批语义保持原样。 */
+export function governedPromptR4() {
+  return `## Platform form priority\n\n${structuredConditionsRule}\n目录已加载且需要收集多个条件时，直接输出可操作的Form，使用准确的openui-lang围栏，不仅给出文字清单。目录或受支持的表单不可用时，用可读Markdown回退，继续收集相同缺项，不增加业务操作。\n\n`
+    + governedPromptR3().replace("chat-ui-v1 r3：", "chat-ui-v1 r4：")
+      .replace("Use the exact safe shapes below when UI helps the intent; Markdown is still optional.", "Use the exact safe shapes below. Follow platform form priority for multiple missing structured conditions.")
+      .replace("是否使用UI由你按用户意图判断。", "多个结构化条件缺失时遵循平台表单优先规则。");
 }

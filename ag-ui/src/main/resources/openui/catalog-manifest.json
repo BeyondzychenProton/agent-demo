@@ -3,6 +3,12 @@
   "catalogs": [
     {
       "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r4",
+      "sha256": "e846e33fb61be75d9a5a0c1952a094b4ffd5f75fef28b589826090f174ec0baf",
+      "resource": "/openui/catalogs/chat-ui-v1/r4.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
       "catalogRevision": "r3",
       "sha256": "0b488c4c3c6e975d339412f6172567482a7683e580c3979db959c7a22a4109ef",
       "resource": "/openui/catalogs/chat-ui-v1/r3.txt"
@@ -20,7 +26,7 @@
       "resource": "/openui/catalogs/chat-ui-v1/r1.txt"
     }
   ],
-  "bootstrapSha256": "0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92",
+  "bootstrapSha256": "86ad7c219f0818b54017885e2c17ec91b8784c0bced0374dce64867eb931d1b9",
   "dependencies": {
     "react-lang": "1.0.0",
     "lang-core": "1.0.0",

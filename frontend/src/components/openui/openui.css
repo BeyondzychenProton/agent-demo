@@ -10,6 +10,8 @@
 .meeting-openui fieldset:disabled button { opacity: .5; cursor: not-allowed; }
 .meeting-openui [role=alert] { color: var(--destructive); }
 .chat-openui .openui-content { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
+/* 年月菜单挂在日历内部；外层 overflow:hidden 会裁切菜单，并在选项滚入时卷动整个日历。 */
+.openui-date-picker-renderer-floating-content[class*="openui-theme-portal-"] .openui-date-picker-renderer-floating-menu { overflow: visible; }
 .chat-openui .tool-result { min-width: 0; overflow-wrap: anywhere; }
 .chat-openui .tool-result pre { max-height: 360px; overflow: auto; white-space: pre-wrap; }
 .chat-openui .tool-result dl > div { display: grid; grid-template-columns: minmax(80px, 1fr) 3fr; gap: 12px; }
