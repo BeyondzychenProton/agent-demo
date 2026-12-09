@@ -75,8 +75,13 @@ public final class ThreadView {
             String text,
             Boolean partial,
             MessagePurpose purpose,
-            MessageCompletion completion)
+            MessageCompletion completion,
+            UiSubmissionReceipt uiSubmission)
             implements ChatItem {
+        public MessageItem(String kind, String messageId, String turnId, String runId, String role, String text, Boolean partial,
+                           MessagePurpose purpose, MessageCompletion completion) {
+            this(kind, messageId, turnId, runId, role, text, partial, purpose, completion, null);
+        }
         /** 兼容旧构造调用；未知用途不授予最终回答资格。 */
         public MessageItem(String kind, String messageId, String turnId, String runId, String role, String text, Boolean partial) {
             this(kind, messageId, turnId, runId, role, text, partial,

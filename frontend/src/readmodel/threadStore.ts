@@ -1,6 +1,7 @@
 import { currentUiDeclaration } from "@/components/openui/capabilities";
 import { useMemo, useSyncExternalStore } from "react";
 import type { ChatItem } from "@/types/chat";
+import { localSubmissionReceipt, type SubmissionSpec } from "@/components/openui/submissionReceipt";
 
 export interface ViewItem {
   itemId: string;
@@ -17,6 +18,7 @@ export interface ProjectionStatus {
   commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
 }
 export interface Submission {
+  uiSubmission?: SubmissionSpec;
   uiVersion?: string; uiChannel?: string;
   selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
@@ -56,7 +58,7 @@ export function displayItems(state: ThreadState): ViewItem[] {
     itemId: "local:" + submission.requestId, orderKey: Number.MAX_SAFE_INTEGER, contentVersion: 0, details: {},
     localPhase: submission.phase,
     item: { kind: "message", messageId: "local:" + submission.requestId, turnId: submission.turnId ?? "",
-      runId: "", role: "user", text: preview, partial: false },
+      runId: "", role: "user", text: preview, partial: false, uiSubmission: localSubmissionReceipt(submission.text, submission.uiSubmission) },
   }];
 }
 
@@ -128,10 +130,10 @@ class ThreadStore {
 
   /** 同步取得提交锁，拦截同一帧内的连按；锁直到任务终态，而非 HTTP 回执。 */
   setRewriting = (rewriting: boolean) => this.publish({ rewriting });
-  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"]): Submission | undefined {
+  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec): Submission | undefined {
     if (submissionBlocked(this.state)) return;
     this.readingHistory = false;
-    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, ...currentUiDeclaration(), phase: "sending" };
+    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, ...currentUiDeclaration(), phase: "sending" };
     this.publish({ submission }); return submission;
   }
   retrySubmission(): Submission | undefined {

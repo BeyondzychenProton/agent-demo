@@ -57,7 +57,13 @@ public final class ChatItems {
             ToolResultBlock result,
             String arguments,
             MessagePurpose purpose,
-            MessageCompletion completion) {
+            MessageCompletion completion,
+            com.beyondzy.demo.contract.UiSubmissionReceipt uiSubmission) {
+        public Item(String id, String kind, String role, String turnId, String runId, long seq, long startedAt, long endedAt,
+                    String status, List<ContentBlock> content, List<ContentBlock> progress, ToolUseBlock call, ToolResultBlock result,
+                    String arguments, MessagePurpose purpose, MessageCompletion completion) {
+            this(id, kind, role, turnId, runId, seq, startedAt, endedAt, status, content, progress, call, result, arguments, purpose, completion, null);
+        }
         public boolean isCompletedAnswer() {
             return "assistant".equals(role) && purpose == MessagePurpose.FINAL
                     && completion == MessageCompletion.COMPLETED;
@@ -80,6 +86,7 @@ public final class ChatItems {
         MessagePurpose purpose;
         MessageCompletion completion;
         boolean awaitingOutput;
+        com.beyondzy.demo.contract.UiSubmissionReceipt uiSubmission;
         List<ContentBlock> content = List.of();
         final List<ContentBlock> progress = new ArrayList<>();
         final StringBuilder arguments = new StringBuilder();
@@ -107,6 +114,7 @@ public final class ChatItems {
             run = saved.runId(); seq = saved.seq(); startedAt = saved.startedAt();
             endedAt = saved.endedAt(); status = saved.status(); call = saved.call(); result = saved.result();
             purpose = saved.purpose(); completion = saved.completion();
+            uiSubmission = saved.uiSubmission();
             awaitingOutput = purpose == MessagePurpose.UNCONFIRMED;
             content = saved.content().stream().filter(block -> !(block instanceof ToolUseBlock)
                     && !(block instanceof ToolResultBlock)).toList();
@@ -120,7 +128,7 @@ public final class ChatItems {
             return new Item(
                     id, kind, role, turn, run, seq, startedAt, endedAt, status,
                     List.copyOf(blocks), List.copyOf(progress), call, result,
-                    arguments.toString(), purpose, completion);
+                    arguments.toString(), purpose, completion, uiSubmission);
         }
     }
 
@@ -441,6 +449,7 @@ public final class ChatItems {
             if (entry.purpose == MessagePurpose.FINAL && !"turn/output".equals(event.type())) return;
             entry.awaitingOutput = "assistant".equals(entry.role) && "message/assistant".equals(event.type());
             entry.content = content;
+            entry.uiSubmission = "user".equals(entry.role) ? com.beyondzy.demo.contract.UiSubmissionReceipt.read(message.getMetadata()) : null;
             entry.status = "completed";
             entry.completion = MessageCompletion.COMPLETED;
             if ("assistant".equals(entry.role)) {

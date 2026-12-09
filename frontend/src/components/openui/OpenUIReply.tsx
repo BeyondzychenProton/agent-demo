@@ -18,6 +18,7 @@ import { submitMessage } from "@/readmodel/submitMessage";
 import { isCompletedAnswer } from "@/types/chat";
 import "./openui.css";
 import "./official.css";
+import type { SubmissionSpec } from "./submissionReceipt";
 
 const uiTheme = {
   background: "var(--background)", foreground: "var(--card)", popoverBackground: "var(--popover)",
@@ -59,7 +60,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
       const complete = !!(result.root || result.rootExpression) && !result.meta.incomplete && !errors;
       if (!streaming && (!complete || !closed || result.meta.unresolved.length)) { displayed.current = ""; return { source: "", error: true }; }
       if (complete) displayed.current = source;
-      return { source: displayed.current, error: false };
+      return { source: displayed.current, root: result.root, error: false };
     } catch { return { source: streaming ? displayed.current : "", error: !streaming }; }
   }, [parser, source, streaming, closed]);
   const canSend = () => {
@@ -68,9 +69,9 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
     return caps.renderEnabled && caps.interactionEnabled && !!userId && original && isCompletedAnswer(entry.item) && closed && !submitted
       && last?.itemId === entry.itemId && last.contentVersion === entry.contentVersion && !submissionBlocked(state);
   };
-  const send = async (message: string) => {
+  const send = async (message: string, uiSubmission?: SubmissionSpec) => {
     if (!canSend()) throw new Error("表单已只读或当前会话正在处理，请先核对会话状态");
-    const outcome = await submitMessage(threadId, message);
+    const outcome = await submitMessage(threadId, message, { uiSubmission });
     if (outcome === "accepted") {
       const draft = readDraft(key, latestSource.current);
       writeDraft(key, { ...draft, source: latestSource.current, submitted: true }); setSubmitted(true);
@@ -85,7 +86,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
         <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={uiTheme} darkTheme={uiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
           onStateUpdate={state => { if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
           onError={errors => { if (!streaming && errors.some(e => e.severity !== "warning")) setFailure("invalid"); }}
-          onAction={(event: ActionEvent) => { if (!canSend()) return; void dispatchAction(event, { send, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}
+          onAction={(event: ActionEvent) => { if (!canSend()) return; void dispatchAction(event, { send, root: frame.root, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}
           toolProvider={null} publishObservability={false} /></div></ThemeProvider>
       </UiBoundary></ScopeContext.Provider>}
     {actionError && <p role="alert">{actionError}</p>}

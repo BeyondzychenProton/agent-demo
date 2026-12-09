@@ -13,6 +13,8 @@ import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollo
 import { ToolCardView } from "@/components/ToolCardView";
 import { useThreadView, type ViewItem } from "@/readmodel/threadStore";
 import { isCompletedAnswer } from "@/types/chat";
+import { SubmissionReceipt } from "./chat/SubmissionReceipt";
+import { validSubmissionReceipt } from "./openui/submissionReceipt";
 const OpenUIReply = lazy(() => import("@/components/openui/OpenUIReply").then(module => ({ default: module.OpenUIReply })));
 
 const ProcessDisclosures = createContext(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
@@ -191,7 +193,9 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
           showCaret={chrome.showCaret}
           text={item.role === "reasoning" ? item.text : undefined}
         >
-          {plain ? <p className="whitespace-pre-wrap break-words">{item.text}</p>
+          {item.role === "user" && validSubmissionReceipt(item.uiSubmission)
+            ? <SubmissionReceipt receipt={item.uiSubmission} raw={item.text} preview={!!entry.details.text} />
+            : plain ? <p className="whitespace-pre-wrap break-words">{item.text}</p>
             : <CopilotChatAssistantMessage.MarkdownRenderer content={item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
       </div>

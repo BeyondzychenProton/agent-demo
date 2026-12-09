@@ -10,7 +10,11 @@ public record SubmitTurnRequest(
         @Schema(description = "用户消息正文") String message,
         @Schema(description = "本次指定技能，可空") SelectedChatSkill selected_skill,
         @Schema(description = "本次页面支持的 UI 协议版本，可空") String ui_version,
-        @Schema(description = "本次Web展示渠道，可空") String ui_channel) {
+        @Schema(description = "本次Web展示渠道，可空") String ui_channel,
+        @Schema(description = "表单提交展示说明，可空") com.beyondzy.demo.contract.UiSubmissionReceipt.Spec ui_submission) {
+    public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill, String ui_version, String ui_channel) {
+        this(request_id, message, selected_skill, ui_version, ui_channel, null);
+    }
     public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill, String ui_version) {
         this(request_id, message, selected_skill, ui_version, null);
     }

@@ -1,4 +1,5 @@
 import type { ActionEvent } from "@openuidev/react-lang";
+import { submissionSpec, type SubmissionSpec } from "./submissionReceipt";
 
 /** Check pure JSON and size before serialization; never traverse prototypes or cyclic data. */
 export function boundedJson(value: unknown): void {
@@ -53,9 +54,13 @@ export function actionMessage(event: ActionEvent): string {
 }
 
 export async function dispatchAction(event: ActionEvent, host: {
-  send: (message: string) => Promise<void>; openUrl: (url: string) => void;
+  send: (message: string, spec?: SubmissionSpec) => Promise<void>; openUrl: (url: string) => void; root?: unknown;
 }) {
-  if (event.type === "continue_conversation") return host.send(actionMessage(event));
+  if (event.type === "continue_conversation") {
+    const message = actionMessage(event), split = message.lastIndexOf("\n\n{");
+    const form = split >= 0 ? JSON.parse(message.slice(split + 2)).form : undefined;
+    return host.send(message, submissionSpec(host.root, event.formName, form));
+  }
   if (event.type === "open_url") {
     throw new Error("界面外链暂未开放");
   }

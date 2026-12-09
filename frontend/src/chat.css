@@ -134,3 +134,16 @@
 .chat-account-menu button:hover, .chat-account-menu button:focus-visible { background: var(--chat-sidebar, #f2f5fb); color: var(--chat-link, #4968f4); outline: none; }
 @keyframes chat-toast-enter { from { opacity: 0; margin-top: -6px; } to { opacity: 1; margin-top: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-share-toast { animation: none; } }
+
+/* 所有 OpenUI 提交共用回执样式；正文仍保留在折叠区用于核对。 */
+.chat-submission-receipt { width: min(28rem, 100%); min-width: 0; padding: 2px 0; }
+.chat-submission-heading { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: 11px; font-weight: 500; }
+.chat-submission-action { margin: 4px 0 10px; overflow-wrap: anywhere; }
+.chat-submission-receipt dl { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.chat-submission-receipt dl > div { display: flex; flex-wrap: wrap; gap: 4px 8px; min-width: 0; max-width: 100%; padding: 5px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.chat-submission-receipt dt { color: var(--muted-foreground); font-size: 12px; }
+.chat-submission-receipt dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chat-submission-more, .chat-submission-raw { margin-top: 8px; font-size: 11px; color: var(--muted-foreground); }
+.chat-submission-raw summary { cursor: pointer; width: fit-content; }
+.chat-submission-raw summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.chat-submission-raw pre { max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--foreground); font-size: 11px; line-height: 1.6; }

@@ -806,6 +806,12 @@ public final class ChatSessions implements AutoCloseable {
 
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
                                                  com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel) {
+        return submit(session, requestId, text, selected, uiVersion, uiChannel, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+                                                 com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+                                                 com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
@@ -835,6 +841,11 @@ public final class ChatSessions implements AutoCloseable {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
         if (accepted == null) metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
+        if (accepted == null && uiSubmission != null) {
+            if (!com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.VERSION.equals(uiVersion)) throw new IllegalArgumentException("表单展示说明缺少支持的UI版本");
+            var receipt = com.beyondzy.demo.contract.UiSubmissionReceipt.create(uiSubmission, text);
+            if (receipt != null) metadata.put(com.beyondzy.demo.contract.UiSubmissionReceipt.METADATA_KEY, receipt);
+        }
         if (selected != null) {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());

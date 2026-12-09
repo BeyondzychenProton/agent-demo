@@ -4,16 +4,17 @@ import { getThreadStore, type Submission } from "@/readmodel/threadStore";
 /** 输入框与 UI 共用同步提交锁；网络不确定时重试原请求。 */
 export async function submitMessage(threadId: string, message: string, options: {
   selectedSkill?: Submission["selectedSkill"]; retry?: boolean; onStarted?: () => void;
+  uiSubmission?: Submission["uiSubmission"];
 } = {}): Promise<"accepted" | "uncertain" | "rejected" | "blocked"> {
   const store = getThreadStore(threadId);
   if (!message.trim()) return "blocked";
-  const command = options.retry ? store.retrySubmission() : store.beginSubmission(message, options.selectedSkill);
+  const command = options.retry ? store.retrySubmission() : store.beginSubmission(message, options.selectedSkill, options.uiSubmission);
   if (!command) return "blocked";
   options.onStarted?.();
   try {
     const response = await apiFetch(`/api/sessions/${encodeURIComponent(threadId)}/turns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill, ui_version: command.uiVersion, ui_channel: command.uiChannel }),
+      body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill, ui_version: command.uiVersion, ui_channel: command.uiChannel, ui_submission: command.uiSubmission }),
       signal: AbortSignal.timeout(15000),
     });
     if (response.status === 400 || response.status === 409) {
