@@ -2,16 +2,16 @@
   "verifiedDate": "2026-12-09",
   "timezone": "Asia/Shanghai",
   "purpose": "P2 review only; no production deployment or approval",
-  "checkoutBaseline": "da247ac18949dd1a0dda98ff10f546f5e864e6fc",
+  "checkoutBaseline": "61eefa0cd63c1f7072bc5d8a890a1f8a5e364050",
   "branch": "cursor/Generative-UI-Engine",
-  "referenceC1Directory": "C:\\Users\\shanH\\.codex\\tmp\\openui-local-implementation-20261209",
-  "identitySha256": "979bc752920c1735f1760bd6747fb8deb84ff300a06e3c438136c5b31687b1ae",
-  "frontendSourceCommit": "80a23907a2685d6be808bff12baca58fa4386ac8",
+  "referenceC1Directory": "C:\\Users\\shanH\\.codex\\tmp\\openui-remainder-20261209",
+  "identitySha256": "4feb3c43cfb66f2def65cc1b0022d60cbdc7a8209194cb193bb948f42eaf7b6b",
+  "frontendSourceCommit": "43b61918e0ce9f4071f4c65b573206e0f0233fdf",
   "backendSourceCommit": "4aa650305e9deded0895adda6a1408b55ef3d852",
   "backendRebuilt": false,
   "artifactsSha256": {
     "app.jar": "db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553",
-    "frontend.zip": "2a55f8cc60b884bf70aab9cd2fd84e0e1255b14183dd455156343249f22f28ad"
+    "frontend.zip": "8fd6c5dd6354dcb0fed0aa5e27044e43d8252889b77b90ce8a66e8178f7204e1"
   },
   "lockSha256": "8abd622507def055577bbbdb691155e448ee5dfe1f219e7311e05ee2d73c3510",
   "catalogs": [
@@ -36,9 +36,9 @@
   ],
   "bootstrapSha256": "0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92",
   "frontendAssetEntriesVerified": 2175,
-  "frontendAssetsManifestSha256": "51aacbe119d84abe9cf85d9d0d1b942e8a695cfd0594b2e0c5737585d38db980",
-  "fixEvidenceFilesVerified": 11,
-  "fixEvidenceManifestSha256": "52e2e4fbf14fce72b1ee7f31d649dca18d8f3756bdbc3391743cb552f3515f95",
+  "frontendAssetsManifestSha256": "b24f07685233e0a34a991023e65d4589e76acde4332b111d4adce8115ffd90ab",
+  "fixEvidenceFilesVerified": 9,
+  "fixEvidenceManifestSha256": "0464d2fdecd4599281a5d825dfd040905b021a07030f14c58bf0d10beb16a406",
   "historicalEvidenceHashVerifiedNotRerun": {
     "process-recovery/report.json": "2957f88f28632e2c51c380eb5411a7c9fc01dfe0b7c9fda45354cbdf0e314b3f",
     "openui-browser-ttft.json": "ceabab013f307644cf404cde6913844dbdc56d3d34f6c8e03c3eb4dd6a1c758c",
@@ -46,16 +46,16 @@
   },
   "auditSnapshotDate": "2026-12-08",
   "auditSha256": "5787c589921d30dac164f65e544012428bc4601d5833e6e9379cbae8b55d570e",
-  "productSourceComparedToReference": "backend identical to 4aa6503; frontend rebuilt from 80a23907a2685d6be808bff12baca58fa4386ac8",
+  "productSourceComparedToReference": "backend identical to 4aa6503; frontend rebuilt from 43b61918e0ce9f4071f4c65b573206e0f0233fdf",
   "checksExecuted": [
-    "frontend relevant unit tests 40/40",
-    "31 distinct browser cases finally passed; documented retests",
+    "frontend relevant unit tests 44/44",
+    "shared browser suite 36/36 after documented first-run failures",
     "TypeScript, asset checks and production build",
     "60 historical model outputs admission and official parser replay; 26 legal UI preserved; no provider calls",
     "all ZIP entries vs dist and asset manifest",
     "JAR SHA256 and backend product source equality",
     "evidence files and hashes",
-    "historical evidence reuse; no process or performance rerun",
+    "historical backend/process/performance evidence reused, not rerun",
     "existing migration inventory; no database execution"
   ],
   "functionalTestsRerun": true,
@@ -160,16 +160,17 @@
     }
   ],
   "currentVerification": {
-    "targetedFrontendTests": 40,
-    "distinctBrowserTestsFinallyPassed": 31,
-    "firstBrowserRun": {
-      "tests": 30,
-      "passed": 29,
-      "failed": 1
+    "targetedFrontendTests": 44,
+    "sharedBrowserTests": 36,
+    "firstNewBrowserRun": {
+      "tests": 5,
+      "passed": 3,
+      "failed": 2,
+      "reason": "new cleanup canceled StrictMode effect-replay reads; fixed; unused removal fixture corrected to preview unmount"
     },
-    "finalTargetedBrowserRun": {
-      "tests": 6,
-      "passed": 6,
+    "finalSharedBrowserRun": {
+      "tests": 36,
+      "passed": 36,
       "failed": 0
     },
     "historicalModelAnswersRevalidated": 60,

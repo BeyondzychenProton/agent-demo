@@ -2,7 +2,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | **既有P0/P1保留；继续对照源码补齐控件准入、只读交互和内存草稿生命周期，代码80a2390与本地验证见§18；生产另批** |
+| 状态 | **当前源码43b6191已补齐结果请求生命周期、所有带规则控件与日期表单；§19逐项列明已完成范围和剩余外部验收，生产另批** |
 | 日期 | 2026-12-08，Asia/Shanghai |
 | 仓库 / 设计分支 | `BeyondzychenProton/agent-demo` / `cursor/local-mcp-meeting-464a` |
 | 审批修订时工作区 | `cursor/Generative-UI-Engine`；HEAD仍为下列设计基线，未自动切换分支 |
@@ -872,3 +872,27 @@ P2材料统一维护在[验收报告的P2发布准备与审批收尾](../reports
 | 内存草稿没有24小时到期逻辑 | 读写时清理到期内存；恢复存储记录沿用原到期时间，不延长TTL；存储不可用也到期。仍只将摘要/提交标记写format3，模型值不落盘 |
 
 相关单测40/40；浏览器31个不同用例最终通过（首次30个29通过/1失败，修正字段封装后6项定向复验全部通过，含1个新增非法长度规则用例）；TypeScript、资产检查和生产构建通过。旧60条模型输出在当前准入与官方parser下重放，26个原合法UI仍合法，未调用provider。没有重跑后端/MySQL/跨JVM或历史性能，没有改后端、目录资产、锁文件、配置、Read Model或原审批/权限。失败与复验范围见[复核报告后续编码段](../reports/2026-12-08-openui-defect-recheck.md)。当前前端源码为80a2390，a251c42只保留历史身份；当前制品以[发布清单](../reports/2026-12-09-openui-release-manifest.json)为准，生产门禁继续保留。
+
+## 19. 剩余编码项复核与完成范围（2026-12-09，当前）
+
+从61eefa0接续，对照具体契约和源码发现并修复三处真实缺口，源码提交`43b61918e0ce9f4071f4c65b573206e0f0233fdf`。本轮7个产品文件、3个测试文件；不重建既有模块，不新增服务/表/权限，不升级依赖或修改运行配置。
+
+| 新确认缺口 | 当前实现 / 证据 |
+| --- | --- |
+| T06/§7.1：回答替换/卸载只忽略旧结果回调，未取消对应网络和缓存；缓存未区分所选变体 | 统一宿主group key包含user/thread/原answerId/contentVersion/displayVersion，由整条OpenUIReply清理自己的所有块。替换、降级/卸载取消旧组并释放在途预算，不误伤其他回答。微任务内识别StrictMode同key effect重放，保留活跃去重请求 |
+| §6.1/6.2：长度规则准入仅覆盖Input | 按当前官方目录固定位置，对9个带rules控件统一校验非负安全整数minLength/maxLength，包括TextArea、Select、DatePicker、Slider及选择组；不复制schema、不放宽最小语法，非法块在挂载前降级 |
+| §6.1/6.5：官方DatePicker单日/区间产生Date，原提交拒绝、草稿清为{} | 在既有有界JSON检查内，仅表单边界将有效原生日期转换为选中的本地日历YYYY-MM-DD，区间保留from/to，空表单值明确为null。context仍须纯JSON，不执行自定义toJSON/getter。内存保留受限原生Date副本，所有模型值仍不落盘 |
+
+| 已批准范围 | owning source / 当前结论 |
+| --- | --- |
+| 内部按需目录、bootstrap、固定revision/hash、一次补载、请求副本压缩 | OpenUiCatalogTool / OpenUiTurnMiddleware / OpenUiPolicy及ChatSessions装配已实现；后端产品源码仍等于4aa6503，复用此前目录/恢复定向与跨JVM证据 |
+| 新格式真实持久化恢复、原requestId/turnId/Skill pins、紧急Markdown | 既有C1恢复实现与报告保留；未重做Harness/Inbox/SessionLog，未以解码器代替恢复 |
+| 完整/最终用途、4096-byte预览门禁、流式稳定性、变体、复制与分享 | answerDisplay / OpenUIReply / markdown及既有后端处理已实现；本轮相关单测和共享浏览器回归通过 |
+| 官方组件/最小语法、预算、动作、只读、资源与输入规则 | policy / sharedLibrary / actions，含§18和本轮修复；无自建DSL求值/证明系统；OpenUrl保持未开放，不属于遗漏功能 |
+| 真实结果资格、同轮在前来源、内部目录隔离、4来源/2并发/2MiB、取消和缓存 | ToolResult / resultReads / toolResults与既有Resolver已实现；本轮真实组件生命周期及预算回归通过 |
+| 表单作用域提交、草稿、账号隔离、TTL与日期控件 | actions / drafts / scope及既有AuthGate；本轮单日/区间重挂后发送原会话可见消息通过，无业务工具写入 |
+| PC/H5能力协商、生成/渲染/交互关闭、冻结重试 | capabilities / threadStore / submitMessage及原服务端策略已实现；共享回归覆盖PC/H5、8组合和原请求冻结 |
+
+本轮最终相关单测44/44、共享浏览器36/36，资产检查/TypeScript/生产构建通过；复制的旧60条模型投影用当前policy/官方parser重放，原26/26合法UI保留、原截断0/60，未调用provider。原后端45/225、MySQL/跨JVM及性能仅按4aa6503/ac5f11b版本复用，未冒充本轮重跑。完整失败、修复与制品身份见[复核报告最新段](../reports/2026-12-08-openui-defect-recheck.md)及[发布清单](../reports/2026-12-09-openui-release-manifest.json)。
+
+**本轮对照范围内，未再确认其他尚未落地的功能编码项。** 条件性历史撤权/字段投影、OpenUrl开放、破坏性协议升级、大原始正文完整加载均非本轮批准范围；旧草稿迁移提示非阻塞。剩余为验收报告G01–G10：生产净化制品及目标配置/迁移核验，安全/许可/字体与遥测/追踪处置和数据治理确认，目标设备网络/长会话性能、60秒能力收敛/10分钟运维恢复演练，模型费用/延迟接受，批准PC≥5人/≥100轮/≥1工作日观察计划与结果、H5独立批准及生产放行。这些没有外部证据，不记为通过，也不通过硬编码名单/权限/阈值代签。

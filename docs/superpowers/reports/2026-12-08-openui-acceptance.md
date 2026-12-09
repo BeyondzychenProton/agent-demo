@@ -1,6 +1,8 @@
 # OpenUI P0/P1 本地验收与 P2 审批材料
 
-> **后续编码交付（当前）：源码80a2390已补齐Slider派生集合准入、非法Input长度规则、只读键盘/指针、数组草稿/官方字段封装及内存TTL。相关单测40项、浏览器31个不同用例最终通过；细分执行与失败记录见[复核报告后续编码段](2026-12-08-openui-defect-recheck.md#后续本地编码补齐2026-12-09当前实现)。当前前端ZIP为2a55f8cc…f22f28ad，准确身份见下表及[发布清单](2026-12-09-openui-release-manifest.json)；a251c42仅保留历史。P2材料完成仍不代表生产放行。**
+> **当前编码交付：源码43b6191又补齐回答/变体生命周期的结果取消、9个带规则控件统一长度准入及DatePicker日期提交/内存恢复。最终相关单测44/44、共享浏览器36/36、构建通过，旧60条模型输出重放保留原26个合法UI。已批准范围内本轮未再确认其他未实现功能；逐项完成范围与仅剩外部条件见[方案§19](../plans/2026-12-08-smart-brain-openui-implementation.md#19-剩余编码项复核与完成范围2026-12-09当前)。当前前端ZIP为8fd6c5dd…8f7204e1，准确身份见下表及[发布清单](2026-12-09-openui-release-manifest.json)，生产仍未放行。**
+
+> 上轮80a2390已补齐Slider派生集合、Input规则、只读键盘/指针、数组草稿/字段封装和内存TTL；40项单测、31个不同浏览器为当时范围，保留[历史复核记录](2026-12-08-openui-defect-recheck.md#后续本地编码补齐2026-12-09当前实现)。80a2390/a251c42旧包保持历史，不能替代当前全部修复。
 
 > **当前审批入口（2026-12-09）：P0 两项缺陷已修复，P1.1/P1.2 本地技术复核通过；P2 发布准备材料已收尾，待负责人审阅和外部条件补证，尚不具备生产放行结论。** 最新制品、风险、操作与逐项签核见本文末「P2 发布准备与审批收尾」。旧草稿迁移提示为非阻塞细节，不列为发布前置。以下历史阶段计数按适用版本复用，不表示本阶段重跑。
 
@@ -135,7 +137,7 @@ C1不是仅解码器：四个当前格式持久化案例均先接受on-demand、
 1. 记录运行commit、catalog hash、policyRevision、故障范围与接受中的requestId；保存源SessionLog/Inbox及既有MySQL备份策略。不要重新提交业务。
 2. 先停止新on-demand接受：`chat.openui.generation-mode=inline`（若允许既有inline策略）；必要时`generation-enabled=false`紧急转Markdown。配置按原部署重启生效，不假设热更新。render/interaction可各自关闭；原choice/HITL审批保持。
 3. 在线页面focus/visibility或30秒刷新收紧能力。验证普通问答、旧完整变体、待恢复新格式、原审批与ToolResult授权；不能靠UI开关撤销数据权限。
-4. 如需代码回滚，只使用经验证且包含全部本地修复的C1组合：后端4aa6503 + 当前前端80a2390及r1/r2/r3资产，准确SHA与生产重制要求见本文末P2材料。旧a251c42及原c1/frontend.zip、C0均不能冒充当前修复前端。保留原workspace与数据库，不删除日志/回滚业务数据或V25。
+4. 如需代码回滚，只使用经验证且包含全部本地修复的C1组合：后端4aa6503 + 当前前端43b6191及r1/r2/r3资产，准确SHA与生产重制要求见本文末P2材料。旧80a2390/a251c42及原c1/frontend.zip、C0均不能冒充当前修复前端。保留原workspace与数据库，不删除日志/回滚业务数据或V25。
 5. 使用原requestId/原choice或审批继续，核对业务执行次数和cursor；观察失败率、fallback、结果读取、重复写入及挂起数量。记录开始/结束时间。10分钟目标未做真实部署SLO演练，不能用本机测试时长代替。
 
 P2申请必须补齐：数据治理负责人确认既有历史结果开放语义和范围；正式安全处置/豁免及分发许可、外网字体/安装遥测/原追踪审计；生产目标commit和V20–V25状态；目标网络设备/长会话性能复测（本地浏览器TTFT/长任务/堆已补齐）；接受UI额外往返代价；至少5名批准PC用户≥100轮并观察1工作日，H5单独批准；生产制品配置外置及C1运维切换演练；最后取得P2发布及投放名单审批。未批准前不启用生产按需或扩大灰度。
@@ -168,8 +170,8 @@ P2申请必须补齐：数据治理负责人确认既有历史结果开放语义
 
 | 身份 | 固定值 |
 | --- | --- |
-| 本地参考组合 | `C:/Users/shanH/.codex/tmp/openui-local-implementation-20261209/identity.json`；不覆盖历史identity；后端原JAR路径在此identity中明确引用 |
-| 前端来源 | `80a23907a2685d6be808bff12baca58fa4386ac8`；`frontend.zip` SHA256 `2a55f8cc60b884bf70aab9cd2fd84e0e1255b14183dd455156343249f22f28ad`；全部2175项与当前dist/固定清单逐字节核验 |
+| 本地参考组合 | `C:/Users/shanH/.codex/tmp/openui-remainder-20261209/identity.json`；不覆盖历史identity；后端原JAR路径在此identity中明确引用 |
+| 前端来源 | `43b61918e0ce9f4071f4c65b573206e0f0233fdf`；`frontend.zip` SHA256 `8fd6c5dd6354dcb0fed0aa5e27044e43d8252889b77b90ce8a66e8178f7204e1`；全部2175项与当前dist/固定清单逐字节核验 |
 | 后端来源 | `4aa650305e9deded0895adda6a1408b55ef3d852`；复用原JAR，未重建；`app.jar` SHA256 `db5e6c8751d20f4ef9192aafe6b5866a09ef8a950e33a059346fadfd05173553` |
 | 锁文件 | `frontend/package-lock.json` SHA256 `8abd622507def055577bbbdb691155e448ee5dfe1f219e7311e05ee2d73c3510` |
 | 浏览器库 / 协议 | react-lang/lang-core 1.0.0、react-ui/react-headless 0.18.0；`chat-ui-v1`；模型接受metadata format=1；草稿format=3（全部模型值仅内存） |
@@ -177,7 +179,7 @@ P2申请必须补齐：数据治理负责人确认既有历史结果开放语义
 | 保留历史目录 | r2 / `4c7f04ef03f6f0dd385c880ce8baecfe918b45b5a41a0960b03718450543de24`；r1 / `24c794590afeed65a164bea1b9f9a382e635c7e264678798600405f63037ac77` |
 | bootstrap | `0f31a4d74de3eb1bcbe898f46e37700086d8cbd9ffda8aab40fb6702a0346d92`；与JAR manifest配套；同协议只允许向后兼容revision |
 | 默认配置身份 | generation/render/interaction/PC/H5=false；mode=inline；users为空；policyRevision=disabled。生产配置另需独立版本/摘要、环境及批准记录 |
-| 排除目标 | a251c42、C0=171bff0、旧c1/frontend.zip及e37b2e7保留历史，不能替代80a2390的当前修复前端；C0另缺新格式完整恢复 |
+| 排除目标 | 80a2390/a251c42、C0=171bff0、旧c1/frontend.zip及e37b2e7保留历史，不能替代43b6191的当前修复前端；C0另缺新格式完整恢复 |
 
 JAR版本名1.0-SNAPSHOT、前端package版本2.1.0-BETA1均不能唯一标识交付，必须使用源码SHA、制品SHA、目录hash和配置版本。后续源码补齐已真实重建前端，后端仍与4aa6503相同；目录/锁/默认配置未变。文档提交不会改变包身份。操作人员以`Get-FileHash -Algorithm SHA256 -LiteralPath <制品路径>`对照签核清单，核对解压静态资源清单及JAR内r1/r2/r3，不只看文件名。
 
@@ -266,7 +268,7 @@ chat.openui.policy-revision=disabled
 
 | ID / 建议负责人 | 可判定的验收与需提交证据 | 当前缺失 / 决策 |
 | --- | --- | --- |
-| G01 发布工程/运维 | 签定当前前端80a2390+后端4aa6503的C1组合；生成无内嵌秘密的生产JAR/ZIP/镜像，登记SHA、catalog/lock、SBOM、配置引用/摘要、环境/实例/路径；定向启动/恢复/前后端资源冒烟通过，归档可取回的回滚件 | 当前只有已核验本地参考包，生产制品和配置身份未知；负责人决定构建/交付方式，禁止直接分发参考JAR |
+| G01 发布工程/运维 | 签定当前前端43b6191+后端4aa6503的C1组合；生成无内嵌秘密的生产JAR/ZIP/镜像，登记SHA、catalog/lock、SBOM、配置引用/摘要、环境/实例/路径；定向启动/恢复/前后端资源冒烟通过，归档可取回的回滚件 | 当前只有已核验本地参考包，生产制品和配置身份未知；负责人决定构建/交付方式，禁止直接分发参考JAR |
 | G02 安全 | R01–R05逐条可达性、前后端最终扫描、处置或正式限期豁免，已知未处置可利用高危0；保留原告警/失败，不以17 high简单归零 | 安全负责人/审计条件和签核未提供 |
 | G03 许可/网络/隐私 | R06–R09的实际分发LICENSE/NOTICE、9缺字段依据、MPL/字体处置、目标CSP与非宿主网络记录、CI禁安装遥测证据、Langfuse正文范围/保留期/访问批准 | 需决定字体允许/自托管及追踪关闭/受控启用；未自动更改产品 |
 | G04 数据治理 | 具名确认“原会话归属下历史业务结果可读”的既有语义、生产数据种类/用户范围、分享/追踪保留和撤销边界；内部目录不作业务来源。若要求当前MCP撤权撤回全部历史，另立跨view/content/variants/share/cache设计并暂停扩大 | 未获数据治理签字；不新建ACL、不以UI开关替代权限 |
