@@ -3,8 +3,11 @@ export function draftKey(userId: string, threadId: string, messageId: string, bl
   return prefix + [userId, threadId, messageId, "original", blockId].map(encodeURIComponent).join(":");
 }
 export interface UiDraft { source: string; state: Record<string, unknown>; submitted?: boolean }
-const memory = new Map<string, UiDraft>();
+const memory = new Map<string, { draft: UiDraft; expires: number }>();
 const ttl = 24 * 3600_000;
+function expireMemory() {
+  for (const [key, value] of memory) if (value.expires <= Date.now()) memory.delete(key);
+}
 // No trusted host field contract exists: all model-defined field values stay in memory.
 function digest(source: string) {
   let h = 2166136261;
@@ -17,12 +20,21 @@ function cleanState(state: unknown): Record<string, unknown> {
     if (++count > 200 || depth > 4 || key.startsWith("$") || ["__proto__", "prototype", "constructor"].includes(key)) return undefined;
     if (typeof value === "string") return value.length <= 8000 ? value : undefined;
     if (typeof value === "boolean" || typeof value === "number" && Number.isFinite(value)) return value;
-    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    if (Array.isArray(value)) {
+      if (value.length > 1000) return undefined;
+      const entries = value.map(child => typeof child === "string" || typeof child === "number" || typeof child === "boolean"
+        ? clean(child, key, depth + 1) : undefined);
+      return entries.some(child => child === undefined) ? undefined : entries;
+    }
+    if (!value || typeof value !== "object") return undefined;
     // Official form fields use {value, componentType}; preserve the wrapper, never a result or source.
     if (Object.prototype.hasOwnProperty.call(value, "value")) {
       const field = value as { value: unknown; componentType?: string };
       const next = clean(field.value, key, depth + 1);
-      return next === undefined ? undefined : { value: next, ...(typeof field.componentType === "string" ? { componentType: field.componentType } : {}) };
+      // useStateField stores an own componentType key even when its value is undefined.
+      // Keep that envelope in memory so a remounted field still submits its value, not its wrapper.
+      return next === undefined ? undefined : { value: next, ...(Object.prototype.hasOwnProperty.call(value, "componentType")
+        ? { componentType: typeof field.componentType === "string" ? field.componentType : undefined } : {}) };
     }
     return Object.fromEntries(Object.entries(value).map(([name, child]) => [name, clean(child, name, depth + 1)])
       .filter(([, child]) => child !== undefined));
@@ -49,16 +61,17 @@ function sanitizeStoredDrafts() {
 }
 export function readDraft(key: string, source: string): UiDraft {
   if (!key.startsWith(prefix)) return { source, state: {} };
+  expireMemory();
   try { sanitizeStoredDrafts(); } catch { /* optional storage */ }
   const saved = memory.get(key);
-  if (saved && source.trimEnd().startsWith(saved.source.trimEnd())) return { ...saved, state: cleanState(saved.state) };
+  if (saved && source.trimEnd().startsWith(saved.draft.source.trimEnd())) return { ...saved.draft, state: cleanState(saved.draft.state) };
   try {
     const raw = sessionStorage.getItem(key);
     if (raw && raw.length <= 32768) {
       const value = JSON.parse(raw);
       if (value.format === 3 && value.expires > Date.now() && value.sourceHash === digest(source)) {
         const restored = { source, state: {}, submitted: value.submitted === true };
-        memory.set(key, restored); return restored;
+        memory.set(key, { draft: restored, expires: value.expires }); return restored;
       }
     }
     sessionStorage.removeItem(key);
@@ -67,11 +80,13 @@ export function readDraft(key: string, source: string): UiDraft {
 }
 export function writeDraft(key: string, value: UiDraft) {
   if (!key.startsWith(prefix)) return;
-  memory.set(key, { ...value, state: cleanState(value.state) });
+  expireMemory();
+  const expires = Date.now() + ttl;
+  memory.set(key, { draft: { ...value, state: cleanState(value.state) }, expires });
   if (memory.size > 80) { const oldest = memory.keys().next().value; if (oldest) memory.delete(oldest); }
   try {
     sanitizeStoredDrafts();
-    const record = JSON.stringify({ format: 3, sourceHash: digest(value.source), expires: Date.now() + ttl, submitted: value.submitted === true });
+    const record = JSON.stringify({ format: 3, sourceHash: digest(value.source), expires, submitted: value.submitted === true });
     const keys = Object.keys(sessionStorage).filter(k => k.startsWith(prefix) && k !== key);
     let total = new TextEncoder().encode(record).length, kept = 0;
     for (const k of keys.reverse()) {

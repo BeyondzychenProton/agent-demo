@@ -64,6 +64,25 @@ test("untrusted and expired drafts cannot restore state bindings or sensitive fi
   } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, "sessionStorage"); }
 });
 
+test("slider admission bounds generated options and thumbs before the official renderer", () => {
+  for (const args of ['"discrete",0,1000000,1', '"discrete",0,1000,1',
+    '"continuous",10,1,1', '"continuous",0,10,0', '"continuous",0,10,-1',
+    '"continuous",0,10,1,[1,2,3]', '"continuous",0,10,1,[11]',
+    '"discrete",0,$limit,1']) {
+    assert.equal(checkProgram(`root=Slider("qty",${args})\n$limit=10`).ok, false, args);
+  }
+  for (const args of ['"discrete",0,999,1', '"discrete",-10,10,1', '"continuous",0,1000000,1',
+    '"continuous",0,10,1,[2,8]']) assert.equal(checkProgram(`root=Slider("qty",${args})`).ok, true, args);
+});
+
+test("invalid input length rules are rejected before DOM setters and official validation", () => {
+  for (const rule of ['{maxLength:-1}', '{minLength:-1}', '{maxLength:1.5}', '{maxLength:$length}']) {
+    assert.equal(checkProgram(`root=Input("subject","填写","text",${rule})\n$length=10`).ok, false, rule);
+    assert.equal(checkProgram(`root=Input("subject","填写","text",rules)\nrules=${rule}\n$length=10`).ok, false, rule);
+  }
+  assert.equal(checkProgram('root=Input("subject","填写","text",{minLength:0,maxLength:10})').ok, true);
+});
+
 test("revisioned prompt does not advertise excluded runtime constructs", async () => {
   const { governedPrompt } = await import("../src/components/openui/sharedCatalog.ts");
   const prompt = governedPrompt();

@@ -301,3 +301,55 @@ for (const field of ["keyword", "subject"]) test(`合法表单通用字段${fiel
   }
   await page.reload(); await expect(input).toHaveValue("");
 });
+
+const collectionForm = `root=Form("selection",buttons,[slider,chips])
+slider=FormControl("采购数量",Slider("quantity","continuous",1,10,1,[5]))
+chips=FormControl("采购类别",Chips("choices","multiple",[ChipItem("alpha","甲类"),ChipItem("beta","乙类")]))
+buttons=Buttons([Button("提交选择",Action([@ToAssistant("继续处理选择")]))])`;
+
+test("滑块和多选离屏重挂保留内存值，刷新回到默认值", async ({ page }) => {
+  const f = await fixture(page, [answer(collectionForm)]); let render = true;
+  await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
+    generationEnabled: true, generationMode: "inline", renderEnabled: render,
+    interactionEnabled: true, openUrlEnabled: false, uiVersion: "chat-ui-v1", policyRevision: String(render),
+  } }));
+  await page.goto("/");
+  const slider = page.getByRole("slider");
+  await expect(slider).toHaveAttribute("aria-valuenow", "5"); await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuenow", "6");
+  await page.getByRole("option", { name: "甲类", exact: true }).click();
+  // Slider commits through the installed component's 200 ms debounce.
+  await page.waitForTimeout(300);
+  render = false; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.locator("[data-openui-block]")).toHaveCount(0);
+  render = true; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(slider).toHaveAttribute("aria-valuenow", "6");
+  await page.getByRole("button", { name: "提交选择", exact: true }).click();
+  await expect.poll(() => f.sent.length).toBe(1);
+  const submitted = JSON.parse(String(f.sent[0].message).split("\n\n")[1]!);
+  expect(submitted.form.quantity).toEqual([6]); expect(submitted.form.choices).toEqual(["alpha"]);
+  await page.reload(); await expect(slider).toHaveAttribute("aria-valuenow", "5");
+});
+
+test("关闭交互后非原生滑块不能通过键盘改变历史状态", async ({ page }) => {
+  const f = await fixture(page, [answer(collectionForm)]); let interaction = true;
+  await page.route("**/api/chat/ui-capabilities?*", route => route.fulfill({ json: {
+    generationEnabled: true, generationMode: "inline", renderEnabled: true,
+    interactionEnabled: interaction, openUrlEnabled: false, uiVersion: "chat-ui-v1", policyRevision: String(interaction),
+  } }));
+  await page.goto("/"); const slider = page.getByRole("slider");
+  await expect(slider).toHaveAttribute("aria-valuenow", "5");
+  interaction = false; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(page.getByRole("button", { name: "提交选择", exact: true })).toBeDisabled();
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuenow", "5"); expect(f.sent).toHaveLength(0);
+});
+
+test("异常长度规则在控件挂载前安全降级", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
+  const f = await fixture(page, [answer(tickets.replace("{required: true}", "{required: true, maxLength: -1}"))]);
+  await page.goto("/");
+  await expect(page.getByRole("alert").filter({ hasText: "交互界面格式未完成或不受支持" })).toBeVisible();
+  await expect(page.getByLabel(/^工单关键词/)).toHaveCount(0);
+  expect(errors).toEqual([]); expect(f.sent).toHaveLength(0);
+});

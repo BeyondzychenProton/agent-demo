@@ -39,6 +39,9 @@ export function checkProgram(source: string): { ok: boolean; fields: string[]; c
         && numeric(n.right, level + 1) && (!["/", "%"].includes(n.op) || n.right.k === "Num" && n.right.v !== 0);
       return n.k === "Comp" && ["Round", "Abs", "Floor", "Ceil"].includes(n.name) && n.args.length === 1 && numeric(n.args[0]!, level + 1);
     };
+    const numberLiteral = (n: ASTNode | undefined): number | undefined => n?.k === "Num" ? n.v
+      : n?.k === "UnaryOp" && ["+", "-"].includes(n.op) && n.operand.k === "Num"
+        ? (n.op === "-" ? -1 : 1) * n.operand.v : undefined;
     let visited = 0, components = 0, series = 0;
     const walk = (n: ASTNode, path: Set<string>, level: number): void => {
       if (++visited > 2000 || level > 32) fail();
@@ -94,7 +97,32 @@ export function checkProgram(source: string): { ok: boolean; fields: string[]; c
             if (name?.k !== "Str" || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name.v)) fail();
             fields.add((name as { v: string }).v);
           }
-          if (n.name === "Input" && n.args[2] && !(n.args[2].k === "Str" && ["text", "email", "number"].includes(n.args[2].v))) fail();
+          if (n.name === "Input") {
+            if (n.args[2] && !(n.args[2].k === "Str" && ["text", "email", "number"].includes(n.args[2].v))) fail();
+            const rules = n.args[3]?.k === "Ref" ? nodes.get(n.args[3].n) : n.args[3];
+            if (rules?.k === "Obj") for (const [key, value] of rules.entries) {
+              if (["minLength", "maxLength"].includes(key)) {
+                const length = numberLiteral(value);
+                if (length === undefined || !Number.isSafeInteger(length) || length < 0) fail();
+              }
+            }
+          }
+          // The installed Slider expands discrete ranges into options and dots before rendering.
+          // Literal bounds prevent a short program or later state change from creating an unbounded collection.
+          if (n.name === "Slider") {
+            const variant = n.args[1], min = numberLiteral(n.args[2]), max = numberLiteral(n.args[3]);
+            const step = n.args[4] === undefined ? 1 : numberLiteral(n.args[4]);
+            if (variant?.k !== "Str" || !["continuous", "discrete"].includes(variant.v)
+              || min === undefined || max === undefined || step === undefined || !Number.isFinite(step) || step <= 0 || min >= max) fail();
+            if (variant.k === "Str" && variant.v === "discrete" && Math.floor((max! - min!) / Math.max(1, step!)) + 1 > 1000) fail();
+            for (const value of [n.args[5], n.args[8]]) if (value !== undefined) {
+              if (value.k !== "Arr" || value.els.length < 1 || value.els.length > 2) fail();
+              if (value.k === "Arr") for (const item of value.els) {
+                const number = numberLiteral(item);
+                if (number === undefined || !Number.isFinite(number) || number < min! || number > max!) fail();
+              }
+            }
+          }
           if (n.name === "Table" && n.args[0]?.k === "Arr" && n.args[0].els.length > 20) fail();
           if (n.name === "Col" && n.args[1]?.k === "Arr" && n.args[1].els.length > 100) fail();
           n.args.forEach(x => walk(x, path, level + 1)); return;

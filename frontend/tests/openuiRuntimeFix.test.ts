@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readResult, clearResultReads } from '../src/components/openui/resultReads.ts';
 import { readDraft, writeDraft, draftKey, clearUiDrafts } from '../src/components/openui/drafts.ts';
 import { checkProgram } from '../src/components/openui/policy.ts';
+import { actionMessage } from '../src/components/openui/actions.ts';
 function storage() {
   const s = Object.create(null);
   Object.defineProperties(s, { getItem: { value: (k: string) => s[k] ?? null }, setItem: { value: (k: string, v: string) => { s[k] = v; } }, removeItem: { value: (k: string) => { delete s[k]; } } });
@@ -93,4 +94,71 @@ test('clear aborts active and queued reads; ignored fetch abort cannot write int
   await readResult('same','t','a',async()=>new Response('{}')); release(new Response(JSON.stringify({text:'中'.repeat(400000)})));
   assert.deepEqual((await q).map(r=>r.status),['rejected','rejected','rejected']);
   clearResultReads();
+});
+
+test('bounded slider and multi-select values survive an in-memory remount without persistence', () => {
+  const s = storage(); clearUiDrafts();
+  try {
+    const key = draftKey('u', 't', 'collections', 0);
+    const state = { conditions: { quantity: { value: [6], componentType: 'Slider' },
+      choices: { value: ['alpha', 'beta'], componentType: 'Chips' } } };
+    writeDraft(key, { source, state });
+    assert.deepEqual(readDraft(key, source).state, state);
+    assert.ok(!s.getItem(key).includes('alpha'));
+    clearUiDrafts();
+    assert.deepEqual(readDraft(key, source).state, {});
+  } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
+});
+
+test('in-memory draft values and submitted markers expire at the same 24-hour boundary', () => {
+  const s = storage(); clearUiDrafts(); const now = Date.now;
+  let time = now(); Date.now = () => time;
+  try {
+    s.setItem('login', 'untouched');
+    const key = draftKey('u', 't', 'expires', 0), state = { conditions: { keyword: { value: 'memory-only' } } };
+    writeDraft(key, { source, state, submitted: true });
+    time += 24 * 3600_000 - 1;
+    assert.deepEqual(readDraft(key, source).state, state);
+    time++;
+    assert.deepEqual(readDraft(key, source), { source, state: {} });
+    assert.equal(s.getItem(key), null); assert.equal(s.getItem('login'), 'untouched');
+  } finally { Date.now = now; clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
+});
+
+test('collection draft recovery rejects partial, nested and oversized selections', () => {
+  const s = storage(); clearUiDrafts(); const key = draftKey('u', 't', 'bounded-collections', 0);
+  try {
+    for (const value of [['valid', NaN], [['nested']], [{ source: 'not a form scalar' }],
+      Array.from({ length: 1001 }, () => 'x'), Array.from({ length: 10 }, () => '中'.repeat(2000))]) {
+      writeDraft(key, { source, state: { conditions: { choices: { value, componentType: 'Chips' } } } });
+      const recovered = readDraft(key, source).state;
+      assert.equal((recovered.conditions as Record<string, unknown> | undefined)?.choices, undefined);
+      assert.ok(!s.getItem(key).includes('valid'));
+    }
+  } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
+});
+
+test('memory TTL remains enforced when sessionStorage is unavailable', () => {
+  Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw Error('unavailable'); } });
+  clearUiDrafts(); const now = Date.now; let time = now(); Date.now = () => time;
+  try {
+    const key = draftKey('u', 't', 'no-storage-expiry', 0);
+    writeDraft(key, { source, state: { form: { value: ['alpha'] } } });
+    assert.deepEqual(readDraft(key, source).state, { form: { value: ['alpha'] } });
+    time += 24 * 3600_000;
+    assert.deepEqual(readDraft(key, source).state, {});
+  } finally { Date.now = now; clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
+});
+
+test('official untyped field envelopes still submit scalar values after memory recovery', () => {
+  const s = storage(); clearUiDrafts();
+  try {
+    const key = draftKey('u', 't', 'official-envelope', 0);
+    writeDraft(key, { source, state: { conditions: { quantity: { value: [6], componentType: undefined },
+      keyword: { value: 'ordinary', componentType: undefined } } } });
+    const formState = readDraft(key, source).state;
+    const message = actionMessage({ type: 'continue_conversation', humanFriendlyMessage: '继续', formName: 'conditions', formState });
+    assert.deepEqual(JSON.parse(message.split('\n\n')[1]!).form, { quantity: [6], keyword: 'ordinary' });
+    assert.ok(!s.getItem(key).includes('ordinary'));
+  } finally { clearUiDrafts(); Reflect.deleteProperty(globalThis, 'sessionStorage'); }
 });
