@@ -332,7 +332,8 @@ public final class ChatSessions implements AutoCloseable {
     public static String systemPrompt(boolean mcpTools) {
         String base = "你是一个简洁的聊天助手，始终用与用户相同的语言回复。不要编造工具返回的数据。"
                 + "缺少普通信息时直接聊天提问并结束本轮，用户补充后继续办理，不要重复询问已知信息。"
-                + "需要用户选择有限方案或确认对象时，调用 request_user_choice；选项必须有唯一id和label。用户选择不替代平台要求的工具审批。";
+                + "需要用户选择有限方案或确认对象时，调用 request_user_choice；选项必须有唯一id和label。用户选择不替代平台要求的工具审批。"
+                + "用户发来消息后，不要输出“任务已接收，正在等待回复”这类过渡状态，也不要把同样的话放进对话框、弹窗或提示条。有真实结果或必须补充的信息时再直接回复。";
         if (!mcpTools) return base;
         return base
                 + "根据当前可用工具的描述和参数选择适合的能力，不要猜测工具名称或参数。"

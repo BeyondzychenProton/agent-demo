@@ -8,6 +8,7 @@ import { AnswerActionsProvider, AssistantAnswer } from "@/components/chat/Answer
 import { SoftMessageBubble } from "@/components/chat/SoftMessageBubble";
 import { groupTranscriptRows, type TranscriptRow } from "@/components/chat/groupTranscriptRows";
 import { messageChrome } from "@/components/chat/messageChrome";
+import { omitWaitingStatus, visibleUserText } from "@/components/chat/waitingStatus";
 import { ProcessGroup } from "@/components/chat/ProcessGroup";
 import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollow";
 import { ToolCardView } from "@/components/ToolCardView";
@@ -171,12 +172,17 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </div>;
   }
   if (item.role === "assistant") {
-    const body = (display: AnswerDisplay) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
-      {display.completeness === "preview" || !/[`*_~#<>\[\]$|]/.test(display.text) ? <p className="whitespace-pre-wrap break-words">{display.text}</p>
-        : caps.renderEnabled && renderEligible(entry, display, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={display.versionKey} text={display.text} entry={entry} threadId={threadId} original={display.source === "original"} display={display} /></Suspense>
-        : !caps.renderEnabled && /(?:`{3,}|~{3,})openui-lang\b/.test(display.text) ? <ReadableUiText text={display.text} />
-        : <CopilotChatAssistantMessage.MarkdownRenderer content={display.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
-    </SoftMessageBubble>;
+    const body = (display: AnswerDisplay) => {
+      const text = omitWaitingStatus(display.text);
+      if (!text.trim()) return null;
+      const shown: AnswerDisplay = { ...display, text };
+      return <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+        {shown.completeness === "preview" || !/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
+          : caps.renderEnabled && renderEligible(entry, shown, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={shown.versionKey} text={text} entry={entry} threadId={threadId} original={shown.source === "original"} display={shown} /></Suspense>
+          : !caps.renderEnabled && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <ReadableUiText text={text} />
+          : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+      </SoftMessageBubble>;
+    };
     return <>
       {inProcess ? body(originalDisplay(entry)) : <AssistantAnswer entry={entry}>{body}</AssistantAnswer>}
       {inProcess && item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
@@ -195,8 +201,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
         >
           {item.role === "user" && validSubmissionReceipt(item.uiSubmission)
             ? <SubmissionReceipt receipt={item.uiSubmission} raw={item.text} preview={!!entry.details.text} />
-            : plain ? <p className="whitespace-pre-wrap break-words">{item.text}</p>
-            : <CopilotChatAssistantMessage.MarkdownRenderer content={item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+            : plain ? <p className="whitespace-pre-wrap break-words">{item.role === "user" ? visibleUserText(item.text) : item.text}</p>
+            : <CopilotChatAssistantMessage.MarkdownRenderer content={item.role === "user" ? visibleUserText(item.text) : item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
       </div>
       {Object.entries(entry.details).map(([field, detail]) =>

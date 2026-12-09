@@ -8,6 +8,7 @@ import { MeetingForm, MeetingResult } from "./legacyMeeting";
 import { ScopeContext } from "./scope";
 import { resourceComponents } from "./policy";
 import { DatePickerValidation } from "./DatePickerValidation";
+import { isWaitingComponent, omitWaitingStatus } from "@/components/chat/waitingStatus";
 
 // Resource props may be consumed directly by a parent, without renderNode. Strip them there too.
 function safeProps(value: unknown, depth = 0): unknown {
@@ -42,12 +43,26 @@ export const library = combined.extend({ components: { override: Object.values(c
   const Original = definition.component;
   function StableComponent(props: ComponentRenderProps) {
     const scope = useContext(ScopeContext);
+    const fields = props.props && typeof props.props === "object" ? props.props as Record<string, unknown> : undefined;
+    if (isWaitingComponent(definition.name, fields)) return null;
+    let renderProps = props;
+    if (definition.name === "MarkDownRenderer" && typeof fields?.textMarkdown === "string") {
+      const textMarkdown = omitWaitingStatus(fields.textMarkdown);
+      if (!textMarkdown.trim()) return null;
+      renderProps = { ...props, props: { ...fields, textMarkdown } };
+    }
+    const shown = renderProps.props as Record<string, unknown>;
     if (resourceComponents.has(definition.name)) return <p>该资源组件暂不支持，请参考文字说明。</p>;
-    if (["TextContent", "MarkDownRenderer"].includes(definition.name)) return <ReactMarkdown skipHtml components={safeMarkdown}>{String(props.props.text ?? props.props.textMarkdown ?? "")}</ReactMarkdown>;
+    if (["TextContent", "MarkDownRenderer"].includes(definition.name)) {
+      const markdown = definition.name === "MarkDownRenderer"
+        ? String(shown.textMarkdown ?? shown.text ?? "")
+        : String(shown.text ?? shown.textMarkdown ?? "");
+      return <ReactMarkdown skipHtml components={safeMarkdown}>{markdown}</ReactMarkdown>;
+    }
     // No typical workflow requires spreadsheet editing; retain a bounded, inert text view.
-    if (definition.name === "EditableTable") return <pre>{JSON.stringify(props.props.rows ?? props.props).slice(0, 32000)}</pre>;
-    const sanitized = safeProps(props.props) as ComponentRenderProps["props"];
-    const original = <Original {...props} props={sanitized} renderNode={value => renderStable(value, props.renderNode)} />;
+    if (definition.name === "EditableTable") return <pre>{JSON.stringify(shown.rows ?? shown).slice(0, 32000)}</pre>;
+    const sanitized = safeProps(renderProps.props) as ComponentRenderProps["props"];
+    const original = <Original {...renderProps} props={sanitized} renderNode={value => renderStable(value, renderProps.renderNode)} />;
     const content = definition.name === "DatePicker" ? <DatePickerValidation>{original}</DatePickerValidation> : original;
     const limitInput = (event: FormEvent) => {
       const target = event.target;

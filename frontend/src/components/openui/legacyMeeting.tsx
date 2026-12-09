@@ -33,7 +33,6 @@ export function MeetingForm({ props }: ComponentRenderProps<z.infer<typeof formS
       <label>备注（可选）<textarea value={values.note} maxLength={500} onChange={e => update("note", e.target.value)} /></label>
       <button type="submit">查询可用时间与会议室</button>
     </fieldset>
-    {scope.readOnly && <p role="status">当前表单只读；请等待回复或在当前会话继续。</p>}
     {error && <p role="alert">{error}</p>}
   </form>;
 }
