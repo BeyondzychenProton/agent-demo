@@ -28,3 +28,9 @@ frontend/playwright-report/
 !.env.example
 **/*.local.xml
 **/*.local.properties
+
+# AgentScope local runtime (workspace, skills cache, journal)
+**/.agentscope/
+
+# Local skill packages
+meeting-booking-*.zip
