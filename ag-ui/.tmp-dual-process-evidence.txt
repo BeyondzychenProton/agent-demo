@@ -1,0 +1,138 @@
+=== LOGIN ===
+login_status=200 body_keys=['userId', 'name', 'phone', 'expiresAt', 'token'] set_cookie=
+=== INFO BEFORE ===
+status=200 snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] bound=True
+=== GOV CURRENT ===
+gov_snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket']
+=== CREATE THREAD A ===
+threadA_status=200 body={'id': 'threade7af82061dbe4f84b8ad7873aaabd2c6', 'name': '会话 threade7', 'agentId': 'chat', 'archived': False, 'createdAt': '2026-11-11T06:06:05.237Z', 'updatedAt': '2026-11-11T06:06:05.237Z', 'lastRunAt': '2026-11-11T06:06:05.237Z'}
+=== REVOKE GRANT ===
+grantId=1
+revoke_status=204
+gov_empty_snapshotId=snap_501ea914373e40329f9339822ab4ee1c tools=0
+=== WAIT AG-UI ADOPT EMPTY/REVOKED ===
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=115
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=2137
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=4158
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=6188
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=8221
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=10240
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=12254
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=14275
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=16290
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=18327
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=20358
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=22371
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=24384
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=26397
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=28412
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=30446
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=32477
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=34503
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=36535
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=38557
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=40590
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=42614
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=44642
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=46677
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=48718
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=50753
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=52789
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=54804
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=56838
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=58849
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=60873
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=62886
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=64897
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=66930
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=68968
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=71007
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=73037
+poll_info snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=75064
+after_revoke_adopted=snap_55d22ce5abdc442996611e6e6e184e96 publish_to_agui_usable_ms=77065 (poll_interval_config=60s)
+=== OLD INVOKE DENIED ===
+invoke_status=403 code=AUTHZ_DENIED
+=== RE-GRANT ===
+regrant_status=201 body={'id': 1, 'tenantId': 'tenant-a', 'appId': 'default', 'subject': 'agent-reader', 'toolUri': 'driver://mcp/tenant-a/ticketing/get_ticket', 'effect': 'allow', 'createdBy': 'DEV_SEED', 'updatedBy': 'platform-admin', 'gmtCreate': '2026-11-11T13:57:01', 'gmtModified': '2026-11-11T14:07:22'}
+gov_recovered=snap_5d576002b9c6410cb00e46a292647f5f tools=['get_ticket']
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=198
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=2230
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=4261
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=6283
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=8305
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=10318
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=12345
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=14377
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=16408
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=18431
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=20461
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=22494
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=24508
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=26533
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=28543
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=30565
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=32582
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=34609
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=36625
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=38660
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=40678
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=42710
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=44728
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=46761
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=48788
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=50814
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=52844
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=54878
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=56890
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=58921
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=60955
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=62991
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=65022
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=67055
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=69087
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=71129
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=73164
+poll_recover snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=75192
+after_grant_adopted=snap_55d22ce5abdc442996611e6e6e184e96 publish_to_agui_usable_ms=77192
+=== DISABLE CARD ===
+gov_disabled_snap=snap_34b81b8dfd3f4badb9ff82709f64b16a tools=0
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=89
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=2128
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=4148
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=6174
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=8200
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=10219
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=12252
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=14284
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=16313
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=18337
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=20371
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=22404
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=24438
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=26460
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=28494
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=30522
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=32532
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=34562
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=36583
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=38609
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=40624
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=42663
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=44690
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=46702
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=48713
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=50723
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=52753
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=54776
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=56809
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=58842
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=60875
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=62906
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=64924
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=66955
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=69010
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=71023
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=73045
+poll_disable snapshotId=snap_55d22ce5abdc442996611e6e6e184e96 tools=['get_ticket'] elapsed_ms=75064
+after_disable_adopted=snap_55d22ce5abdc442996611e6e6e184e96 publish_to_agui_usable_ms=77064
+gov_enabled_snap=snap_82e0de5665e34296bf3f2fe26d8cebe9 tools=1

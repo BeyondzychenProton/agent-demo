@@ -1,0 +1,172 @@
+﻿/* Shared disclosure header: [16px leading] g
+ap 6 [title 13/24] at the default
+   size. Th
+e Settings font-size preference moves the row
+ through the
+   body-published axis: title si
+ze follows the secondary tier
+   (--dsh-conte
+nt-font-size-secondary: one step under the bo
+dy — setting −1 at
+   ≤14, setting −2
+ above), and the row height, leading box, and
+ glyph edge
+   shift by the body px delta so 
+the icon keeps its optical share of the
+   li
+ne. */
+
+.root {
+  display: flex;
+  flex-direc
+tion: column;
+  width: 100%;
+  min-width: 0;
+
+}
+
+.header {
+  display: flex;
+  align-items: 
+center;
+  min-width: 0;
+}
+
+.header[data-has-a
+ccessory] {
+  gap: 8px;
+}
+
+.header[data-has-a
+ccessory] .row {
+  flex: 0 1 auto;
+}
+
+.row {
+
+  flex: 1 1 auto;
+  position: relative;
+  ove
+rflow: hidden;
+  display: flex;
+  align-items
+: center;
+  height: calc(24px + var(--dsh-con
+tent-font-delta, 0px));
+  min-width: 0;
+  col
+or: var(--dsw-alias-label-tertiary);
+  transi
+tion: color 100ms ease;
+}
+
+.row[data-expandab
+le] {
+  cursor: pointer;
+}
+
+@media (hover: ho
+ver) {
+  .row:hover {
+    color: var(--dsw-al
+ias-label-secondary);
+  }
+}
+
+.leading {
+  pos
+ition: relative;
+  flex: none;
+  width: calc(
+16px + var(--dsh-content-font-delta, 0px));
+ 
+ height: calc(16px + var(--dsh-content-font-d
+elta, 0px));
+  display: inline-flex;
+  align-
+items: center;
+  justify-content: center;
+  m
+argin-right: 6px;
+  padding: 0;
+  border: non
+e;
+  background: none;
+  color: inherit;
+}
+
+/
+* Flow-row glyphs render at 14px inside the 1
+6px box; the CSS edge overrides
+   each svg's
+ own width/height attributes so every registe
+red icon scales
+   without a per-callsite siz
+e prop. StateDot (its svg carries data-state)
+
+   stays at its fixed figma size — it is a
+ status mark, not text furniture. */
+.leading
+ svg:not([data-state]) {
+  width: calc(14px +
+ var(--dsh-content-font-delta, 0px));
+  heigh
+t: calc(14px + var(--dsh-content-font-delta, 
+0px));
+}
+
+button.leading {
+  cursor: pointer;
+
+}
+
+.iconIdle {
+  display: inline-flex;
+  opa
+city: 1;
+  transition: opacity 100ms ease;
+}
+
+
+.chevronHover {
+  position: absolute;
+  inse
+t: 0;
+  margin: auto;
+  opacity: 0;
+  transit
+ion: opacity 100ms ease;
+}
+
+@media (hover: ho
+ver) {
+  .row:hover .iconIdle {
+    opacity: 
+0;
+  }
+
+  .row:hover .chevronHover {
+    opac
+ity: 1;
+  }
+}
+
+.title {
+  flex: none;
+  font-
+size: var(--dsh-content-font-size-secondary, 
+13px);
+  line-height: calc(24px + var(--dsh-c
+ontent-font-delta, 0px));
+  color: inherit;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+ 
+ .row {
+    transition: none;
+  }
+}
+
+
