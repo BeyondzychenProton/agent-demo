@@ -5,6 +5,7 @@ import { AnswerActionsProvider, AssistantAnswer } from "@/components/chat/Answer
 import { SoftMessageBubble } from "@/components/chat/SoftMessageBubble";
 import { groupTranscriptRows, type TranscriptRow } from "@/components/chat/groupTranscriptRows";
 import { messageChrome } from "@/components/chat/messageChrome";
+import { omitWaitingStatus, visibleUserText } from "@/components/chat/waitingStatus";
 import { ProcessGroup } from "@/components/chat/ProcessGroup";
 import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollow";
 import { ToolCardView } from "@/components/ToolCardView";
@@ -164,11 +165,15 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </div>;
   }
   if (item.role === "assistant") {
-    const body = (text: string, original = true) => <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
-      {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
-        : /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply text={text} entry={entry} threadId={threadId} original={original && !inProcess} /></Suspense>
-        : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
-    </SoftMessageBubble>;
+    const body = (source: string, original = true) => {
+      const text = omitWaitingStatus(source);
+      if (!text.trim()) return null;
+      return <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
+        {!/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
+          : /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply text={text} entry={entry} threadId={threadId} original={original && !inProcess} /></Suspense>
+          : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+      </SoftMessageBubble>;
+    };
     return <>
       {inProcess ? body(item.text) : <AssistantAnswer entry={entry}>{body}</AssistantAnswer>}
       {inProcess && item.completion === "incomplete" && <p className="chat-action-notice">本次输出未完成。</p>}
@@ -185,8 +190,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
           showCaret={chrome.showCaret}
           text={item.role === "reasoning" ? item.text : undefined}
         >
-          {plain ? <p className="whitespace-pre-wrap break-words">{item.text}</p>
-            : <CopilotChatAssistantMessage.MarkdownRenderer content={item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+          {plain ? <p className="whitespace-pre-wrap break-words">{item.role === "user" ? visibleUserText(item.text) : item.text}</p>
+            : <CopilotChatAssistantMessage.MarkdownRenderer content={item.role === "user" ? visibleUserText(item.text) : item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
       </div>
       {Object.entries(entry.details).map(([field, detail]) =>

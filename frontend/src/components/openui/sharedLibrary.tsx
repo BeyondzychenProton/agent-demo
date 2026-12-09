@@ -5,6 +5,7 @@ import { ToolResult } from "./ToolResult";
 import { createMeetingLibrary } from "./catalog";
 import { MeetingForm, MeetingResult } from "./legacyMeeting";
 import { ScopeContext } from "./scope";
+import { isWaitingComponent, omitWaitingStatus } from "@/components/chat/waitingStatus";
 
 // 参照 QwenPaw 的稳定语句身份适配：较早的前向引用到达时，不卸载已经填写的字段。
 function renderStable(value: unknown, render: ComponentRenderProps["renderNode"]): ReactNode {
@@ -24,8 +25,16 @@ const combined = createSharedLibrary(ToolResult).extend({ components: {
 export const library = combined.extend({ components: { override: Object.values(combined.components).map(definition => {
   const Original = definition.component;
   function StableComponent(props: ComponentRenderProps) {
+    const fields = props.props && typeof props.props === "object" ? props.props as Record<string, unknown> : undefined;
+    if (isWaitingComponent(definition.name, fields)) return null;
+    let renderProps = props;
+    if (definition.name === "MarkDownRenderer" && typeof fields?.textMarkdown === "string") {
+      const textMarkdown = omitWaitingStatus(fields.textMarkdown);
+      if (!textMarkdown.trim()) return null;
+      renderProps = { ...props, props: { ...fields, textMarkdown } };
+    }
     const scope = useContext(ScopeContext);
-    const content = <Original {...props} renderNode={value => renderStable(value, props.renderNode)} />;
+    const content = <Original {...renderProps} renderNode={value => renderStable(value, renderProps.renderNode)} />;
     // 禁止历史表单发起动作，但只读结果的原生翻页仍可使用。
     return definition.name === "Form" || definition.name === "Button"
       ? <fieldset className="openui-content" disabled={scope?.readOnly}>{content}</fieldset> : content;

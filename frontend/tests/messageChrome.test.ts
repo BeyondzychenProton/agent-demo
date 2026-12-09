@@ -10,6 +10,7 @@ test("partial assistant keeps quiet eyebrow and caret", () => {
 
 test("user eyebrow stays user-labeled", () => {
   assert.equal(messageChrome({ role: "user" }).eyebrow, "用户");
+  assert.equal(messageChrome({ role: "user", localPhase: "accepted" }).eyebrow, "用户");
   assert.equal(messageChrome({ role: "user" }).showCaret, false);
 });
 
