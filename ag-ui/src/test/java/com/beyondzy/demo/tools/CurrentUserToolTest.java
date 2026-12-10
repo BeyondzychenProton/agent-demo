@@ -15,6 +15,16 @@ import org.junit.jupiter.api.Test;
 
 class CurrentUserToolTest {
     @Test
+    void schemaAcceptsEmptyInputAndRejectsClockParameters() {
+        CurrentUserTool tool = new CurrentUserTool(mock(UserService.class));
+        assertNull(io.agentscope.core.tool.ToolValidator.validateInput("{}", tool.getParameters()));
+        assertNotNull(io.agentscope.core.tool.ToolValidator.validateInput(
+                "{\"timezone\":\"Asia/Shanghai\"}", tool.getParameters()));
+        assertNotNull(io.agentscope.core.tool.ToolValidator.validateInput(
+                "{\"userId\":8}", tool.getParameters()));
+    }
+
+    @Test
     void usesRuntimeIdentityAndNeverReturnsPassword() {
         UserService users = mock(UserService.class);
         UserBean user = new UserBean();

@@ -19,7 +19,7 @@ public final class ClockTools {
 
     @Tool(
             name = "get_current_time",
-            description = "读取当前时间。timezone 留空时使用 Asia/Shanghai，返回带偏移的 ISO-8601 时间。",
+            description = "读取当前时间，返回带偏移的 ISO-8601 时间。timezone 留空时使用 Asia/Shanghai。timezone 是本工具的参数，不要传给 get_current_user。",
             readOnly = true,
             concurrencySafe = true)
     public Mono<ToolResultBlock> getCurrentTime(

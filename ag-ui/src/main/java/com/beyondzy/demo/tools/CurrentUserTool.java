@@ -24,7 +24,7 @@ public final class CurrentUserTool extends ToolBase {
     public CurrentUserTool(UserService users) {
         super(ToolBase.builder()
                 .name("get_current_user")
-                .description("查询当前登录用户的账号信息：用户 ID、姓名和手机号。无需参数，只能查询本人。")
+                .description("查询当前登录用户的账号信息：用户 ID、姓名和手机号。只能查询本人，参数必须为 {}，不要传 timezone、userId 或其他字段。查询当前时间请使用 get_current_time。")
                 .inputSchema(Map.of("type", "object", "properties", Map.of(), "additionalProperties", false))
                 .readOnly(true).concurrencySafe(true));
         this.users = java.util.Objects.requireNonNull(users);
