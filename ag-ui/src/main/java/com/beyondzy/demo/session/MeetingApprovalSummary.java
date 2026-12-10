@@ -10,6 +10,10 @@ final class MeetingApprovalSummary {
     private MeetingApprovalSummary() {}
 
     static Object payload(ToolUseBlock call, String turn, List<SessionEvent> facts) {
+        return payload(call, turn, facts, Map.of());
+    }
+
+    static Object payload(ToolUseBlock call, String turn, List<SessionEvent> facts, Map<String, String> participantNames) {
         if (!Set.of("room_reserve", "meeting_cancel").contains(call.getName())) return call.getInput();
         var result = new LinkedHashMap<String, Object>(call.getInput());
         var rows = new LinkedHashMap<String, String>();
@@ -38,11 +42,12 @@ final class MeetingApprovalSummary {
             if (phones instanceof List<?> list) {
                 var names = new ArrayList<String>();
                 for (Object phone : list) {
-                    String name = String.valueOf(phone).replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2");
+                    String name = "姓名待确认";
                     for (var object : objects) if (object.values().contains(phone)) {
                         for (String key : List.of("name", "userName", "realName", "displayName"))
                             if (object.get(key) instanceof String value) { name = value; break; }
                     }
+                    name = participantNames.getOrDefault(String.valueOf(phone), name);
                     names.add(name);
                 }
                 rows.put("参会人", String.join("、", names) + "（" + list.size() + " 人）");
@@ -84,7 +89,6 @@ final class MeetingApprovalSummary {
                 if (!display.isEmpty()) rows.put("参会人", String.join("、", display) + "（" + display.size() + " 人）");
             }
         }
-        rows.put("预约编号", meetingId == null ? "未获取" : String.valueOf(meetingId));
     }
 
     private static void putText(Map<String, String> rows, String label, Object value) {

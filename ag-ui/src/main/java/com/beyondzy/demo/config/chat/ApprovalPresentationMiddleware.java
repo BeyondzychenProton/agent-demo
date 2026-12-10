@@ -21,7 +21,13 @@ import reactor.core.scheduler.Schedulers;
 public final class ApprovalPresentationMiddleware implements MiddlewareBase {
     private final Map<String, McpBoundTool> tools = new HashMap<>();
     private final Function<RuntimeContext, List<SessionEvent>> facts;
+    private final Function<RuntimeContext, Map<String, String>> participantNames;
     public ApprovalPresentationMiddleware(List<McpBoundTool> tools, Function<RuntimeContext, List<SessionEvent>> facts) {
+        this(tools, facts, context -> Map.of());
+    }
+    public ApprovalPresentationMiddleware(List<McpBoundTool> tools, Function<RuntimeContext, List<SessionEvent>> facts,
+            Function<RuntimeContext, Map<String, String>> participantNames) {
+        this.participantNames = participantNames;
         tools.forEach(t -> this.tools.put(t.getName(), t));
         this.facts = facts;
     }
@@ -44,7 +50,8 @@ public final class ApprovalPresentationMiddleware implements MiddlewareBase {
                     var identity = tool == null ? Map.of("registeredName", call.getName()) : tool.approvalIdentity();
                     var schema = tool == null ? Map.<String, Object>of() : tool.approvalSchema();
                     var settings = tool == null ? ApprovalPresentation.Settings.defaults() : tool.approvalSettings();
-                    var presentation = ApprovalPresentations.create(call, recorder.turnId(), prior, identity, schema, settings, false);
+                    var presentation = ApprovalPresentations.create(call, recorder.turnId(), prior, identity, schema, settings, false, com.beyondzy.demo.enums.mcp.McpProvider.MANTIANXING.code().equals(identity.get("serviceKey"))
+                            ? participantNames.apply(context) : Map.of());
                     metadata.put(ApprovalPresentation.METADATA_KEY, presentation);
                     metadata.put(ApprovalPresentation.METADATA_VERSION_KEY, 1);
                 }

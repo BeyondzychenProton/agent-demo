@@ -29,7 +29,7 @@ export function MeetingForm({ props }: ComponentRenderProps<z.infer<typeof formS
         <label>会议时长（分钟）<input type="number" min={15} step={5} value={values.durationMinutes} onChange={e => update("durationMinutes", e.target.value)} required /></label>
         <label>楼层<select value={values.floor} onChange={e => update("floor", e.target.value)}><option value="">不限</option>{["16", "17", "18"].map(floor => <option key={floor} value={floor}>{floor} 层</option>)}</select></label>
       </div>
-      <label className="meeting-checkbox"><input type="checkbox" checked={values.includeOrganizer} onChange={e => update("includeOrganizer", e.target.checked)} />我也参加（仍需查询与确认身份）</label>
+      <label className="meeting-checkbox"><input type="checkbox" checked={values.includeOrganizer} onChange={e => update("includeOrganizer", e.target.checked)} />发起人参加（默认加入，按登录身份查询）</label>
       <label>备注（可选）<textarea value={values.note} maxLength={500} onChange={e => update("note", e.target.value)} /></label>
       <button type="submit">查询可用时间与会议室</button>
     </fieldset>

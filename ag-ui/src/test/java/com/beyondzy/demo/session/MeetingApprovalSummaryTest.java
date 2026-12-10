@@ -67,7 +67,8 @@ class MeetingApprovalSummaryTest {
         var summary = (Map<?, ?>) payload.get("approvalSummary");
         assertEquals("验收", summary.get("会议主题"));
         assertEquals("2026-12-09 00:30:00", summary.get("结束时间"));
-        assertTrue(summary.get("参会人").toString().contains("138****5678"));
+        assertEquals("姓名待确认（1 人）", summary.get("参会人"));
+        assertFalse(summary.get("参会人").toString().contains("138"));
         assertFalse(call.getInput().containsKey("approvalSummary"));
         assertEquals(args, call.getInput());
     }

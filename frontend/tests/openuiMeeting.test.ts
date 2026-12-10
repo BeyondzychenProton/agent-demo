@@ -57,3 +57,24 @@ test("输入框与 UI 共用同步锁，丢失回执后重试复用请求号、�
     assert.equal(sent[0]!.message, "填写条件"); assert.equal(sent[0]!.ui_version, undefined); // No capability negotiation in this isolated unit.
   } finally { globalThis.fetch = prior; }
 });
+
+ test("预约与核验结果隐藏会议编号", () => {
+  for (const tool of ["room.reserve", "calendar.verify"]) {
+    const body = { status: tool === "room.reserve" ? "CREATED" : "VERIFIED", verified: true, meetingId: 408 };
+    const entry = result(body);
+    if (entry.item.kind !== "tool-card") throw new Error("fixture");
+    entry.item.name = tool.replaceAll(".", "_");
+    entry.item.result = { tool, result: body };
+    const shown = meetingResult([entry], answer, "rooms");
+    assert.equal(shown?.state, "ok");
+    assert.deepEqual(shown?.rows, []);
+    assert.ok(!JSON.stringify(shown).includes("408"));
+  }
+});
+
+test("会议表单默认加入发起人，显式取消时排除", () => {
+  const fields = { ...emptyMeeting, subject: "例会", participants: "测试用户", startTime: "2027-01-02T09:30", endTime: "2027-01-02T10:30" };
+  assert.equal(fields.includeOrganizer, true);
+  assert.match(meetingMessage(fields, 0), /发起人参会：是/);
+  assert.match(meetingMessage({ ...fields, includeOrganizer: false }, 0), /用户明确不参加/);
+});

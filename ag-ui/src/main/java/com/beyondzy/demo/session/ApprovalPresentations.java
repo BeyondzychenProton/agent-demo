@@ -16,6 +16,12 @@ public final class ApprovalPresentations {
 
     public static ApprovalPresentation create(ToolUseBlock call, String turn, List<SessionEvent> facts,
             Map<String, String> identity, Map<String, Object> schema, Settings settings, boolean legacy) {
+        return create(call, turn, facts, identity, schema, settings, legacy, Map.of());
+    }
+
+    public static ApprovalPresentation create(ToolUseBlock call, String turn, List<SessionEvent> facts,
+            Map<String, String> identity, Map<String, Object> schema, Settings settings, boolean legacy,
+            Map<String, String> participantNames) {
         var config = settings.config();
         var args = call.getInput() == null ? Map.<String, Object>of() : call.getInput();
         String source = identity.getOrDefault("sourceToolKey", call.getName());
@@ -29,8 +35,9 @@ public final class ApprovalPresentations {
         boolean booking = meeting && canonical.equals("room_reserve");
         boolean cancel = meeting && canonical.equals("meeting_cancel");
         if (booking || cancel) {
+            covered.addAll(List.of("/requestId", "/meetingId"));
             var businessCall = ToolUseBlock.builder().id(call.getId()).name(canonical).input(args).build();
-            var payload = (Map<?, ?>) MeetingApprovalSummary.payload(businessCall, turn, facts);
+            var payload = (Map<?, ?>) MeetingApprovalSummary.payload(businessCall, turn, facts, participantNames);
             var summary = new LinkedHashMap<String, String>();
             if (payload.get("approvalSummary") instanceof Map<?, ?> values)
                 values.forEach((k, v) -> summary.put(String.valueOf(k), String.valueOf(v)));
@@ -38,10 +45,10 @@ public final class ApprovalPresentations {
             if (start != null) summary.put("时间", timeLine(start, end, duration));
             Map<String, List<String>> paths = Map.of("会议主题", List.of("/meetingTheme"), "会议室", List.of("/roomId"),
                     "时间", List.of("/startTime", "/durationMinutes"), "参会人", List.of("/attendeePhones"),
-                    "备注", List.of("/remark"), "预约编号", List.of("/meetingId"));
+                    "备注", List.of("/remark"));
             var querySources = facts.stream().filter(f -> Objects.equals(turn, f.turnId()) && "tool/result".equals(f.type()))
                     .map(f -> new Source("query", f.seq(), "")).toList();
-            for (String label : List.of("会议主题", "会议室", "时间", "参会人", "备注", "预约编号")) {
+            for (String label : List.of("会议主题", "会议室", "时间", "参会人", "备注")) {
                 String value = summary.get(label);
                 if (value == null || label.equals("备注") && (value.isBlank() || value.equals("无") || value.equals("null"))) continue;
                 var used = paths.getOrDefault(label, List.of()).stream().filter(p -> args.containsKey(ApprovalDisplayConfig.key(p))).toList();

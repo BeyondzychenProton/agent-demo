@@ -44,22 +44,35 @@ test("非会议摘要共用卡片，刷新保留字段且 completed 不误报业
   await expect(f.card).toContainText("调用已结束，结果见记录"); await expect(f.card).not.toContainText("发送成功");
 });
 for (const [label, action] of [["修改信息", "modify"], ["放弃本次操作", "abandon"]] as const) {
-  test(`${label}只提交固定拒绝动作，不提交参数或模型指令`, async ({ page }) => {
+  test(`${label}保留拒绝动作，修改需填写后提交`, async ({ page }) => {
     const f = await mount(page); await f.card.getByRole("button", { name: label, exact: true }).click();
-    expect(f.submitted).toEqual([{ decision: "reject", action }]);
+    if (action === "modify") {
+      expect(f.submitted).toEqual([]);
+      await expect(f.card.getByRole("textbox", { name: "修改要求" })).toBeFocused();
+      await expect(f.card.getByRole("button", { name: "提交修改" })).toBeDisabled();
+      await f.card.getByRole("textbox", { name: "修改要求" }).fill("请修改会议时间");
+      await f.card.getByRole("button", { name: "返回审批" }).click();
+      expect(f.submitted).toEqual([]);
+      await f.card.getByRole("button", { name: label, exact: true }).click();
+      await expect(f.card.getByRole("textbox", { name: "修改要求" })).toHaveValue("请修改会议时间");
+      await f.card.getByRole("button", { name: "提交修改" }).click();
+    }
+    expect(f.submitted).toEqual([{ decision: "reject", action, ...(action === "modify" ? { reason: "请修改会议时间" } : {}) }]);
   });
 }
 test("移除执行详情后，提交异常仍可核对状态并重试同一决定", async ({ page }) => {
   const f = await mount(page, false, true);
   await f.card.getByRole("button", { name: "修改信息", exact: true }).click();
+  await f.card.getByRole("textbox", { name: "修改要求" }).fill("请改为明天");
+  await f.card.getByRole("button", { name: "提交修改" }).click();
   await expect(f.card).toContainText("暂时无法确认提交结果");
   await expect(f.card.getByText("查看执行详情", { exact: true })).toHaveCount(0);
   await expect(f.card.locator("pre")).toHaveCount(0);
   await f.card.getByRole("button", { name: "核对当前状态", exact: true }).click();
-  expect(f.submitted).toEqual([{ decision: "reject", action: "modify" }]);
+  expect(f.submitted).toEqual([{ decision: "reject", action: "modify", reason: "请改为明天" }]);
   await f.card.getByRole("button", { name: "重试同一提交", exact: true }).click();
   await expect(f.card).toContainText("答复已接收");
-  expect(f.submitted).toEqual([{ decision: "reject", action: "modify" }, { decision: "reject", action: "modify" }]);
+  expect(f.submitted).toEqual([{ decision: "reject", action: "modify", reason: "请改为明天" }, { decision: "reject", action: "modify", reason: "请改为明天" }]);
 });
 
 test("旧摘要正常展示业务信息，不展示来源标记与执行详情", async ({ page }) => {
@@ -91,6 +104,8 @@ test("真实隔离后端生成快照，修改动作拒绝原工具并可刷新�
   await page.reload(); await expect(card.getByRole("button", { name: "修改信息" })).toBeVisible();
   await page.screenshot({ path: "test-results/approval-snapshot-desktop.png", fullPage: true });
   await card.getByRole("button", { name: "修改信息" }).click();
+  await card.getByRole("textbox", { name: "修改要求" }).fill("请把记录内容改成新的联调记录");
+  await card.getByRole("button", { name: "提交修改" }).click();
   await expect(card).toContainText("本次操作未执行", { timeout: 30000 });
   await expect(input).toBeEnabled({ timeout: 30000 });
 });

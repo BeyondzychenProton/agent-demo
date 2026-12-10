@@ -8,7 +8,7 @@ export interface MeetingFields {
   durationMinutes: string; floor: string; note: string; includeOrganizer: boolean;
 }
 export const emptyMeeting: MeetingFields = {
-  subject: "", participants: "", startTime: "", endTime: "", durationMinutes: "30", floor: "", note: "", includeOrganizer: false,
+  subject: "", participants: "", startTime: "", endTime: "", durationMinutes: "30", floor: "", note: "", includeOrganizer: true,
 };
 
 /** 业务时间始终按北京时间解析，不依赖浏览器所在时区。 */
@@ -36,7 +36,7 @@ export function meetingMessage(fields: MeetingFields, now = Date.now()): string 
   if (fields.note.length > 500) throw new Error("会议备注最多 500 字");
   const time = (value: string) => value.replace("T", " ").slice(0, 19) + (value.length === 16 ? ":00" : "");
   return ["请按以下已填写条件继续安排会议，先查询并确认人员及可用时间，不直接创建会议。",
-    `会议主题：${subject}`, `参会人：${participants}`, `发起人参会：${fields.includeOrganizer ? "是，请查询并确认发起人身份后加入" : "未要求自动加入"}`,
+    `会议主题：${subject}`, `参会人：${participants}`, `发起人参会：${fields.includeOrganizer ? "是，请查询并确认发起人身份后加入" : "用户明确不参加，不加入发起人"}`,
     `搜索范围（北京时间 Asia/Shanghai，UTC+8）：${time(fields.startTime)} 至 ${time(fields.endTime)}`,
     `会议时长：${duration} 分钟`, `楼层：${fields.floor || "不限"}`, ...(fields.note.trim() ? [`备注：${fields.note.trim()}`] : []),
     "人员、时段和房间仍通过原选择流程确认；查询结果不代表锁定或预约，创建会议继续遵守原工具审批。"].join("\n");
@@ -76,5 +76,5 @@ export function meetingResult(entries: ViewItem[], answer: ViewItem, toolCallId:
       rows: body.slots.slice(0, 100).map(row => { const r = object(row) ?? {}; return [r.startTime, r.endTime].map(value); }),
       message: !body.slots.length ? "本次查询未返回共同空闲时段。" : "请选择时段后继续查询会议室。" };
   }
-  return { title: tool === "room.reserve" ? "会议已创建，待核验" : "会议已核验", state: "ok", columns: ["预约编号"], rows: [[value(body.meetingId)]] };
+  return { title: tool === "room.reserve" ? "会议已创建，待核验" : "会议已核验", state: "ok", columns: [], rows: [], message: tool === "room.reserve" ? "预约已创建，正在等待核验。" : "参会人和时间与预约一致。" };
 }

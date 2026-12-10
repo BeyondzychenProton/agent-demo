@@ -1,3 +1,4 @@
+import { UserMessageActions } from "./chat/UserMessageActions";
 import { UiCapabilitiesContext } from "./openui/capabilities";
 import { clearResultReads } from "./openui/resultReads";
 import { originalDisplay, renderEligible, type AnswerDisplay } from "./openui/answerDisplay";
@@ -192,7 +193,7 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
   const chrome = messageChrome({ role: item.role, partial: item.partial, localPhase: entry.localPhase });
   return (
     <div>
-      <div className={item.role === "user" ? "flex justify-end" : undefined}>
+      <div className={item.role === "user" ? "chat-user-message flex flex-col items-end" : undefined}>
         <SoftMessageBubble
           role={item.role}
           eyebrow={chrome.eyebrow}
@@ -200,10 +201,11 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
           text={item.role === "reasoning" ? item.text : undefined}
         >
           {item.role === "user" && validSubmissionReceipt(item.uiSubmission)
-            ? <SubmissionReceipt receipt={item.uiSubmission} raw={item.text} preview={!!entry.details.text} />
+            ? <SubmissionReceipt receipt={item.uiSubmission} />
             : plain ? <p className="whitespace-pre-wrap break-words">{item.role === "user" ? visibleUserText(item.text) : item.text}</p>
             : <CopilotChatAssistantMessage.MarkdownRenderer content={item.role === "user" ? visibleUserText(item.text) : item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
+        {item.role === "user" && <UserMessageActions entry={entry} threadId={threadId} />}
       </div>
       {Object.entries(entry.details).map(([field, detail]) =>
         <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}

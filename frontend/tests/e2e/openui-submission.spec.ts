@@ -29,7 +29,7 @@ async function fixture(page: Page, source: string, options: { h5?: boolean; dark
   return { thread, sent };
 }
 
-for (const scenario of ["会议", "采购"]) test(`${scenario}表单提交使用通用摘要且真实刷新恢复原始值`, async ({ page }, info) => {
+for (const scenario of ["会议", "采购"]) test(`${scenario}表单提交与刷新仅展示摘要且保留实际提交值`, async ({ page }, info) => {
   const label = scenario === "会议" ? "会议时长" : "配送方式";
   const choice = scenario === "会议" ? "30 分钟" : "自取";
   const countLabel = scenario === "会议" ? "参会人数" : "采购数量";
@@ -42,7 +42,7 @@ for (const scenario of ["会议", "采购"]) test(`${scenario}表单提交使用
   await page.getByRole("button", { name: "整理条件", exact: true }).click();
   const receipt = page.getByRole("region", { name: "表单提交内容" });
   await expect(receipt).toBeVisible(); await expect(receipt).toContainText(choice); await expect(receipt).toContainText(countLabel);
-  await expect(receipt.locator("pre")).toBeHidden();
+  await expect(receipt.locator("pre, details")).toHaveCount(0);
   await expect.poll(() => f.sent.length).toBe(1);
   expect(JSON.parse(f.sent[0].message.split("\n\n")[1]).form).toEqual({ selection: "30", quantity: "5" });
   expect(f.sent[0].ui_submission.fields.map((field: any) => field.label)).toEqual([label, countLabel]);
@@ -50,12 +50,10 @@ for (const scenario of ["会议", "采购"]) test(`${scenario}表单提交使用
   await expect(page.getByRole("textbox", { name: "消息", exact: true })).toBeEnabled({ timeout: 15000 });
   await page.reload();
   await expect(receipt).toContainText(choice); await expect(receipt).toContainText("5");
-  await expect(receipt.locator("pre")).toBeHidden();
+  await expect(receipt.locator("pre, details")).toHaveCount(0);
   const rect = await receipt.boundingBox(); expect(rect!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await info.attach("submission-summary", { body: await page.screenshot(), contentType: "image/png" });
-  await receipt.getByText("查看原始提交内容", { exact: true }).click();
-  await expect(receipt.locator("pre")).toContainText('"quantity": "5"');
-  await expect(receipt.locator("pre")).toContainText('"selection": "30"');
+  await expect(receipt).not.toContainText("查看原始提交");
 });
 
 test("网络不确定重试保持正文与展示说明，不重复生成另一份回执", async ({ page }) => {

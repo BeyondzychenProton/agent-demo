@@ -32,6 +32,8 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [modification, setModification] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState<{ decision: "approve" | "reject"; reason: string; option?: string; action?: "approve" | "modify" | "abandon" } | null>(null);
@@ -59,7 +61,7 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
   useEffect(() => {
     if (!entry || shownId.current === entry.itemId) return;
     shownId.current = entry.itemId;
-    setBusy(false); submitting.current = false; setOpen(true); setChosen(""); setNotice(""); setRetry(null);
+    setBusy(false); submitting.current = false; setOpen(true); setChosen(""); setNotice(""); setRetry(null); setEditing(false); setModification("");
   }, [entry?.itemId]);
 
   useEffect(() => {
@@ -84,7 +86,7 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
   const failed = card?.status === "failed";
   const stopped = card?.status === "interrupted";
   const rejected = card?.hitl?.decision === "rejected";
-  const resolvedAction = rejected ? presentation?.actions.find(action => action.reason === card?.hitl?.reason)?.id : undefined;
+  const resolvedAction = rejected ? presentation?.actions.find(action => (action.reason === card?.hitl?.reason || action.id === "modify" && card?.hitl?.reason?.startsWith(action.reason + "\n\n用户修改要求：")))?.id : undefined;
   const working = !finished && (busy || !!card && !card.hitl?.canRespond);
   const title = finished ? failed ? "操作未完成" : rejected ? "本次操作未执行" : stopped ? "已停止提交" : isChoice ? "已选择" : card?.hitl?.outcomeLabel ?? "调用已结束，结果见记录"
     : working ? isChoice ? "正在处理选择" : "正在处理" : isChoice ? "请选择方案" : presentation?.operationName ?? "确认执行操作";
@@ -97,13 +99,14 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
     if (!card?.hitl?.canRespond || finished || (submitting.current && !retrying)) return;
     if (decision === "approve" && missingDetails) return;
     const selectedAction = retrying ? retry?.action : action;
-    const reason = "";
+    const reason = retrying ? retry?.reason ?? "" : selectedAction === "modify" ? modification.trim() : "";
+    if (selectedAction === "modify" && (!reason || reason.length > 1500)) return;
     const option = retrying ? retry?.option : decision === "reject" ? "__decline" : chosen;
     submitting.current = true; setBusy(true); setRetry(null); setNotice("正在提交…");
     const path = `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/${isChoice ? "choice" : "answer"}`;
     try {
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isChoice ? { option_id: option } : { decision, ...(selectedAction ? { action: selectedAction } : { reason }) }),
+        body: JSON.stringify(isChoice ? { option_id: option } : { decision, ...(selectedAction ? { action: selectedAction, ...(selectedAction === "modify" ? { reason } : {}) } : { reason }) }),
         signal: AbortSignal.timeout(15000), credentials: "include" });
       if (!response.ok) {
         setNotice(response.status === 409 ? "状态已变化，请核对当前结果" : "暂时无法确认提交结果，请核对后再操作");
@@ -141,16 +144,26 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
         : card?.hitl && <p className="chat-approval-question">{card.hitl.askPrompt}</p>}
       {isChoice && !finished && <div className="chat-choice-options">{payload?.options?.slice(0, 20).map(option => <label key={option.id}>
         <input type="radio" name="business-choice" checked={chosen === option.id} disabled={disabled} onChange={() => setChosen(option.id)} />{option.label}</label>)}</div>}
-      {card?.hitl && !finished && <div className="chat-approval-actions">
+      {card?.hitl && !finished && !editing && <div className="chat-approval-actions">
         {isChoice ? <>
           <button type="button" className="chat-approval-primary" disabled={disabled || !chosen} onClick={() => void act("approve")}>{working ? "处理中…" : "确认选择"}</button>
           <button type="button" disabled={disabled} onClick={() => void act("reject")}>都不合适</button>
         </> : presentation?.actions.map(action => <button type="button" key={action.id}
           className={action.id === "approve" ? "chat-approval-primary" : action.id === "abandon" ? "chat-approval-cancel" : undefined}
-          disabled={disabled || action.id === "approve" && missingDetails} onClick={() => void act(action.decision, action.id)}>
+          disabled={disabled || action.id === "approve" && missingDetails} onClick={() => { if (action.id === "modify") { setEditing(true); setNotice(""); } else void act(action.decision, action.id); }}>
           {working && action.id === "approve" ? "处理中…" : action.label}
         </button>)}
       </div>}
+      {editing && !finished && <form className="chat-approval-edit" onSubmit={event => { event.preventDefault(); void act("reject", "modify"); }}>
+        <label htmlFor="approval-modification">修改要求</label>
+        <textarea id="approval-modification" aria-label="修改要求" autoFocus rows={3} maxLength={1500}
+          placeholder="例如：改到明天下午三点，时长一小时，再加入一位参会人。"
+          value={modification} disabled={disabled} onChange={event => setModification(event.target.value)} />
+        <div className="chat-approval-actions">
+          <button type="button" disabled={disabled} onClick={() => setEditing(false)}>返回审批</button>
+          <button type="submit" className="chat-approval-primary" disabled={disabled || !modification.trim()}>{working ? "提交中…" : "提交修改"}</button>
+        </div>
+      </form>}
       {notice && !finished && <p role="status" className="chat-approval-notice">{notice}</p>}
       {stopped && <p className="chat-approval-notice">{resolvedAction === "modify" ? "请在输入框补充修改要求，修改后会重新申请审批。" : rejected ? "本次操作已放弃。" : "任务已停止，请核对当前执行记录。"}</p>}
       {failed && <p role="alert" className="chat-approval-notice">{card?.error ?? "请查看工具执行结果后再重试。"}</p>}

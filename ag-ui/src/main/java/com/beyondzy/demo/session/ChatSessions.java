@@ -291,7 +291,12 @@ public final class ChatSessions implements AutoCloseable {
                 }
             }
         }
-        agentBuilder.middleware(new com.beyondzy.demo.config.chat.ApprovalPresentationMiddleware(mcpTools, this::approvalFacts));
+        agentBuilder.middleware(new com.beyondzy.demo.config.chat.ApprovalPresentationMiddleware(mcpTools, this::approvalFacts, context -> {
+            if (users == null || context.getUserId() == null || !context.getUserId().matches("[0-9]{1,19}")) return Map.of();
+            var user = users.findById(Long.parseLong(context.getUserId()));
+            return user == null || user.getPhone() == null || user.getName() == null || user.getName().isBlank()
+                    ? Map.of() : Map.of(user.getPhone(), user.getName());
+        }));
         agent = agentBuilder.build();
         // 工具在 build 前装入 Toolkit，由 Harness 复制进运行时注册表；本轮不在运行中刷新或切换。
         mcpToolNames = mcpTools.stream().map(McpBoundTool::getName).toList();

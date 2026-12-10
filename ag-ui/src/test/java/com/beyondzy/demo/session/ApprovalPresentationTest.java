@@ -40,6 +40,22 @@ class ApprovalPresentationTest {
         assertEquals("to",sameName.fields().getFirst().label());
     }
 
+    @Test void meetingIdentifiersHiddenAndParticipantNamesResolvedWithoutChangingArguments() {
+        var args = Map.<String,Object>of("requestId", "internal-request", "meetingTheme", "项目例会",
+                "roomId", 12, "startTime", "2026-12-23 15:00:00", "durationMinutes", 60,
+                "attendeePhones", List.of("13900000000"));
+        var c = call("room_reserve",args);
+        var p = ApprovalPresentations.create(c,"t",List.of(),
+                Map.of("serviceKey","mantianxing","sourceToolKey","room.reserve"),Map.of(),
+                ApprovalPresentation.Settings.defaults(),false,Map.of("13900000000","测试用户"));
+        assertTrue(p.fields().stream().noneMatch(f -> f.coveredArgumentPaths().contains("/requestId")));
+        assertTrue(p.fields().stream().anyMatch(f -> f.label().equals("参会人") && f.displayValue().equals("测试用户（1 人）")));
+        assertEquals(args,c.getInput());
+        var cancel = ApprovalPresentations.read(call("meeting_cancel",Map.of("meetingId",408)),"t",List.of());
+        assertTrue(cancel.fields().stream().noneMatch(f -> f.coveredArgumentPaths().contains("/meetingId") || f.label().equals("预约编号")));
+        assertTrue(cancel.approvalBlocked());
+    }
+
     @Test void schemaTitlesAndInvalidConfigPathsFallBackWithoutDroppingRealArguments() {
         var c=new ApprovalDisplayConfig(1,"","",List.of(new ApprovalDisplayConfig.Field("/old","旧字段",true)));
         var p=ApprovalPresentations.create(call("mail_send",Map.of("new", "真实值")),"t",List.of(),MAIL,
@@ -122,9 +138,14 @@ class ApprovalPresentationTest {
             sessions.submit("test","one","测试资料不足");await(()->!sessions.snapshot("test").pending().isEmpty()&&sessions.snapshot("test").activeRun()==null);
             assertTrue(card(sessions).hitl().presentation().approvalBlocked());
             assertThrows(IllegalStateException.class,()->sessions.answer("test","call","approve",""));
-            sessions.answerAction("test","call","reject","","modify");
+            assertThrows(IllegalArgumentException.class,()->sessions.answerAction("test","call","approve","请改到明天","modify"));
+            assertThrows(IllegalArgumentException.class,()->sessions.answerAction("test","call","reject","x".repeat(1501),"modify"));
+            sessions.answerAction("test","call","reject","请改到明天","modify");
+            sessions.answerAction("test","call","reject","请改到明天","modify");
             await(()->"rejected".equals(card(sessions).hitl().interactionStatus())&&sessions.snapshot("test").activeRun()==null);
             assertEquals(0,sends.get());assertTrue(card(sessions).hitl().reason().contains("本轮查询"));
+            assertTrue(card(sessions).hitl().reason().contains("用户修改要求：请改到明天"));
+            assertThrows(IllegalStateException.class,()->sessions.answerAction("test","call","reject","另一个要求","modify"));
             assertThrows(IllegalStateException.class,()->sessions.answerAction("test","call","reject","","abandon"));
         }
     }

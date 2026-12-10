@@ -295,7 +295,7 @@ public final class HitlService {
         return new AnswerReceipt(created, id, task.commandId(), task.turnId(), task.runId(), task.status());
     }
 
-    /** 新客户端提交固定动作，原因由原快照决定，不能注入新的执行参数或续办指令。 */
+    /** 动作与决定从原快照校验；修改说明只作为拒绝原调用后的用户补充，不改变原工具参数。 */
     public AnswerReceipt answerAction(AgentSession session, String requestId, String decision, String reason, String action) {
         if (action == null) return answer(session, requestId, decision, reason);
         return coordinated(session.sessionId(), () -> {
@@ -303,9 +303,18 @@ public final class HitlService {
             if (current == null || current.hitl().presentation() == null) throw new IllegalArgumentException("未找到可处理的工具审批");
             var selected = current.hitl().presentation().actions().stream().filter(a -> a.id().equals(action)).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("审批动作无效"));
-            if (!selected.decision().equals(decision) || reason != null && !reason.isBlank() && !reason.equals(selected.reason()))
+            if (!selected.decision().equals(decision)) throw new IllegalArgumentException("审批动作与决定不一致");
+            String supplied = reason == null ? "" : reason.strip();
+            String resolved = selected.reason();
+            if ("modify".equals(action) && !supplied.isBlank() && !supplied.equals(selected.reason())) {
+                if (!"reject".equals(decision) || supplied.length() > 1500)
+                    throw new IllegalArgumentException("修改要求不能超过 1500 字，且只能拒绝原操作");
+                resolved += "\n\n用户修改要求：" + supplied
+                        + "\n\n用户已在本次答复提供修改要求；请据此继续整理，信息齐全时重新申请审批，仅在仍缺必要信息时询问。";
+            } else if (!supplied.isBlank() && !supplied.equals(selected.reason())) {
                 throw new IllegalArgumentException("审批动作与决定不一致");
-            return answer(session, requestId, selected.decision(), selected.reason());
+            }
+            return answer(session, requestId, selected.decision(), resolved);
         });
     }
 

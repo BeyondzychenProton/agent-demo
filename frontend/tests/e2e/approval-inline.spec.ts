@@ -81,12 +81,15 @@ for (const scenario of ["确认取消", "保留预约", "资料缺失"] as const
     });
     await page.goto("/");
     const card = page.getByRole("region", { name: "审批", exact: true });
-    await expect(card.getByText("377", { exact: true })).toBeVisible();
+    await expect(card.getByText("377", { exact: true })).toHaveCount(0);
+    await expect(card).not.toContainText("预约编号");
     const confirm = card.getByRole("button", { name: "确认取消预约", exact: true });
     if (incomplete) {
       await expect(confirm).toBeDisabled();
       await expect(card).toContainText("尚未获取这场会议的完整详情");
       await card.getByRole("button", { name: "补齐会议详情" }).click();
+      await card.getByRole("textbox", { name: "修改要求" }).fill("请重新查询会议详情");
+      await card.getByRole("button", { name: "提交修改" }).click();
       await expect.poll(() => submitted?.decision).toBe("reject");
       expect(submitted?.action).toBe("modify");
     } else {
