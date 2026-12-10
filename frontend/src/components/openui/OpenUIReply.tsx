@@ -18,6 +18,7 @@ import { submitMessage } from "@/readmodel/submitMessage";
 import { isCompletedAnswer } from "@/types/chat";
 import "./openui.css";
 import "./official.css";
+import "./form.css";
 import type { SubmissionSpec } from "./submissionReceipt";
 
 const uiTheme = {
@@ -25,6 +26,17 @@ const uiTheme = {
   textNeutralPrimary: "var(--foreground)", textNeutralSecondary: "var(--muted-foreground)",
   borderDefault: "var(--border)", borderInteractive: "var(--border)",
   interactiveAccentDefault: "var(--primary)", textAccentPrimary: "var(--primary-foreground)",
+};
+// ThemeProvider also carries these tokens into portalled select/date menus.
+const lightUiTheme = { ...uiTheme,
+  interactiveAccentDefault: "#416eb5", interactiveAccentHover: "#365f9f", interactiveAccentPressed: "#2e528d",
+  interactiveAccentDisabled: "#e2e9f3", textAccentPrimary: "#fff", textNeutralTertiary: "#677487",
+  highlightSubtle: "#fff", borderAccent: "#416eb5", borderInteractiveSelected: "#416eb5",
+};
+const darkUiTheme = { ...uiTheme,
+  interactiveAccentDefault: "#88ace8", interactiveAccentHover: "#9abbed", interactiveAccentPressed: "#769bd9",
+  interactiveAccentDisabled: "#33445e", textAccentPrimary: "#14243d", textNeutralTertiary: "#a5b0c1",
+  highlightSubtle: "#272f3b", borderAccent: "#88ace8", borderInteractiveSelected: "#88ace8",
 };
 
 class UiBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -83,7 +95,7 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   return <div className="meeting-openui chat-openui" aria-busy={streaming} data-openui-block={blockId}>
     {frame.error || failure ? <p role="alert">交互界面格式未完成或不受支持，请参考文字说明或让助手重新生成。</p>
       : <ScopeContext.Provider value={{ userId, entry, threadId, displayVersion: display.versionKey, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><UiBoundary>
-        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={uiTheme} darkTheme={uiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
+        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={lightUiTheme} darkTheme={darkUiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
           onStateUpdate={state => { if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
           onError={errors => { if (!streaming && errors.some(e => e.severity !== "warning")) setFailure("invalid"); }}
           onAction={(event: ActionEvent) => { if (!canSend()) return; void dispatchAction(event, { send, root: frame.root, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}

@@ -75,7 +75,7 @@ export const library = combined.extend({ components: { override: Object.values(c
     };
     // 禁止历史表单发起动作，但只读结果的原生翻页仍可使用。
     return controls.has(definition.name) || props.props.action
-      ? <fieldset className="openui-content" disabled={scope?.readOnly} onChangeCapture={limitInput}
+      ? <fieldset className="openui-content" data-openui-component={definition.name} disabled={scope?.readOnly} onChangeCapture={limitInput}
           onKeyDownCapture={event => { if (scope?.readOnly && event.key !== "Tab") { event.preventDefault(); event.stopPropagation(); } }}
           onPointerDownCapture={event => { if (scope?.readOnly) { event.preventDefault(); event.stopPropagation(); } }}
           onClickCapture={event => { if (scope?.readOnly) { event.preventDefault(); event.stopPropagation(); } }}>{content}</fieldset> : content;

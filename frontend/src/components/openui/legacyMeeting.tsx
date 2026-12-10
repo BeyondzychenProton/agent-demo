@@ -13,7 +13,7 @@ export function MeetingForm({ props }: ComponentRenderProps<z.infer<typeof formS
   const values: MeetingFields = { ...emptyMeeting, ...field.value };
   const [error, setError] = useState("");
   const update = (name: keyof MeetingFields, value: string | boolean) => { field.setValue({ ...values, [name]: value }); setError(""); };
-  return <form aria-label="会议条件表单" onSubmit={event => {
+  return <form className="legacy-meeting" aria-label="会议条件表单" onSubmit={event => {
     event.preventDefault(); setError("");
     void scope.send(meetingMessage(values)).catch(caught => setError(caught instanceof Error ? caught.message : "提交未完成"));
   }}>
@@ -42,7 +42,7 @@ export function MeetingResult({ props }: ComponentRenderProps<z.infer<typeof res
   const view = useThreadView(scope.threadId);
   const result = scope.userId && scope.allowResults ? meetingResult(view.items, scope.entry, props.toolCallId, true) : undefined;
   if (!result) return <p role="status">原始结果暂不可读，请查看原工具记录或重新查询。</p>;
-  return <section aria-label="会议查询结果" data-business-state={result.state}>
+  return <section className="legacy-meeting" aria-label="会议查询结果" data-business-state={result.state}>
     <h3>{result.title}</h3>
     {!!result.rows.length && <div className="meeting-table"><table><thead><tr>{result.columns.map(column => <th key={column}>{column}</th>)}</tr></thead>
       <tbody>{result.rows.map((row, index) => <tr key={index}>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody></table></div>}

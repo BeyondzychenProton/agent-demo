@@ -116,7 +116,10 @@ buttons=Buttons([Button("提交",Action([@ToAssistant("继续")]))])`, theme);
     if (mode === "range") await page.getByRole("button", { name: /January 17th, 2027/ }).click();
     await expect(input).toContainText("15");
     if (mode === "range") await expect(input).toContainText("17");
-    await note.click();
+    // Compact cards put the input centre beneath the floating calendar. Click its
+    // visible right edge to exercise a real outside click without forcing through the popup.
+    const noteSize = await note.boundingBox();
+    await note.click({ position: { x: noteSize!.width - 12, y: noteSize!.height / 2 } });
     await expect(floating).toHaveCount(0);
     expect(writes).toEqual([]);
   });

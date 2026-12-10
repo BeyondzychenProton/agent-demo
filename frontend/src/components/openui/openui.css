@@ -1,14 +1,14 @@
 .meeting-openui { margin: 12px 0; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground); min-width: 0; }
-.meeting-openui h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
-.meeting-openui p { margin: 8px 0; font-size: 12px; color: var(--muted-foreground); white-space: normal; }
-.meeting-openui fieldset { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; min-width: 0; }
-.meeting-openui label { display: grid; gap: 5px; font-size: 13px; min-width: 0; }
-.meeting-openui input, .meeting-openui select, .meeting-openui textarea { border: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: 8px; border-radius: 6px; width: 100%; min-width: 0; box-sizing: border-box; }
-.meeting-openui .meeting-checkbox { display: flex; align-items: center; gap: 8px; }
-.meeting-openui input[type=checkbox] { width: auto; }
-.meeting-openui button { background: var(--primary); color: var(--primary-foreground); border-radius: 6px; padding: 9px 12px; font-size: 13px; }
-.meeting-openui fieldset:disabled button { opacity: .5; cursor: not-allowed; }
-.meeting-openui [role=alert] { color: var(--destructive); }
+.legacy-meeting h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+.legacy-meeting p { margin: 8px 0; font-size: 12px; color: var(--muted-foreground); white-space: normal; }
+.legacy-meeting fieldset { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 12px; min-width: 0; }
+.legacy-meeting label { display: grid; gap: 5px; font-size: 13px; min-width: 0; }
+.legacy-meeting input, .legacy-meeting select, .legacy-meeting textarea { border: 1px solid var(--border); background: var(--background); color: var(--foreground); padding: 8px; border-radius: 6px; width: 100%; min-width: 0; box-sizing: border-box; }
+.legacy-meeting .meeting-checkbox { display: flex; align-items: center; gap: 8px; }
+.legacy-meeting input[type=checkbox] { width: auto; }
+.legacy-meeting button { background: var(--primary); color: var(--primary-foreground); border-radius: 6px; padding: 9px 12px; font-size: 13px; }
+.legacy-meeting fieldset:disabled button { opacity: .5; cursor: not-allowed; }
+.legacy-meeting [role=alert] { color: var(--destructive); }
 .chat-openui .openui-content { display: block; min-width: 0; padding: 0; margin: 0; border: 0; }
 /* 年月菜单挂在日历内部；外层 overflow:hidden 会裁切菜单，并在选项滚入时卷动整个日历。 */
 .openui-date-picker-renderer-floating-content[class*="openui-theme-portal-"] .openui-date-picker-renderer-floating-menu { overflow: visible; }
