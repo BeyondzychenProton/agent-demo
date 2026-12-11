@@ -423,3 +423,18 @@ for (const change of ["replace", "preview"]) test(`回答${change}取消旧结�
   await page.evaluate(() => Reflect.get(window, "openuiResultProbe").finish["slow-b"]());
   await expect(page.getByRole("region", { name: "工具结果" })).toContainText("other-answer-result");
 });
+
+
+test("真实失败样本修正函数前缀后计算器本地更新和重置，不发送模型请求", async ({ page }) => {
+  const captured = readFileSync(new URL("../fixtures/calculator-missing-at.openui", import.meta.url), "utf8");
+  const f = await fixture(page, [answer(captured)]); await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("交互界面格式未完成或不受支持");
+  await expect(page.getByRole("button", { name: "数量 +1", exact: true })).toHaveCount(0);
+  f.set([answer(captured.replace("Round(", "@Round("))]); await page.reload();
+  const total = (value: number) => page.getByText(`总价（元）：${value}`, { exact: true });
+  await expect(total(100)).toBeVisible();
+  await page.getByRole("button", { name: "单价 +0.5", exact: true }).click(); await expect(total(104)).toBeVisible();
+  await page.getByRole("button", { name: "数量 +1", exact: true }).click(); await expect(total(117)).toBeVisible();
+  await page.getByRole("button", { name: "重置", exact: true }).click(); await expect(total(100)).toBeVisible();
+  expect(f.sent).toHaveLength(0);
+});

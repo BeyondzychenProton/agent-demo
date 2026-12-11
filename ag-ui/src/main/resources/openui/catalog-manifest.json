@@ -3,6 +3,12 @@
   "catalogs": [
     {
       "uiVersion": "chat-ui-v1",
+      "catalogRevision": "r5",
+      "sha256": "423d38a5cb89da68a92607ae58e540cac04ed4d7b1ea4eca65a05aa0f8cc482e",
+      "resource": "/openui/catalogs/chat-ui-v1/r5.txt"
+    },
+    {
+      "uiVersion": "chat-ui-v1",
       "catalogRevision": "r4",
       "sha256": "e846e33fb61be75d9a5a0c1952a094b4ffd5f75fef28b589826090f174ec0baf",
       "resource": "/openui/catalogs/chat-ui-v1/r4.txt"

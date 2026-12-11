@@ -131,3 +131,25 @@ export function governedPromptR4() {
       .replace("Use the exact safe shapes below when UI helps the intent; Markdown is still optional.", "Use the exact safe shapes below. Follow platform form priority for multiple missing structured conditions.")
       .replace("是否使用UI由你按用户意图判断。", "多个结构化条件缺失时遵循平台表单优先规则。");
 }
+
+
+/** 修正数值函数的官方调用语法；旧目录保持不可变供已接受轮次恢复。 */
+export function governedPromptR5() {
+  return governedPromptR4().replace("chat-ui-v1 r4：", "chat-ui-v1 r5：")
+    .replace("及Round/Abs/Floor/Ceil", "及@Round/@Abs/@Floor/@Ceil") + `
+## Local numeric helpers
+
+Numeric helpers are function calls and MUST start with @: @Round(expression), @Abs(expression), @Floor(expression), @Ceil(expression). Each accepts exactly one bounded numeric expression in this platform. They are not UI components or variable references. Keep arithmetic in parentheses or inside the function call. Do not add optional styling arguments when unsure.
+
+A complete local budget calculator (simulated values; no business request):
+root = Stack([price, quantity, total, buttons])
+$price = 12.5
+$qty = 8
+price = TextContent("单价（元）：" + $price)
+quantity = TextContent("数量（件）：" + $qty)
+total = TextContent("总价（元）：" + @Round($price * $qty))
+buttons = Buttons([Button("数量 +1", Action([@Set($qty, $qty + 1)])), Button("单价 +0.5", Action([@Set($price, $price + 0.5)])), Button("重置", Action([@Reset($price), @Reset($qty)]))])
+
+@Set and @Reset only update this block locally; no @ToAssistant is needed for calculations. If the requested construct cannot be represented by the supported grammar, explain it in readable Markdown rather than inventing syntax.
+`;
+}

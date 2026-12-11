@@ -1,0 +1,50 @@
+{
+  "requests": [
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "htmlToolExposed": false
+    },
+    {
+      "model": "deepseek-v4.1-flash-1017",
+      "htmlToolExposed": false
+    }
+  ],
+  "calls": [
+    "load_ui_catalog"
+  ],
+  "catalogReceipts": [
+    {
+      "catalogRevision": "r5",
+      "catalogSha256": "423d38a5cb89da68a92607ae58e540cac04ed4d7b1ea4eca65a05aa0f8cc482e"
+    },
+    {
+      "status": "loaded",
+      "catalogRevision": "r5",
+      "sha256": "423d38a5cb89da68a92607ae58e540cac04ed4d7b1ea4eca65a05aa0f8cc482e"
+    },
+    {
+      "status": "loaded",
+      "catalogRevision": "r5",
+      "sha256": "423d38a5cb89da68a92607ae58e540cac04ed4d7b1ea4eca65a05aa0f8cc482e"
+    }
+  ],
+  "outputs": [
+    {
+      "status": "completed",
+      "text": "本轮有支持的本地交互能力，可用纯本地组件实现，不涉及任何业务系统。初始单价 12.5 元、数量 8 件，**初始总价 = 12.5 × 8 = 100 元**。\n\n```openui-lang\nroot = Stack([header, price, quantity, total, buttons])\n$price = 12.5\n$qty = 8\nheader = InlineHeader(\"本地预算计算器\", \"纯本地模拟计算，不调用任何业务系统\")\nprice = TextContent(\"单价（元）：\" + $price)\nquantity = TextContent(\"数量（件）：\" + $qty)\ntotal = TextContent(\"总价（元）：\" + @Round($price * $qty), \"large-heavy\")\nbuttons = Buttons([Button(\"数量 +1\", Action([@Set($qty, $qty + 1)])), Button(\"数量 -1\", Action([@Set($qty, $qty - 1)])), Button(\"单价 +0.5\", Action([@Set($price, $price + 0.5)])), Button(\"单价 -0.5\", Action([@Set($price, $price - 0.5)])), Button(\"重置\", Action([@Reset($price), @Reset($qty)]))])\n```\n\n如果客户端无法渲染上述组件，可按以下公式手动计算：总价 = 单价 × 数量；初始即为 12.5 × 8 = 100 元。单价每变动 0.5 元，总价变动 4 元；数量每变动 1 件，总价变动 12.5 元。以上仅为本地模拟计算，不构成任何业务下单或授权。"
+    }
+  ],
+  "turnCompletedCount": 1,
+  "userMessageCount": 1,
+  "eventsAfterOutput": [
+    "step/end",
+    "turn/completed",
+    "run/end"
+  ],
+  "observedBrowserTotals": [
+    100,
+    104,
+    117,
+    100
+  ]
+}

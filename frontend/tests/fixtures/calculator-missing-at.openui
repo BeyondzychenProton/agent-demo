@@ -1,0 +1,8 @@
+root = Stack([header, priceText, qtyText, totalText, buttons], "column", "m")
+$price = 12.5
+$qty = 8
+header = InlineHeader("本地预算计算器", "纯本地模拟计算，不调用任何业务系统")
+priceText = TextContent("单价（元）：" + $price)
+qtyText = TextContent("数量（件）：" + $qty)
+totalText = TextContent("总价（元）：" + Round($price * $qty), "large-heavy")
+buttons = Buttons([Button("数量 +1", Action([@Set($qty, $qty + 1)])), Button("数量 -1", Action([@Set($qty, $qty - 1)])), Button("单价 +0.5", Action([@Set($price, $price + 0.5)])), Button("单价 -0.5", Action([@Set($price, $price - 0.5)])), Button("重置", Action([@Reset($price), @Reset($qty)]))])

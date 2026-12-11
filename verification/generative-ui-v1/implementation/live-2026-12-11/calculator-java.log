@@ -1,0 +1,527 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.beyondzy:ag-ui >-------------------------
+[INFO] Building ��׿���� �� ���������ָ���С�ջ� 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ag-ui ---
+[INFO] Copying 38 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ag-ui ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ ag-ui ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ag-ui ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ ag-ui ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.beyondzy.demo.session.OpenUiCatalogRecoveryTest
+13:59:43.341 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:43.383 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:43.442 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:43.444 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:43.446 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:43.447 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:43.537 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1103523225089678309. AGENTS.md defines persona and local conventions for the agent.
+13:59:43.566 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:43.569 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1103523225089678309, filesystem=ShellAwareOverlay, subagents=false]
+13:59:44.766 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:45.341 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:45.582 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+13:59:45.895 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+13:59:46.261 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:46.738 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:46.892 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-2, name=load_ui_catalog
+13:59:46.990 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-2, name=load_ui_catalog
+13:59:47.285 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-2, name=load_ui_catalog, result_len=24650, state=SUCCESS
+13:59:47.540 [boundedElastic-7] INFO io.agentscope.harness.agent.memory.compaction.ConversationCompactor -- Compaction triggered: total=5 msgs / 10080 tokens, cutoff=3, keeping=2 msgs
+13:59:47.661 [boundedElastic-5] INFO io.agentscope.harness.agent.memory.compaction.ConversationCompactor -- Compaction complete: 5 msgs �� 1 summary + 2 tail = 3 total
+13:59:47.702 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:47.800 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+13:59:48.155 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+13:59:48.853 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:48.858 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:48.859 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:48.859 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:48.859 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:48.860 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:48.861 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-16423788984570221747. AGENTS.md defines persona and local conventions for the agent.
+13:59:48.866 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:48.867 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-16423788984570221747, filesystem=ShellAwareOverlay, subagents=false]
+13:59:49.020 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:49.275 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:49.377 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-1, name=load_ui_catalog
+13:59:49.412 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-1, name=load_ui_catalog
+13:59:49.533 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-1, name=load_ui_catalog, result_len=24650, state=SUCCESS
+13:59:49.647 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.ToolResultEvictionMiddleware -- [Session Chat] Evicted large tool result [tool=load_ui_catalog, id=catalog-1, chars=24650 -> .native-openui-eviction/Session_Chat/catalog-1-278c87fb1efce506]
+13:59:49.649 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:49.743 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-2, name=load_ui_catalog
+13:59:49.817 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-2, name=load_ui_catalog
+13:59:49.962 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-2, name=load_ui_catalog, result_len=24650, state=SUCCESS
+13:59:50.089 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.ToolResultEvictionMiddleware -- [Session Chat] Evicted large tool result [tool=load_ui_catalog, id=catalog-2, chars=24650 -> .native-openui-eviction/Session_Chat/catalog-2-278c87fb1efce506]
+13:59:50.091 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+13:59:50.209 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �淶�����ã�Markdown������
+13:59:50.454 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �淶�����ã�Markdown������
+13:59:51.107 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:51.112 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:51.113 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:51.113 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:51.113 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:51.113 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:51.114 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4893135611831822382. AGENTS.md defines persona and local conventions for the agent.
+13:59:51.117 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:51.118 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4893135611831822382, filesystem=ShellAwareOverlay, subagents=false]
+13:59:51.284 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:51.556 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:51.675 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+13:59:51.714 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+13:59:51.819 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+13:59:52.005 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+13:59:52.114 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:52.121 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:52.122 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:52.122 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:52.123 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:52.123 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:52.124 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4893135611831822382. AGENTS.md defines persona and local conventions for the agent.
+13:59:52.131 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:52.133 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4893135611831822382, filesystem=ShellAwareOverlay, subagents=false]
+13:59:52.692 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:53.103 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:53.240 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+13:59:53.494 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+13:59:53.822 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:53.825 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:53.826 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:53.826 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:53.826 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:53.826 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:53.827 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4160497063205268417. AGENTS.md defines persona and local conventions for the agent.
+13:59:53.828 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:53.829 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4160497063205268417, filesystem=ShellAwareOverlay, subagents=false]
+13:59:53.956 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:54.175 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:54.277 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+13:59:54.304 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+13:59:54.381 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+13:59:54.543 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+13:59:54.611 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:54.613 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:54.613 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:54.613 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:54.613 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:54.613 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:54.613 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4160497063205268417. AGENTS.md defines persona and local conventions for the agent.
+13:59:54.614 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:54.614 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4160497063205268417, filesystem=ShellAwareOverlay, subagents=false]
+13:59:55.015 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:55.384 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:55.498 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+13:59:55.733 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+13:59:56.186 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:56.189 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:56.189 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:56.189 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:56.190 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:56.190 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:56.190 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-11142815401402089271. AGENTS.md defines persona and local conventions for the agent.
+13:59:56.192 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:56.192 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-11142815401402089271, filesystem=ShellAwareOverlay, subagents=false]
+13:59:56.317 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:56.529 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:56.623 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+13:59:56.661 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+13:59:56.740 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+13:59:56.859 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+13:59:56.958 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:56.960 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:56.961 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:56.961 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:56.961 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:56.961 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+13:59:56.961 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-11142815401402089271. AGENTS.md defines persona and local conventions for the agent.
+13:59:56.963 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:56.964 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-11142815401402089271, filesystem=ShellAwareOverlay, subagents=false]
+13:59:57.241 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:57.533 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+13:59:57.612 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-73b4470c-c5da-47cd-aeeb-387ce9691421, name=load_ui_catalog
+13:59:57.648 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-73b4470c-c5da-47cd-aeeb-387ce9691421, name=load_ui_catalog
+13:59:57.737 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-73b4470c-c5da-47cd-aeeb-387ce9691421, name=load_ui_catalog, result_len=21098, state=SUCCESS
+13:59:58.044 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+13:59:58.099 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+13:59:58.333 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+13:59:58.937 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+13:59:58.939 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+13:59:58.940 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+13:59:58.940 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+13:59:58.940 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+13:59:58.940 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+13:59:58.940 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+13:59:58.941 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-7333954375033412308. AGENTS.md defines persona and local conventions for the agent.
+13:59:58.943 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+13:59:58.943 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-7333954375033412308, filesystem=ShellAwareOverlay, subagents=false]
+13:59:59.073 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+13:59:59.267 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+13:59:59.347 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+13:59:59.379 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+13:59:59.474 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+13:59:59.651 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+13:59:59.997 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:00.000 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:00.001 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:00.001 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:00.002 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:00.002 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:00.002 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:00.003 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-7333954375033412308. AGENTS.md defines persona and local conventions for the agent.
+14:00:00.005 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:00.007 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-7333954375033412308, filesystem=ShellAwareOverlay, subagents=false]
+14:00:00.670 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:01.174 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:01.405 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-f32faf13-5c93-400f-b1a5-bc8657dc0fc1, name=load_ui_catalog
+14:00:01.510 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-f32faf13-5c93-400f-b1a5-bc8657dc0fc1, name=load_ui_catalog
+14:00:01.713 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-f32faf13-5c93-400f-b1a5-bc8657dc0fc1, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:01.884 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:01.989 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+14:00:02.285 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+14:00:02.826 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:02.833 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:02.833 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:02.834 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:02.834 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:02.834 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:02.834 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:02.835 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4071746936263347736. AGENTS.md defines persona and local conventions for the agent.
+14:00:02.840 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:02.840 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4071746936263347736, filesystem=ShellAwareOverlay, subagents=false]
+14:00:02.970 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:03.214 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:03.313 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-6f03e7bc-f730-4adc-859c-44235e38b7ec, name=load_ui_catalog
+14:00:03.364 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-6f03e7bc-f730-4adc-859c-44235e38b7ec, name=load_ui_catalog
+14:00:03.495 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-6f03e7bc-f730-4adc-859c-44235e38b7ec, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:03.567 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:03.676 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=business-call, name=controlled_write
+14:00:03.731 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=business-call, name=controlled_write
+14:00:03.904 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+14:00:04.282 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:04.286 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:04.287 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:04.287 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:04.287 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:04.287 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:04.287 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:04.288 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4071746936263347736. AGENTS.md defines persona and local conventions for the agent.
+14:00:04.291 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:04.292 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4071746936263347736, filesystem=ShellAwareOverlay, subagents=false]
+14:00:05.412 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:05.915 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=business-call, name=controlled_write
+14:00:06.035 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=business-call, name=controlled_write, result_len=103, state=SUCCESS
+14:00:06.171 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:06.340 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+14:00:06.600 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+14:00:07.111 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:07.112 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:07.112 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:07.112 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:07.113 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:07.113 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:07.113 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:07.113 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1275888314736707741. AGENTS.md defines persona and local conventions for the agent.
+14:00:07.115 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:07.115 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1275888314736707741, filesystem=ShellAwareOverlay, subagents=false]
+14:00:07.224 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:07.387 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:07.499 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-37afa44b-620a-40f7-9679-2af68acf0fdb, name=load_ui_catalog
+14:00:07.527 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-37afa44b-620a-40f7-9679-2af68acf0fdb, name=load_ui_catalog
+14:00:07.644 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-37afa44b-620a-40f7-9679-2af68acf0fdb, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:07.721 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:07.786 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=business-call, name=controlled_write
+14:00:07.840 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=business-call, name=controlled_write
+14:00:07.977 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+14:00:08.165 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:08.167 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:08.167 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:08.167 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:08.168 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:08.168 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:08.168 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:08.168 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1275888314736707741. AGENTS.md defines persona and local conventions for the agent.
+14:00:08.170 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:08.170 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1275888314736707741, filesystem=ShellAwareOverlay, subagents=false]
+14:00:08.716 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:09.166 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=business-call, name=controlled_write
+14:00:09.307 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=business-call, name=controlled_write, result_len=103, state=SUCCESS
+14:00:09.434 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:09.581 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+14:00:09.823 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+14:00:10.220 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:10.222 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:10.222 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:10.222 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:10.222 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:10.222 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:10.222 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:10.223 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-12224129713905516164. AGENTS.md defines persona and local conventions for the agent.
+14:00:10.224 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:10.225 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-12224129713905516164, filesystem=ShellAwareOverlay, subagents=false]
+14:00:10.316 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:10.527 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:10.620 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+14:00:10.651 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+14:00:10.718 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+14:00:10.878 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+14:00:11.057 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:11.060 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:11.060 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:11.061 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'controlled_write' in group 'ungrouped'
+14:00:11.061 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:11.061 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:11.061 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, controlled_write]
+14:00:11.062 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-12224129713905516164. AGENTS.md defines persona and local conventions for the agent.
+14:00:11.065 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:11.066 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-12224129713905516164, filesystem=ShellAwareOverlay, subagents=false]
+14:00:11.707 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:12.132 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:12.281 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+14:00:12.540 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: Markdown��ȫ�ָ���ҵ����ʵ���֡�
+14:00:12.919 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:12.920 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:12.920 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:12.920 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:12.920 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:12.920 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:12.921 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4452755974037636468. AGENTS.md defines persona and local conventions for the agent.
+14:00:12.921 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:12.922 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4452755974037636468, filesystem=ShellAwareOverlay, subagents=false]
+14:00:13.019 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:13.180 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:13.258 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=before-choice, name=request_user_choice
+14:00:13.276 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=before-choice, name=request_user_choice
+14:00:13.376 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=before-choice, name=request_user_choice, result_len=29, state=RUNNING
+14:00:13.536 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+14:00:13.607 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:13.608 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:13.608 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:13.608 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:13.608 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:13.608 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:13.609 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4452755974037636468. AGENTS.md defines persona and local conventions for the agent.
+14:00:13.611 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:13.611 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4452755974037636468, filesystem=ShellAwareOverlay, subagents=false]
+14:00:13.978 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:14.297 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:14.397 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-a55dc32a-1b14-4e45-83bc-a52fbead7752, name=load_ui_catalog
+14:00:14.449 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-a55dc32a-1b14-4e45-83bc-a52fbead7752, name=load_ui_catalog
+14:00:14.608 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-a55dc32a-1b14-4e45-83bc-a52fbead7752, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:14.688 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:14.780 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+14:00:15.028 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ָ���ɡ�
+
+```openui-lang
+root = TextContent("�ܿػָ����")
+```
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 34.52 s -- in com.beyondzy.demo.session.OpenUiCatalogRecoveryTest
+[INFO] Running com.beyondzy.demo.session.OpenUiCatalogTest
+14:00:15.485 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:15.486 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:15.486 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:15.486 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:15.486 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:15.486 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:15.487 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4120738758277155832. AGENTS.md defines persona and local conventions for the agent.
+14:00:15.488 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:15.488 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4120738758277155832, filesystem=ShellAwareOverlay, subagents=false]
+14:00:15.607 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:15.793 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:15.885 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-1, name=load_ui_catalog
+14:00:15.885 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-duplicate-1, name=load_ui_catalog
+14:00:15.910 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-1, name=load_ui_catalog
+14:00:15.911 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-duplicate-1, name=load_ui_catalog
+14:00:16.074 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-1, name=load_ui_catalog, result_len=151, state=SUCCESS
+14:00:16.074 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-duplicate-1, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:16.135 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=5
+14:00:16.196 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ����չʾ��
+
+```openui-lang
+root = TextContent("�ܿ�Ŀ¼�Ѽ���")
+```
+14:00:16.383 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ����չʾ��
+
+```openui-lang
+root = TextContent("�ܿ�Ŀ¼�Ѽ���")
+```
+14:00:16.640 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:16.641 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:16.641 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:16.642 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'source_query' in group 'ungrouped'
+14:00:16.642 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:16.642 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:16.642 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note, source_query]
+14:00:16.642 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-12973287425406302655. AGENTS.md defines persona and local conventions for the agent.
+14:00:16.643 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:16.643 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-12973287425406302655, filesystem=ShellAwareOverlay, subagents=false]
+14:00:16.718 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:16.895 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:17.002 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-1, name=load_ui_catalog
+14:00:17.038 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-1, name=load_ui_catalog
+14:00:17.138 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-1, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:17.192 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:17.279 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=opaque-source-123, name=source_query
+14:00:17.342 [boundedElastic-10] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=opaque-source-123, name=source_query
+14:00:17.474 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=opaque-source-123, name=source_query, result_len=90, state=SUCCESS
+14:00:17.565 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:17.643 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��Դ�˶����
+14:00:17.841 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��Դ�˶����
+14:00:18.187 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:18.188 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:18.188 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:18.188 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:18.188 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:18.188 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:18.189 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-15008899262900733213. AGENTS.md defines persona and local conventions for the agent.
+14:00:18.190 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:18.190 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-15008899262900733213, filesystem=ShellAwareOverlay, subagents=false]
+14:00:18.357 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:18.709 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:18.858 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+14:00:19.112 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+14:00:19.380 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:19.634 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:19.730 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+14:00:19.936 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+14:00:20.137 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:20.139 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:20.139 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:20.139 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:20.200 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:20.202 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:20.202 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:20.202 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:20.202 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:20.202 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:20.203 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-10193939104350389246. AGENTS.md defines persona and local conventions for the agent.
+14:00:20.204 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:20.204 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-10193939104350389246, filesystem=ShellAwareOverlay, subagents=false]
+14:00:20.308 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:20.511 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=2
+14:00:20.588 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+14:00:20.785 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+14:00:20.998 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:21.329 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=4
+14:00:21.445 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=catalog-2, name=load_ui_catalog
+14:00:21.501 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=catalog-2, name=load_ui_catalog
+14:00:21.655 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=catalog-2, name=load_ui_catalog, result_len=24650, state=SUCCESS
+14:00:21.787 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=6
+14:00:21.877 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ����չʾ��
+
+```openui-lang
+root = TextContent("�ܿ�Ŀ¼�Ѽ���")
+```
+14:00:22.150 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ����չʾ��
+
+```openui-lang
+root = TextContent("�ܿ�Ŀ¼�Ѽ���")
+```
+14:00:22.591 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:23.219 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=catalog-script, messages=8
+14:00:23.369 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨMarkdown�ش�
+14:00:23.639 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨMarkdown�ش�
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.848 s -- in com.beyondzy.demo.session.OpenUiCatalogTest
+[INFO] Running com.beyondzy.demo.session.OpenUiTurnTest
+14:00:24.327 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:24.328 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:24.329 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:24.329 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:24.329 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:24.329 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:24.329 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1146532009646052787. AGENTS.md defines persona and local conventions for the agent.
+14:00:24.330 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:24.330 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1146532009646052787, filesystem=ShellAwareOverlay, subagents=false]
+14:00:24.432 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:24.651 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=openui-script, messages=2
+14:00:24.767 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: UI����
+14:00:24.971 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: UI����
+14:00:25.483 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:25.889 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=openui-script, messages=4
+14:00:25.962 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨ�ش�
+14:00:26.282 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨ�ش�
+14:00:26.502 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:26.503 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:26.503 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:26.503 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:26.503 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:26.503 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:26.504 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-6255923465926442667. AGENTS.md defines persona and local conventions for the agent.
+14:00:26.504 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:26.504 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-6255923465926442667, filesystem=ShellAwareOverlay, subagents=false]
+14:00:26.586 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:26.733 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=openui-script, messages=2
+14:00:26.831 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=ui-choice, name=request_user_choice
+14:00:26.879 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=ui-choice, name=request_user_choice
+14:00:26.958 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=ui-choice, name=request_user_choice, result_len=29, state=RUNNING
+14:00:27.105 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+14:00:27.161 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+14:00:27.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+14:00:27.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+14:00:27.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+14:00:27.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+14:00:27.162 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+14:00:27.163 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-6255923465926442667. AGENTS.md defines persona and local conventions for the agent.
+14:00:27.163 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+14:00:27.163 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-6255923465926442667, filesystem=ShellAwareOverlay, subagents=false]
+14:00:27.708 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:28.177 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=openui-script, messages=4
+14:00:28.275 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: UI����
+14:00:28.539 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: UI����
+14:00:28.922 [boundedElastic-9] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+14:00:29.362 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=openui-script, messages=6
+14:00:29.446 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ��ͨ�ش�
+14:00:29.666 [boundedElastic-8] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ��ͨ�ش�
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.646 s -- in com.beyondzy.demo.session.OpenUiTurnTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 18, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:05 min
+[INFO] Finished at: 2026-12-11T14:00:30+08:00
+[INFO] ------------------------------------------------------------------------
