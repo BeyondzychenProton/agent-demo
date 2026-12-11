@@ -1,0 +1,265 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.beyondzy:ag-ui >-------------------------
+[INFO] Building ��׿���� �� ���������ָ���С�ջ� 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ag-ui ---
+[INFO] Copying 37 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ag-ui ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ ag-ui ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ag-ui ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 87 source files with javac [debug release 21] to target\test-classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[30,35] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[39,33] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ ag-ui ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.beyondzy.demo.config.chat.HtmlArtifactBudgetTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.282 s -- in com.beyondzy.demo.config.chat.HtmlArtifactBudgetTest
+[INFO] Running com.beyondzy.demo.config.chat.HtmlArtifactContextTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.115 s -- in com.beyondzy.demo.config.chat.HtmlArtifactContextTest
+[INFO] Running com.beyondzy.demo.config.chat.HtmlUiPolicyTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.028 s -- in com.beyondzy.demo.config.chat.HtmlUiPolicyTest
+[INFO] Running com.beyondzy.demo.config.chat.HtmlUiTurnTest
+09:34:10.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:10.185 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:10.187 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:10.196 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:10.255 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-5468484770691578416. AGENTS.md defines persona and local conventions for the agent.
+09:34:10.270 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:10.271 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-5468484770691578416, filesystem=ShellAwareOverlay, subagents=false]
+09:34:12.514 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:14.402 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=isolated-html-script, messages=2
+09:34:15.347 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=html-call, name=save_html_artifact
+09:34:15.776 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=html-call, name=save_html_artifact
+09:34:16.787 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=html-call, name=save_html_artifact, result_len=252, state=SUCCESS
+09:34:17.292 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=isolated-html-script, messages=4
+09:34:17.855 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ::html-artifact{id="8374f5f2983a46d7998dc2d2e1742648"}
+09:34:18.869 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ::html-artifact{id="8374f5f2983a46d7998dc2d2e1742648"}
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.63 s -- in com.beyondzy.demo.config.chat.HtmlUiTurnTest
+[INFO] Running com.beyondzy.demo.readmodel.HtmlArtifactExposureTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.050 s -- in com.beyondzy.demo.readmodel.HtmlArtifactExposureTest
+[INFO] Running com.beyondzy.demo.readmodel.HtmlArtifactRecoveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.786 s -- in com.beyondzy.demo.readmodel.HtmlArtifactRecoveryTest
+[INFO] Running com.beyondzy.demo.readmodel.ProjectionServiceTest
+09:34:21.853 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:21.868 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:21.892 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:21.892 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:21.892 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:21.894 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:21.899 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-14975374678826588697. AGENTS.md defines persona and local conventions for the agent.
+09:34:21.915 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:21.917 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-14975374678826588697, filesystem=ShellAwareOverlay, subagents=false]
+09:34:23.624 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:23.634 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:23.634 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:23.635 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:23.635 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:23.635 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:23.636 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-16680529955231978683. AGENTS.md defines persona and local conventions for the agent.
+09:34:23.642 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:23.643 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-16680529955231978683, filesystem=ShellAwareOverlay, subagents=false]
+09:34:24.299 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:24.303 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:24.304 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:24.304 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:24.304 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:24.304 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:24.305 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1511744636754984774. AGENTS.md defines persona and local conventions for the agent.
+09:34:24.311 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:24.313 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1511744636754984774, filesystem=ShellAwareOverlay, subagents=false]
+09:34:24.491 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:24.498 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:24.498 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:24.498 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:24.498 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:24.498 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:24.499 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-1511744636754984774. AGENTS.md defines persona and local conventions for the agent.
+09:34:24.502 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:24.503 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-1511744636754984774, filesystem=ShellAwareOverlay, subagents=false]
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.773 s -- in com.beyondzy.demo.readmodel.ProjectionServiceTest
+[INFO] Running com.beyondzy.demo.readmodel.ReadModelStoreTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.439 s -- in com.beyondzy.demo.readmodel.ReadModelStoreTest
+[INFO] Running com.beyondzy.demo.readmodel.ToolResultResolverTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (D:\code environment\apache-maven-3.9.14\res\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+09:34:28.861 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:28.866 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:28.866 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:28.867 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:28.867 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:28.867 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:28.870 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-15160744971156861164. AGENTS.md defines persona and local conventions for the agent.
+09:34:28.875 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:28.875 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-15160744971156861164, filesystem=ShellAwareOverlay, subagents=false]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.837 s -- in com.beyondzy.demo.readmodel.ToolResultResolverTest
+[INFO] Running com.beyondzy.demo.session.ChatShareTest
+09:34:29.136 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:29.140 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:29.140 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:29.140 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:29.140 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:29.140 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:29.141 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-10130658302122367799. AGENTS.md defines persona and local conventions for the agent.
+09:34:29.143 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:29.143 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-10130658302122367799, filesystem=ShellAwareOverlay, subagents=false]
+09:34:30.974 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:30.976 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:30.977 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:30.977 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:30.977 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:30.977 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:30.978 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-12400878426965594390. AGENTS.md defines persona and local conventions for the agent.
+09:34:30.979 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:30.980 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-12400878426965594390, filesystem=ShellAwareOverlay, subagents=false]
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.176 s -- in com.beyondzy.demo.session.ChatShareTest
+[INFO] Running com.beyondzy.demo.session.HtmlArtifactBoundaryTest
+09:34:31.288 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:31.292 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:31.293 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:31.293 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:31.293 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:31.293 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:31.293 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-11426040715747428787. AGENTS.md defines persona and local conventions for the agent.
+09:34:31.296 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:31.297 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-11426040715747428787, filesystem=ShellAwareOverlay, subagents=false]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.295 s -- in com.beyondzy.demo.session.HtmlArtifactBoundaryTest
+[INFO] Running com.beyondzy.demo.session.IncrementalDisplayTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.beyondzy.demo.session.IncrementalDisplayTest
+[INFO] Running com.beyondzy.demo.session.SessionReadIsolationTest
+09:34:31.687 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:31.688 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:31.689 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:31.689 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:31.689 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-15332626278714557262. AGENTS.md defines persona and local conventions for the agent.
+09:34:31.690 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:31.690 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-15332626278714557262, filesystem=ShellAwareOverlay, subagents=false]
+09:34:31.796 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:31.950 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=��ȡ����ع�, messages=2
+09:34:31.998 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ���
+09:34:32.174 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ���
+09:34:32.343 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:32.588 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=��ȡ����ع�, messages=4
+09:34:32.678 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: ���
+09:34:32.845 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: ���
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.514 s -- in com.beyondzy.demo.session.SessionReadIsolationTest
+[INFO] Running com.beyondzy.demo.session.SharedPageSecurityTest
+09:34:33.896 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 9.0.1.Final
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.163 s -- in com.beyondzy.demo.session.SharedPageSecurityTest
+[INFO] Running com.beyondzy.demo.web.agui.AguiQueuedRunTest
+09:34:35.329 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:35.332 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:35.332 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:35.333 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:35.333 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:35.333 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:35.333 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-10259112295780614380. AGENTS.md defines persona and local conventions for the agent.
+09:34:35.336 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:35.337 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-10259112295780614380, filesystem=ShellAwareOverlay, subagents=false]
+09:34:35.529 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:35.749 [boundedElastic-1] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=2
+09:34:35.843 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:36.056 [boundedElastic-1] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+09:34:36.423 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:36.810 [boundedElastic-4] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=4
+09:34:36.896 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:37.107 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+09:34:37.310 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:37.899 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=6
+09:34:37.979 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:38.184 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+09:34:38.357 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:38.359 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:38.360 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:38.360 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:38.360 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:38.360 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:38.361 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-11482632746423543362. AGENTS.md defines persona and local conventions for the agent.
+09:34:38.363 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:38.364 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-11482632746423543362, filesystem=ShellAwareOverlay, subagents=false]
+09:34:38.600 [boundedElastic-3] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:38.912 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=2
+09:34:38.998 [boundedElastic-4] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:39.144 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+09:34:39.313 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:39.316 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:39.317 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:39.317 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:39.317 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:39.317 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:39.318 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4760768809319252604. AGENTS.md defines persona and local conventions for the agent.
+09:34:39.322 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:39.323 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4760768809319252604, filesystem=ShellAwareOverlay, subagents=false]
+09:34:39.559 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:39.717 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=2
+09:34:39.796 [boundedElastic-1] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:40.041 [boundedElastic-4] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+09:34:40.296 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:40.300 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:40.300 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:40.300 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:40.300 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:40.300 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:40.302 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-784780084908377422. AGENTS.md defines persona and local conventions for the agent.
+09:34:40.306 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:40.306 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-784780084908377422, filesystem=ShellAwareOverlay, subagents=false]
+09:34:40.698 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:34:40.701 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:34:40.702 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:34:40.702 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:34:40.702 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:34:40.702 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:34:40.703 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-17818009695027972519. AGENTS.md defines persona and local conventions for the agent.
+09:34:40.706 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:34:40.707 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-17818009695027972519, filesystem=ShellAwareOverlay, subagents=false]
+09:34:40.832 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:41.129 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=2
+09:34:41.266 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | tool_call: id=agui-approval, name=write_note
+09:34:41.324 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=agui-approval, name=write_note
+09:34:41.495 [boundedElastic-2] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | ended on a tool-call turn with no final text reply; last preamble: <empty>
+09:34:41.994 [boundedElastic-5] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_CALL  | 1 input message(s)
+09:34:42.387 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_ACTING  | id=agui-approval, name=write_note
+09:34:42.512 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_ACTING | id=agui-approval, name=write_note, result_len=151, state=SUCCESS
+09:34:42.881 [boundedElastic-1] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] PRE_REASONING  | model=������ʽ�ع�ģ��, messages=4
+09:34:43.078 [boundedElastic-6] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_REASONING | text: �ŶӺ�������ظ�
+09:34:43.820 [boundedElastic-7] INFO io.agentscope.harness.agent.middleware.AgentTraceMiddleware -- [Session Chat] POST_CALL | response: �ŶӺ�������ظ�
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 8.745 s -- in com.beyondzy.demo.web.agui.AguiQueuedRunTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 36, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  54.606 s
+[INFO] Finished at: 2026-12-11T09:34:44+08:00
+[INFO] ------------------------------------------------------------------------
