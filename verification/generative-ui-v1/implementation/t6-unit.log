@@ -1,0 +1,12 @@
+✔ 严格顶层语法，示例/嵌套/属性/URL不执行 (9.6488ms)
+✔ 同一AST最多标记四件，不改变Markdown位置或代码块 (0.8232ms)
+✔ HTML只允许完整完成正式原文，排除过程/变体/预览 (0.5563ms)
+✔ 授权读按身份去重并释放/撤销上游，拒绝错误正文 (16.5626ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 274.6856

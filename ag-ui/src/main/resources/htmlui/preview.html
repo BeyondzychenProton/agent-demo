@@ -1,0 +1,29 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><style>html,body{margin:0;background:transparent}iframe{width:100%;height:100vh;border:0;display:block}</style></head><body><script>
+(() => {
+  "use strict";
+  const keys = ["--foreground", "--muted-foreground", "--accent", "--border", "--card"];
+  let inner, token;
+  const sendTheme = theme => {
+    const safe = {};
+    for (const key of keys) if (typeof theme?.[key] === "string" && theme[key].length <= 200) safe[key] = theme[key];
+    inner?.contentWindow?.postMessage({ type: "theme", token, theme: safe }, "*");
+  };
+  window.addEventListener("message", event => {
+    const data = event.data;
+    if (event.source === parent && data && data.type === "init" && !inner && typeof data.token === "string" && /^[a-z0-9-]{1,64}$/.test(data.token) && typeof data.html === "string" && new TextEncoder().encode(data.html).length <= 262144) {
+      token = data.token;
+      inner = document.createElement("iframe"); inner.sandbox = "allow-scripts"; inner.referrerPolicy = "no-referrer";
+      inner.allow = "camera 'none'; microphone 'none'; geolocation 'none'; clipboard-read 'none'; clipboard-write 'none'; fullscreen 'none'";
+      const csp = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+      const bootstrap = `(() => { const token=${JSON.stringify(token)}; const keys=${JSON.stringify(keys)}; let previous=0; window.addEventListener('message', e => { if(e.source!==parent||e.data?.type!=='theme'||e.data.token!==token)return; for(const k of keys)if(typeof e.data.theme?.[k]==='string'&&e.data.theme[k].length<=200)document.documentElement.style.setProperty(k,e.data.theme[k]); }); const send=()=>{const now=performance.now();if(now-previous<100)return;previous=now;parent.postMessage({type:'size',token,height:Math.max(document.body?.scrollHeight||0,document.documentElement.scrollHeight)},'*')}; addEventListener('DOMContentLoaded',()=>{new ResizeObserver(send).observe(document.body);parent.postMessage({type:'ready',token},'*');send()}); })();`;
+      // The fixed policy precedes every untrusted byte, without rewriting the model document.
+      inner.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'"><style>html,body{margin:0;background:transparent;font-family:system-ui;color:var(--foreground);color-scheme:light dark}</style><script>'+bootstrap+'<\/script></head><body>'+data.html;
+      inner.addEventListener("load", () => sendTheme(data.theme)); document.body.append(inner);
+    } else if (event.source === parent && inner && data?.type === "theme" && data.token === token) sendTheme(data.theme);
+    else if (inner && event.source === inner.contentWindow && data?.token === token) {
+      if (data.type === "ready") parent.postMessage({ type: "ready", token }, "*");
+      if (data.type === "size" && typeof data.height === "number" && Number.isFinite(data.height)) parent.postMessage({ type: "size", token, height: Math.max(120, Math.min(1200, data.height)) }, "*");
+    }
+  });
+})();
+</script></body></html>

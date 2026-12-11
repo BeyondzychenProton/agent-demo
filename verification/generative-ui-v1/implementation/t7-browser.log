@@ -1,0 +1,13 @@
+[WebServer] (node:11136) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 2 tests using 1 worker
+
+(node:17884) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:34:08 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 1 tests\e2e\html-artifact.spec.ts:2:1 › 正式消息入口HTML-only、禁止态、完成态及迟到响应 (7.0s)
+[WebServer] 09:34:13 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 2 tests\e2e\html-preview.spec.ts:2:1 › 双层预览本地计算、主题不重置、尺寸边界及撤销卸载 (4.5s)
+
+  2 passed (23.5s)
