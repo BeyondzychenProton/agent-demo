@@ -1,5 +1,6 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
+import { readableArtifacts } from "../htmlui/artifactDirective";
 
 export const UI_NOTICE = "交互或可视化内容仅在原会话中查看。";
 /** Only root code nodes are active. Offsets preserve all surrounding Markdown verbatim. */
@@ -15,5 +16,5 @@ export function activeUiBlocks(text: string) {
 }
 export function readableMarkdown(text: string): string {
   for (const block of activeUiBlocks(text).reverse()) text = text.slice(0, block.start) + UI_NOTICE + text.slice(block.end);
-  return text;
+  return readableArtifacts(text);
 }

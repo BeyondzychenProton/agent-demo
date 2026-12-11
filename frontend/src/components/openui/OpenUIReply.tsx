@@ -1,7 +1,9 @@
 import { UiCapabilitiesContext } from "./capabilities";
 import "./runtime";
 import { checkProgram } from "./policy";
-import { resultEligible, type AnswerDisplay } from "./answerDisplay";
+import { htmlRenderEligible, renderEligible, resultEligible, type AnswerDisplay } from "./answerDisplay";
+import { HtmlArtifact } from "../htmlui/HtmlArtifact";
+import { remarkHtmlArtifacts } from "../htmlui/artifactDirective";
 import { activeUiBlocks } from "./markdown";
 import { Component, createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
@@ -106,17 +108,19 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
   </div>;
 }
 
-interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean; display: AnswerDisplay; blocks?: ReturnType<typeof activeUiBlocks> }
+interface MarkdownScope { text: string; entry: ViewItem; threadId: string; original: boolean; display: AnswerDisplay; inProcess?: boolean; blocks?: ReturnType<typeof activeUiBlocks> }
 const MarkdownContext = createContext<MarkdownScope | null>(null);
 // 稳定的组件类型让 Markdown 流式重算不会反复卸载运行时。
 const Code: NonNullable<Components["code"]> = ({ className, children, node, ...props }) => {
   const scope = useContext(MarkdownContext)!;
+  const caps = useContext(UiCapabilitiesContext);
   const previous = useRef("");
   const revision = useRef(0);
   const source = String(children).replace(/\n$/, "");
   if (!source.trimEnd().startsWith(previous.current.trimEnd())) revision.current++;
   previous.current = source;
   if (className !== "language-openui-lang" || !scope.blocks?.some(block => block.start === node?.position?.start.offset)) return <code className={className} {...props}>{children}</code>;
+  if (!caps.renderEnabled || !renderEligible(scope.entry, scope.display, scope.inProcess)) return <span>交互或可视化内容仅在原会话中查看。</span>;
   const active = scope.blocks ?? [];
   if (active.length > 8 || active.reduce((n, b) => n + new TextEncoder().encode(b.source).length, 0) > 131072 || active.reduce((n, b) => n + checkProgram(b.source).components, 0) > 1000) return <p>界面内容超出展示预算，请参考文字说明。</p>;
   const start = node?.position?.start.offset ?? 0, end = node?.position?.end.offset ?? scope.text.length;
@@ -126,7 +130,13 @@ const Code: NonNullable<Components["code"]> = ({ className, children, node, ...p
   return <UiBlock key={`${start}:${revision.current}:${scope.original}`} source={source} blockId={start} entry={scope.entry}
     threadId={scope.threadId} original={scope.original} closed={closing} display={scope.display} />;
 };
-const markdownComponents: Components = { code: Code, pre: ({ children }) => <div className="meeting-code-container">{children}</div> };
+const Paragraph: NonNullable<Components["p"]> = ({ children, node }) => {
+  const scope = useContext(MarkdownContext)!;
+  const id = node?.properties["data-html-artifact"];
+  return typeof id === "string" ? <HtmlArtifact id={id} threadId={scope.threadId}
+    eligible={htmlRenderEligible(scope.entry, scope.display, scope.inProcess)} /> : <p>{children}</p>;
+};
+const markdownComponents: Components = { p: Paragraph, code: Code, pre: ({ children }) => <div className="meeting-code-container">{children}</div> };
 export function OpenUIReply(scope: MarkdownScope) {
   const userId = useContext(OpenUiUser);
   const groupKey = resultGroupKey(userId, scope.threadId, scope.entry.itemId, scope.entry.contentVersion, scope.display.versionKey);
@@ -150,5 +160,5 @@ export function OpenUIReply(scope: MarkdownScope) {
   useEffect(() => () => { if (pending.current !== undefined) cancelAnimationFrame(pending.current); }, []);
   const text = streaming ? sample : scope.text;
   const blocks = useMemo(() => activeUiBlocks(text), [text]);
-  return <MarkdownContext.Provider value={{ ...scope, text, blocks }}><ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm]} skipHtml>{text}</ReactMarkdown></MarkdownContext.Provider>;
+  return <MarkdownContext.Provider value={{ ...scope, text, blocks }}><ReactMarkdown components={markdownComponents} remarkPlugins={[remarkGfm, remarkHtmlArtifacts]} skipHtml>{text}</ReactMarkdown></MarkdownContext.Provider>;
 }

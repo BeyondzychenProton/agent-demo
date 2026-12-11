@@ -21,3 +21,7 @@ export function renderEligible(entry: ViewItem, display: AnswerDisplay, inProces
   return display.source === "original" && display.phase === "streaming" && entry.item.kind === "message"
     && entry.item.purpose === "unconfirmed";
 }
+/** HTML 仅激活正式回答原文；OpenUI 的流式/变体资格保持独立。 */
+export function htmlRenderEligible(entry: ViewItem, display: AnswerDisplay, inProcess = false): boolean {
+  return display.source === "original" && resultEligible(entry, display, inProcess);
+}

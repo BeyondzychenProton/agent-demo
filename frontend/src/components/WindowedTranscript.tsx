@@ -1,6 +1,7 @@
 import { UserMessageActions } from "./chat/UserMessageActions";
 import { UiCapabilitiesContext } from "./openui/capabilities";
 import { clearResultReads } from "./openui/resultReads";
+import { clearArtifactReads } from "./htmlui/artifactReads";
 import { originalDisplay, renderEligible, type AnswerDisplay } from "./openui/answerDisplay";
 import { createContext, useContext, lazy, Suspense, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -26,7 +27,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
   threadId: string; diagnostic?: boolean; emptyState?: ReactNode;
 }) {
   const view = useThreadView(threadId);
-  useEffect(() => () => clearResultReads(threadId), [threadId]);
+  useEffect(() => () => { clearResultReads(threadId); clearArtifactReads(threadId); }, [threadId]);
   const showWelcome = emptyState && !view.items.length && !view.error && !view.submission && !view.loading;
   const scroll = useRef<HTMLDivElement>(null);
   const following = useRef(true);
@@ -178,8 +179,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
       if (!text.trim()) return null;
       const shown: AnswerDisplay = { ...display, text };
       return <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
-        {shown.completeness === "preview" || !/[`*_~#<>\[\]$|]/.test(text) ? <p className="whitespace-pre-wrap break-words">{text}</p>
-          : caps.renderEnabled && renderEligible(entry, shown, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={shown.versionKey} text={text} entry={entry} threadId={threadId} original={shown.source === "original"} display={shown} /></Suspense>
+        {shown.completeness === "preview" || (!text.includes("::html-artifact{") && !/[`*_~#<>\[\]$|]/.test(text)) ? <p className="whitespace-pre-wrap break-words">{text}</p>
+          : text.includes("::html-artifact{") || caps.renderEnabled && renderEligible(entry, shown, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={shown.versionKey} text={text} entry={entry} threadId={threadId} original={shown.source === "original"} display={shown} inProcess={inProcess} /></Suspense>
           : !caps.renderEnabled && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <ReadableUiText text={text} />
           : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
       </SoftMessageBubble>;
