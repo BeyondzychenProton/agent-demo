@@ -125,6 +125,8 @@ public final class ChatSessions implements AutoCloseable {
     private final Map<String, RevisionCursor> revisions = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy;
+    private final com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy;
+    public com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy() { return htmlUiPolicy; }
     public com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy() { return openUiPolicy; }
 
     public ChatSessions(Path workspace, Model model) {
@@ -207,6 +209,17 @@ public final class ChatSessions implements AutoCloseable {
             AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
             UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
             com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence, agentSessionService,
+                mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, pollMillis, openUiPolicy,
+                com.beyondzy.demo.config.chat.HtmlUiPolicy.disabled());
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy) {
+        this.htmlUiPolicy = htmlUiPolicy;
         this.openUiPolicy = openUiPolicy;
         if (readModelPersistence == null)
             throw new IllegalArgumentException("ChatSessions 需要读模型持久化服务");
@@ -820,6 +833,12 @@ public final class ChatSessions implements AutoCloseable {
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
                                                  com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
                                                  com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission) {
+        return submit(session, requestId, text, selected, uiVersion, uiChannel, uiSubmission, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+            com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+            com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
@@ -848,7 +867,10 @@ public final class ChatSessions implements AutoCloseable {
         } else if (selected != null) {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
-        if (accepted == null) metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
+        if (accepted == null) {
+            metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
+            metadata.putAll(htmlUiPolicy.metadata(activeUserId(), htmlUiVersion, uiChannel));
+        }
         if (accepted == null && uiSubmission != null) {
             if (!com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.VERSION.equals(uiVersion)) throw new IllegalArgumentException("表单展示说明缺少支持的UI版本");
             var receipt = com.beyondzy.demo.contract.UiSubmissionReceipt.create(uiSubmission, text);

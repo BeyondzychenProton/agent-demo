@@ -2,12 +2,13 @@ import { createContext, createElement, useEffect, useState, type ReactNode } fro
 import { apiFetch } from "@/auth/api";
 import { clearResultReads } from "./resultReads";
 
-export interface UiCapabilities { uiVersion?: string; generationEnabled: boolean; generationMode: string;
+export interface HtmlUiCapabilities { version: string; generationEnabled: boolean; renderEnabled: boolean; policyRevision: string }
+export interface UiCapabilities { htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
   renderEnabled: boolean; interactionEnabled: boolean; openUrlEnabled: boolean; policyRevision: string }
 const disabled: UiCapabilities = { generationEnabled: false, generationMode: "inline", renderEnabled: false,
   interactionEnabled: false, openUrlEnabled: false, policyRevision: "unavailable" };
 export const UiCapabilitiesContext = createContext(disabled);
-let declaration: { uiVersion?: string; uiChannel?: string } = {};
+let declaration: { uiVersion?: string; uiChannel?: string; htmlUiVersion?: string } = {};
 export function currentUiDeclaration() { return { ...declaration }; }
 export function clearUiCapabilities() { declaration = {}; clearResultReads(); }
 export function UiCapabilitiesProvider({ userId, channel, children }: { userId: string; channel: string; children: ReactNode }) {
@@ -25,7 +26,7 @@ export function UiCapabilitiesProvider({ userId, channel, children }: { userId: 
         if (!active || seq !== request) return;
         const render = next.renderEnabled === true;
         const caps = { ...next, renderEnabled: render, interactionEnabled: render && next.interactionEnabled === true, openUrlEnabled: false };
-        declaration = { uiVersion: render && next.generationEnabled === true ? next.uiVersion : undefined, uiChannel: channel };
+        declaration = { uiVersion: render && next.generationEnabled === true ? next.uiVersion : undefined, uiChannel: channel, htmlUiVersion: next.htmlUi?.generationEnabled === true && next.htmlUi?.renderEnabled === true ? next.htmlUi.version : undefined };
         if (!render) clearResultReads();
         setValue(caps);
       } catch { if (active && seq === request) { setValue(disabled); clearUiCapabilities(); } }

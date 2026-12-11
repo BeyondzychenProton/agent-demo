@@ -20,6 +20,11 @@ public final class OpenUiCapabilitiesController {
     @GetMapping("/api/chat/ui-capabilities")
     @Operation(summary = "查询当前用户的Web表达能力")
     public Mono<Map<String, Object>> capabilities(@RequestParam String channel) {
-        return AuthRequests.call(() -> sessions.openUiPolicy().capabilities(UserContext.require(), channel));
+        return AuthRequests.call(() -> {
+            String user = UserContext.require();
+            var caps = new java.util.LinkedHashMap<String,Object>(sessions.openUiPolicy().capabilities(user, channel));
+            caps.put("htmlUi", sessions.htmlUiPolicy().capabilities(user, channel));
+            return Map.copyOf(caps);
+        });
     }
 }

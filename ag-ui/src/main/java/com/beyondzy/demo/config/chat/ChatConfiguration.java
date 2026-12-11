@@ -40,6 +40,21 @@ import org.springframework.context.annotation.Configuration;
 public class ChatConfiguration {
 
     @Bean
+    HtmlUiPolicy htmlUiPolicy(@Value("${chat.html-ui.generation-enabled:false}") boolean generation,
+            @Value("${chat.html-ui.render-enabled:false}") boolean render,
+            @Value("${chat.html-ui.pc-enabled:false}") boolean pc,
+            @Value("${chat.html-ui.h5-enabled:false}") boolean h5,
+            @Value("${chat.html-ui.rollout-user-ids:}") String ids,
+            @Value("${chat.html-ui.policy-revision:html-ui-disabled-v1}") String revision,
+            @Value("${langfuse.enabled:false}") boolean tracing) {
+        var policy = new HtmlUiPolicy(generation, render, pc, h5,
+                java.util.Arrays.stream(ids.split(",")).map(String::strip).filter(v -> !v.isEmpty())
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet()), revision);
+        policy.validateTracing(tracing);
+        return policy;
+    }
+
+    @Bean
     OpenUiPolicy openUiPolicy(@Value("${chat.openui.generation-enabled:true}") boolean generation,
             @Value("${chat.openui.generation-mode:on-demand}") String mode,
             @Value("${chat.openui.render-enabled:true}") boolean render,
@@ -82,7 +97,7 @@ public class ChatConfiguration {
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
             LangfuseTracing langfuseTracing,
-            @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy) {
+            @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy, HtmlUiPolicy htmlUiPolicy) {
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
         if (key.isBlank()) {
             throw new IllegalArgumentException("未配置 chat.api-key，无法连接模型");
@@ -99,7 +114,7 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy);
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

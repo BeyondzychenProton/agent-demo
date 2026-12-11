@@ -19,7 +19,7 @@ export interface ProjectionStatus {
 }
 export interface Submission {
   uiSubmission?: SubmissionSpec;
-  uiVersion?: string; uiChannel?: string;
+  uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
   selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
   commandId?: string; turnId?: string; error?: string;

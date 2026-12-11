@@ -14,7 +14,7 @@ export async function submitMessage(threadId: string, message: string, options: 
   try {
     const response = await apiFetch(`/api/sessions/${encodeURIComponent(threadId)}/turns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill, ui_version: command.uiVersion, ui_channel: command.uiChannel, ui_submission: command.uiSubmission }),
+      body: JSON.stringify({ request_id: command.requestId, message: command.text, selected_skill: command.selectedSkill, ui_version: command.uiVersion, html_ui_version: command.htmlUiVersion, ui_channel: command.uiChannel, ui_submission: command.uiSubmission }),
       signal: AbortSignal.timeout(15000),
     });
     if (response.status === 400 || response.status === 409) {
