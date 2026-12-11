@@ -1,0 +1,7 @@
+io/agentscope/core/model/GenerateOptions.java:639 public Builder maxTokens(Integer maxTokens) {
+io/agentscope/core/model/GenerateOptions.java:647 * <p>This is an alternative to {@link #maxTokens(Integer)} for OpenAI-compatible APIs that
+io/agentscope/core/model/GenerateOptions.java:655 public Builder maxCompletionTokens(Integer maxCompletionTokens) {
+io/agentscope/core/session/SessionRecorder.java:195 if (type.equals("model/chunk") && data.get("chunk") instanceof ChatResponse chunk)
+io/agentscope/core/session/SessionRecorder.java:605 append("request/prepared", payload);
+io/agentscope/core/session/SessionModels.java:93 "model/chunk",
+io/agentscope/core/session/SessionModels.java:107 id -> end(recorder, id, "cancelled", last.get(), null));

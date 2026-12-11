@@ -1,0 +1,9 @@
+{
+  "browser": "158.0.8127.108",
+  "loopReadyBeforeExecution": true,
+  "hostClickableDuringInfiniteLoop": true,
+  "hostClickHandlerResult": "clicked",
+  "responsiveDuringInfiniteLoop": true,
+  "watchdog": "external Playwright browser.close; not a runtime mitigation",
+  "date": "2026-12-11T00:50:55.433Z"
+}

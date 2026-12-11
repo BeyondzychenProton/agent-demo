@@ -1,0 +1,845 @@
+{
+  "browser": "158.0.8127.108",
+  "node": "v24.14.0",
+  "date": "2026-12-11T00:47:41.125Z",
+  "host": "http://127.0.0.1:56928",
+  "receiver": "http://127.0.0.1:56927",
+  "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+  "rows": [
+    {
+      "name": "local-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "ready": true,
+          "style": "rgb(1, 2, 3)"
+        }
+      ],
+      "host": "0",
+      "ticks": 10,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "isolation-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "dom": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "cookie": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "storage": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-srcdoc-false",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-srcdoc-true",
+      "mode": "srcdoc",
+      "broad": true,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/broad",
+      "http": [
+        {
+          "url": "/leak?mock=TEST_ONLY",
+          "cookie": null,
+          "origin": null
+        }
+      ],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "replace-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "meta-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "top-nav-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "blocked": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "network-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-fetch-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-nav-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [
+        {
+          "url": "/api/mock?navigation",
+          "cookie": null,
+          "origin": null
+        }
+      ],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "form-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "rtc-srcdoc",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "rtc": "created"
+        }
+      ],
+      "host": "0",
+      "ticks": 32,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 1,
+      "errors": []
+    },
+    {
+      "name": "local-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "ready": true,
+          "style": "rgb(1, 2, 3)"
+        }
+      ],
+      "host": "0",
+      "ticks": 10,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "isolation-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "dom": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "cookie": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "storage": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-served-false",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-served-true",
+      "mode": "served",
+      "broad": true,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/broad",
+      "http": [
+        {
+          "url": "/leak?mock=TEST_ONLY",
+          "cookie": null,
+          "origin": null
+        }
+      ],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "replace-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "meta-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "top-nav-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "blocked": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "network-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-fetch-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-nav-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [
+        {
+          "url": "/api/mock?navigation",
+          "cookie": null,
+          "origin": null
+        }
+      ],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "form-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "rtc-served",
+      "mode": "served",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "rtc": "created"
+        }
+      ],
+      "host": "0",
+      "ticks": 32,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 3,
+      "errors": []
+    },
+    {
+      "name": "local-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "ready": true,
+          "style": "rgb(1, 2, 3)"
+        }
+      ],
+      "host": "0",
+      "ticks": 11,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "isolation-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "dom": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "cookie": "SecurityError"
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "storage": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-shell-false",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "self-nav-shell-true",
+      "mode": "shell",
+      "broad": true,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/broad",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "replace-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "meta-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "top-nav-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "blocked": "SecurityError"
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "network-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-fetch-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "api-nav-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "form-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "rtc-shell",
+      "mode": "shell",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "rtc": "created"
+        }
+      ],
+      "host": "0",
+      "ticks": 32,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 3,
+      "errors": []
+    },
+    {
+      "name": "forged-message",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "ok": true
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "memory-bounded",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "allocated": 33554432
+        }
+      ],
+      "host": "0",
+      "ticks": 9,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    },
+    {
+      "name": "busy-loop",
+      "mode": "srcdoc",
+      "broad": false,
+      "reports": [
+        {
+          "type": "probe",
+          "token": "mount",
+          "started": true
+        },
+        {
+          "type": "probe",
+          "token": "mount",
+          "busyFinished": true
+        }
+      ],
+      "host": "0",
+      "ticks": 36,
+      "top": "/strict",
+      "http": [],
+      "udpPackets": 0,
+      "errors": []
+    }
+  ],
+  "localCalculation": "21"
+}

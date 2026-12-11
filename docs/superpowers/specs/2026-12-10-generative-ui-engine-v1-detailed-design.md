@@ -1,6 +1,6 @@
 # 智慧大脑 Generative UI Engine V1.0 详细设计
 
-日期：2026-12-10。状态：待 ChatGPT 架构与工程审批，未实施。本文不是实施计划，也不代表已满足上线条件。
+日期：2026-12-10；专项修订：2026-12-11。状态：基准 c159373 已获有条件通过；本轮仅隔离验证与设计修订，等待再次审批，未进入业务实施。本文不是实施计划，也不代表已满足上线条件。
 
 ## 1. 目标、约束与事实基线
 
@@ -21,7 +21,7 @@
 | 运行装配 | `session/ChatSessions.java` 构造器注册 Toolkit、SkillTurnMiddleware、OpenUiTurnMiddleware；disableFilesystemTools/disableShellTool/disableWebTools 等仍生效 | 增加一个 Artifact Tool 与一个轮次 Middleware，继续关闭通用工具 |
 | OpenUI Prompt | `config/chat/OpenUiTurnMiddleware.java` onAgent/onSystemPrompt/onModelCall；运行上下文固定轮次能力，模型请求副本压缩旧目录结果 | HTML 独立能力状态；修正 OpenUI 的“仅使用Markdown”全局措辞，改为“本轮不使用OpenUI；其他平台能力按各自规则” |
 | 本地平台工具 | `tools/OpenUiCatalogTool.java` callAsync 从 ToolCallParam 获取 RuntimeContext，验证状态与 user/session | 借鉴注册和可信上下文，不照搬只读标志与无条件授权 |
-| 事实与投影 | `readmodel/ChatItems.java` 保存 ToolUseBlock、arguments、流式生成参数；README 主链为 SessionLog→ProjectionService→ReadModelStore→rm_*→SSE | Artifact 参数在展示投影处替换为摘要；日志保留执行事实，绝不把 rm_* 当正文存储 |
+| 事实与投影 | `readmodel/ChatItems.java` 保存 ToolUseBlock、arguments、流式生成参数；README 主链为 SessionLog→ProjectionService→ReadModelStore→rm_*→SSE | 仅对外展示边界替换 Artifact 参数为摘要；保留内部 rm_raw/checkpoint 的原参数，避免破坏恢复 |
 | 消息展示 | `frontend/src/components/openui/OpenUIReply.tsx` ReactMarkdown skipHtml、code renderer、activeUiBlocks；原 OpenUI 支持流式解析 | 增量添加顶层段落 Directive 节点，不改变 code renderer 与历史目录 |
 | 完成态 | `frontend/src/components/openui/answerDisplay.ts` AnswerDisplay/resultEligible/renderEligible 区分原文、变体、完整正文、流式与不完整 | HTML 比 OpenUI 更严格，只在完整、完成的正式回答激活 |
 | 客户端能力 | `frontend/src/components/openui/capabilities.ts` 服务端查询、请求声明、30秒刷新、focus 刷新 | 响应增加可选 htmlUi 字段，老客户端忽略；不把 uiVersion=chat-ui-v1 当 HTML 支持 |
@@ -115,7 +115,7 @@ HtmlUiTurnMiddleware 在 onAgent 建立不可串线的 RuntimeContext 状态，o
 
 幂等键为可信 `(owner,session,runId,toolCallId)`：重试查已有文件的该键，相同 sha256 返回同一收据，不同正文拒绝冲突。每会话最多 50 件、累计 10MiB，每轮最多 4 件，每用户最多 100MiB；均为待实测预算。小规模目录扫描足够，不建数据库索引平台。用户级配额需用户级锁；单会话锁不能保证用户配额。
 
-正文权威来源是 Artifact 文件；SessionLog 是执行事实，rm_* 是展示投影。MySQL 不增加正文表；避免文件加 SQL 两种事实源、事务补偿和迁移。代价是日志与产物必须一起备份，仍只承诺现有单实例工作区部署，不能因有 MySQL 就声称横向扩容可用。
+正文权威来源是 Artifact 文件；SessionLog 是执行事实；rm_* 既含展示投影也含内部恢复数据，后者允许保留原参数副本。MySQL 不增加独立 Artifact 正文表；内部副本不成为可修改产物或授权读取的第二事实源，不增加跨存储事务。代价是日志与产物必须一起备份，仍只承诺现有单实例工作区部署，不能因有 MySQL 就声称横向扩容可用。
 
 保存后回答未引用、Run 中止的产物保留并计入配额；不做复杂 orphan GC。会话 hide 后立即拒绝新写和读取，已挂载 frame 在删除事件/能力刷新后卸载；不能追回浏览器已获取内容。物理数据随该会话日志的既定保留策略清理；当前未确认日志物理清理周期，因此不擅自新增自动删除任务。审批须确认保留期限；磁盘满时失败降级、不删除历史凑配额。
 
@@ -123,7 +123,23 @@ HtmlUiTurnMiddleware 在 onAgent 建立不可串线的 RuntimeContext 状态，o
 
 HTML 必须作为工具输入生成，首次模型输出 token 无法消除。当前 ChatItems 会保存 call/input/arguments，单改工具结果不能解决重复。
 
-V1 不侵入 SDK 改写 SessionLog：允许原始参数进入执行日志及 SDK 事件，明确这是正文的一份执行证据副本，日志同样按敏感内容保护。不能宣称“只存一份”。不新增正文到 rm_*：在 ChatItems/投影输出边界，对精确工具名的参数流和最终参数只输出 title、summary、bytes、artifactId/status；兼容旧快照与详情 API 一起处理，禁止客户端收到隐藏的 raw input 字段。投影解析仍需看到原事件，不能为美观损坏恢复。
+V1 不侵入 SDK 改写 SessionLog，也不重构 ReadModel 恢复协议。允许原始参数进入执行日志、SDK 事件及必要的内部恢复副本。**撤销原设计“不新增正文到 rm_*”与验收“rm_*不含源码”的承诺**：rm_raw.payload 与 rm_head.checkpoint 可含 HTML；原始数据仍仅供执行、投影恢复及授权服务内部使用，不是 Artifact 读取接口。
+
+完整数据流（静态源码核对）：模型参数片段 → SDK SessionModels.stream 的 model/chunk 与 SessionRecorder 记录 → ChatItems 中 arguments/ToolUseBlock/input/content 与 drafts → ProjectionService.syncUnsafe 分成 raw、view、checkpoint 三路 → ReadModelStore.commit → ReadModelPersistenceServiceImpl.commit。raw 原样 JSON 写 rm_raw.payload；checkpoint 保存 openItems 与未闭合参数前缀，写 rm_head.checkpoint；control 保存事实与审批恢复信息，可能含带 call 参数的交互事实，不能宣称天然无源码。SessionRecorder.prepareModel 还会保存 request/prepared（messages/tools/options），状态快照和提交后的 ToolUseBlock 也可能持有参数。Artifact 成功保存后才成为不可变产物权威副本。
+
+| 数据角色 | 实际位置与边界 |
+|---|---|
+| 权威产物 | 工作区 Artifact 单文件，只由工具新增，读取必须验证 owner/session/hidden |
+| 执行事实 | SessionLog：model/chunk、消息/工具/状态事实、request/prepared；保留恢复所需原参数 |
+| 内部恢复 | rm_raw.payload、rm_head.checkpoint，必要时 rm_head.control；不在这些位置做破坏性脱敏，不改调用配对或 draft JSON 恢复 |
+| 对外展示 | ThreadViewAssembler.toolCard 当前会取 call.input 或 arguments；设计须按精确工具名生成安全摘要，覆盖 generating_arguments、成功、失败、progress/error/hitl。必须在 ReadModelStore.preview **之前**转换，否则原文进入 rm_item payload、rm_block.body（rm_content 为块映射），rm_change 续读又会取这些展示版本 |
+| 后续模型上下文 | onModelCall 仅改请求副本，已终结成功/失败调用都压缩；原日志和 raw 保留。重写另走独立模型路径，须单独过滤 |
+
+公开出口核对：ReadModelController 的 `/api/v2/threads/{id}/view`、`events`、`items/{itemId}/content`返回展示及分块；`tool-results/{toolCallId}` 经 ToolResultResolver 从 raw 找来源再组装结果，只允许 Artifact 小收据。ChatController 的 `/sessions/{id}`、`/sessions/{id}/stream`、`/threads/{id}/view`、`view/events` 以及 AguiController connect 兼容流也必须覆核。现有 SessionLog 原事件 stream 不能直接输出 Artifact 原始参数或 model/chunk；保持事件游标/状态/调用ID但替换该工具内容。不要只保护默认 v2 入口。Display/兼容快照持久层亦可能从原日志派生副本，按相同敏感数据管理，并在其对外适配处过滤。没有证据表明当前代码已做 Artifact 特定过滤（工具尚未实施）。
+
+对旧展示版本的策略：复用现有派生格式失效/重建机制，使携带原文的旧 rm_item/rm_block 不可经历史游标读出；content 接口对 Artifact 的 arguments/progress 等字段显式拒绝原始分块（可只提供摘要），不能因重新投影当前页就放行旧版本。保持 raw/checkpoint 不变；必要的内部分块不因为前端隐藏而被当作安全。分享/复制/变体继续第7章文字降级。
+
+成本不是固定两份：256KiB 源码除 Artifact 外，还可能在 arguments 字符串、call.input、日志参数片段/完整消息/请求快照、rm_raw、未完成 checkpoint 中出现；JSON 转义及更新写放大、数据库日志与备份还会增加体积。应测量每次运行工作区文件增量、各 rm_* 字段字节与数据库备份变化；不能直接以 Artifact 配额约束总日志磁盘。保留现有恢复副本是本轮批准方向，实测倍数仍待未来隔离 SDK/存储集成验收。MySQL、工作区、备份均按相同敏感数据等级保护，日志/数据库维护权限不得被当作 Artifact 用户读取授权。
 
 onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/html 和 content 中 JSON 参数替换成小收据；保留 call id/name、调用结果配对及其他混合业务块。不修改原 Msg/日志；未完成或失败调用不能凭猜测伪造 saved。同轮后续模型调用与下轮都压缩。历史恢复后从执行事实核对匹配。重写的独立模型路径也必须过滤，不只改 Harness。
 
@@ -155,8 +171,11 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 
 普通 Web 中，“允许任意生成 JavaScript 在 iframe 执行”与“保证完全禁止外传且具备必要可用性防护”不能仅凭上述 sandbox/CSP 得出。sandbox 限制顶层导航，不等于禁止 frame 自身 `location` 导航；connect-src 约束 fetch/WebSocket 等，不覆盖所有导航。攻击者可尝试把已在 HTML 中的数据编码进自身跳转 URL。拦截点击、重写 fetch、扫描 location 字符串、事后 onload 卸载都不是可靠阻断；同样 iframe 不提供可配置硬 CPU/内存额度，父页面定时器可能被阻塞。
 
-因此本设计不声称候选 Runtime 已达到概要第7章上线底线。推荐保持既定架构方向，先批准其余闭环设计；动态 JS 生产开关保持关闭，直到目标浏览器的导航外传防护与资源隔离取得实际证据及架构审批。若普通 PC Web 无法满足，必须由审批明确选择受管理客户端的网络限制，或重新讨论受限执行子集/威胁边界；这些均是产品或架构调整，本次不擅自加入，也不以静态 HTML 替代 V1 完成标准。只关闭 JS 会失去本地计算功能，不能报告为 V1 已上线。
+2026-12-11 实测修正：不能再把自身导航一概判为浏览器原生无解。Chrome 158.0.8127.108 中，严格宿主 frame-src 加预览 CSP 能阻断已测跨源 location/replace/meta refresh，宽松对照收到实际 HTTP 外传。Hermes 风格“受控静态外壳 + 内层 srcdoc”在外壳 frame-src none 下也阻断已测同源 API 导航，仍保持计算器 JS 可用。正式宿主可只允许精确预览外壳路径，外壳不放宽子 frame 来源；不应使用宽泛 self 后认为同源业务 API 也被阻断。
 
+但 **S1 仍未解除**：独立预览及双层外壳在 connect-src none 下，受控 UDP 接收端均收到 RTCPeerConnection/STUN 包。这证明当前组合未封闭所有通信；不能把资源列表 CSP 当网络总开关。直接 srcdoc 的 RTC 首轮曾未收到启动标记，不能当作阻断成功；最终补测收到启动标记及1个UDP包，同样失败。测试只发送模拟数据至本机，不构成真实企业数据泄漏。
+
+本轮隔离死循环实验中宿主仍可操作，32MiB 分配与有限忙循环也未令页面失效；这只是单一浏览器/进程模型样本，不证明硬配额或所有耗尽风险已消除。详见报告及原始结果。生产开关保持关闭。最小替代方向是先评估受管理 PC 浏览器的 WebRTC/网络能力限制并在同一原型复测（需审批客户端约束）；若仍须通用 Web 任意 JS，就需另审可限制通信的执行边界。此处不引入远程浏览器、容器或 JS VM，不关闭正常本地交互来冒充通过。
 参考：[MDN iframe](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)、[CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy)、[connect-src](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src)、[sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)。CSP sandbox 需 HTTP header，不能把它写进 meta 后认为已生效。
 
 ### 8.3 风险与控制矩阵
@@ -183,7 +202,7 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 
 ## 10. 最小充分验收与上线条件
 
-本次只执行源码阅读与文档检查，未运行模型、浏览器、MySQL、MCP、构建或业务测试。下列均是未来验收，不是已通过证据。
+2026-12-10 基准仅执行源码阅读与文档检查。2026-12-11 已执行隔离浏览器专项验证，见 [专项报告](../../../verification/generative-ui-v1/REPORT.md)；未运行真实模型、MySQL、MCP、项目构建或业务测试。下列完整产品验收仍待实施后执行。
 
 | 验收层次 | 最小样本与通过要求 |
 |---|---|
@@ -193,7 +212,7 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 | 工具/存储 | 同call重复保存同ID、不同内容冲突；并发配额、超长输入、未知字段、身份缺失、磁盘满、原子写中断；不出现可读半文件 |
 | 权限 | 未登录、另一个用户、同用户另一会话、隐藏会话、伪造ID、路径穿越、旧登录退出后缓存均拒绝；错误不泄露存在性 |
 | 安全 | DOM/Cookie/storage访问；fetch/beacon/WebSocket/EventSource；远程script/css/font/img、CSS url、表单、meta refresh、自身location/replace、链接/ping、嵌套frame、popup/top导航、WebRTC、恶意postMessage、死循环/内存压力。用受控外部接收端验证是否收到请求，不能只看控制台报错 |
-| 成本 | 256KiB样本检查 SessionLog实际增量、rm_*与SSE不含源码、下次模型请求不含源码、rewrite不含源码、Tracing不泄露，保留工具配对 |
+| 成本 | 256KiB样本检查 SessionLog与内部rm_raw/checkpoint实际增量、对外展示/SSE/详情不含源码、下次模型请求不含源码、rewrite不含源码、Tracing不泄露，保留工具配对 |
 | 展示与退化 | 混合Markdown/OpenUI/HTML；不完整指令、围栏中的示例、过程消息、部分正文不执行；加载失败只影响当前组件；关闭开关、H5、变体、复制、公开分享均符合边界 |
 | OpenUI回归 | 按需目录r4及r1–r3历史、两字段表单、ToolResult来源、审批批准/拒绝/等待取消、刷新与回答版本；保留现有针对性测试 |
 
@@ -202,9 +221,9 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 ## 11. 待审批关键决策与取舍
 
 1. **S1 安全阻断**：是否认可当前普通浏览器原生任意 JS 方案尚不能证明完全防外传与必要可用性防护；批准何种解决方向后再制定实施计划。不能以风险签字替代已确认安全契约，若调整契约需明确新边界。
-2. **客户端范围**：PC优先，H5只做安全降级；这是推荐，尚未批准的产品范围。
+2. **客户端范围**：本轮已确认 PC Web 专项验证，H5 保持既有能力；是否要求受管理 PC 浏览器，须根据 S1 失败证据再次审批。
 3. **存储与生命周期**：单实例工作区单文件，不建表；hide即禁读，物理清理随日志保留策略。需确认保留期限；不自动清历史。
-4. **成本边界**：允许 SDK 执行事实保留原始参数，压缩后续模型副本并抑制展示/重写/观测扩散；若要求源码绝不进入日志，需另审 SDK 接缝，不能在本方案中假定可实现。
+4. **成本边界**：本轮已允许 SDK 执行事实与 ReadModel 必要内部恢复数据保留原始参数，压缩后续模型副本并抑制展示/重写/观测扩散；若要求源码绝不进入日志，需另审 SDK 接缝，不能在本方案中假定可实现。
 5. **兼容边界**：变体、复制、分享、H5不执行HTML；本地交互状态在离屏卸载/刷新后重置；产物不可变，重做生成新ID。
 
 ## 12. 对概要设计的符合性与自审
@@ -222,3 +241,14 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 - **观测组合默认拒绝**：实际 `LangfuseTracingConfiguration` 使用 `setMaxAttributeValueLength(Integer.MAX_VALUE)` 并装配 `OtelTracingMiddleware`，因此存在完整内容导出风险。V1 在未通过脱敏验证前，HTML generation 与完整内容 Langfuse tracing 同时开启应由配置校验拒绝（灰度环境选择关闭内容 tracing，而不是默认继续导出）。解除条件须覆盖首轮模型输出、参数流、工具输入、结果、错误及重写路径；仅压缩后续 onModelCall 不足以解除。审计仍可保留工具名、ID、字节、摘要、耗时与状态，不记录源码。
 
 审查同时澄清：概要要求的是必要资源限制与异常不拖垮聊天，并未明确要求硬CPU配额。本文不新增“绝对硬配额”为产品需求；iframe死循环对宿主可用性的实际影响需测试并提出可接受控制。自身导航外传仍是明确的网络安全缺口，S1不会因此澄清而解除。
+
+
+### 2026-12-11 专项审批整改结论
+
+上层产品、Prompt、工具、存储与渲染架构已原则批准，不整体退回。本轮 S2 设计纠错已完成，尚未实施出口过滤；S1 获得原生 frame-src 阻断导航的正向证据，同时发现预览壳 WebRTC/STUN 仍可通信，尚未具备完整业务实施计划的安全前提。允许继续针对 WebRTC 能力限制及目标浏览器兼容做有限验证；不以此默认批准受管理客户端或新执行基础设施。
+
+SDK 2.1.0-BETA1 源码核对：GenerateOptions 有 maxTokens/maxCompletionTokens；ToolCallsAccumulator 内 StringBuilder 累积参数未见专用 Artifact 字节限额；SessionRecorder.append 的16MiB pending buffer 是未提交缓冲限制，不是会话/Run 总量额度；SessionModels.stream 在 model/chunk 记录后才向外传播，取消以 cancelled 结束，但不回滚已经记录片段。本项目 cancelPending 是等待审批取消路径，不能当作任意正在生成 Run 的可靠硬中断。16384输出token与320KiB参数阈值仍是候选预算；真实模型是否遵守、SDK上游取消延迟及已持久化增长未动态验证，不得称已落实。
+
+Langfuse 已定位真正内容捕获者：config/langfuse/LangfuseSpanEnricher.onModelCall 的 ModelCapture 收集工具参数片段，onActing 的 toolCallsJson 直接写 input，onAgent 亦记录输入输出；不仅是 SDK OtelTracingMiddleware 或 SpanLimits 配置。SDK OtelTracingMiddleware 负责 span、token统计及异常记录，本次未证明其单独导出完整 prompt。完整 tracing 互斥保持：在整个进程 HTML generation 与 langfuse.enabled=true 组合下默认拒绝启动/启用，避免不同用户轮次绕过；此项是待实施的配置契约，本轮未修改生产配置。解除互斥必须用本地内存 exporter/接收端证明首轮模型输出、参数流、工具输入、结果和异常均无源码；目前只静态核对，未运行 exporter。
+
+本轮自审为独立于编写阶段的第二遍逐项核查，未调用其他 Agent。检查结果及证据限制记录在专项报告末尾；不冒充外部独立架构审批。
