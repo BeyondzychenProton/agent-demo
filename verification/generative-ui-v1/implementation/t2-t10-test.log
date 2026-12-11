@@ -1,0 +1,80 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.beyondzy:ag-ui >-------------------------
+[INFO] Building ��׿���� �� ���������ָ���С�ջ� 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ag-ui ---
+[INFO] Copying 37 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ag-ui ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ ag-ui ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ag-ui ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 87 source files with javac [debug release 21] to target\test-classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[30,35] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[39,33] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ ag-ui ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.beyondzy.demo.service.chat.HtmlArtifactServiceTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (D:\code environment\apache-maven-3.9.14\res\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[WARNING] Tests run: 8, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 23.27 s -- in com.beyondzy.demo.service.chat.HtmlArtifactServiceTest
+[INFO] Running com.beyondzy.demo.service.chat.HtmlArtifactStorageCostTest
+09:35:46.428 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:35:46.443 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:35:46.453 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:35:46.454 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:35:46.454 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:35:46.454 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:35:46.488 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- Workspace directory does not exist: C:\Users\shanH\AppData\Local\Temp\junit-9182852902419223496\small. Please create it and add AGENTS.md.
+09:35:46.501 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:35:46.503 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-9182852902419223496\small, filesystem=ShellAwareOverlay, subagents=false]
+09:35:48.162 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:35:48.164 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:35:48.164 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:35:48.164 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:35:48.164 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:35:48.164 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:35:48.165 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- Workspace directory does not exist: C:\Users\shanH\AppData\Local\Temp\junit-9182852902419223496\near-limit-escaped. Please create it and add AGENTS.md.
+09:35:48.166 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:35:48.166 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-9182852902419223496\near-limit-escaped, filesystem=ShellAwareOverlay, subagents=false]
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 4.010 s -- in com.beyondzy.demo.service.chat.HtmlArtifactStorageCostTest
+[INFO] Running com.beyondzy.demo.web.chat.HtmlArtifactControllerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.118 s -- in com.beyondzy.demo.web.chat.HtmlArtifactControllerTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[WARNING] Tests run: 11, Failures: 0, Errors: 0, Skipped: 1
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  49.091 s
+[INFO] Finished at: 2026-12-11T09:35:49+08:00
+[INFO] ------------------------------------------------------------------------
