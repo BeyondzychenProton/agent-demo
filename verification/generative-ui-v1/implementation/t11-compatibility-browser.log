@@ -1,0 +1,101 @@
+
+> agentscope-copilotkit-frontend@2.1.0-BETA1 test:e2e
+> playwright test tests/e2e/readmodel.spec.ts tests/e2e/chat-share.spec.ts tests/e2e/user-message-actions.spec.ts
+
+[WebServer] (node:30384) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:22216) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:39:06 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 1 tests\e2e\chat-share.spec.ts:3:1 › 一键分享复制当前快照，无弹窗，重试幂等且匿名链接可查看 (13.6s)
+[WebServer] 09:39:16 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  x  2 tests\e2e\readmodel.spec.ts:4:1 › 历史窗口、长正文及诊断面板只使用同一展示流 (32.3s)
+(node:30476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:39:50 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 3 tests\e2e\readmodel.spec.ts:48:1 › 窄屏可发送且会话切换后旧响应不能覆盖新会话 (2.6s)
+[WebServer] 09:39:52 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  x  4 tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 (33.1s)
+(node:14792) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:40:26 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 5 tests\e2e\user-message-actions.spec.ts:3:1 › 用户消息悬停显示复制，复制完整文本 (1.7s)
+
+
+  1) tests\e2e\readmodel.spec.ts:4:1 › 历史窗口、长正文及诊断面板只使用同一展示流 ───────────────────────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: '展开正文' })
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('button', { name: '展开正文' }) with timeout 30000ms
+      - waiting for getByRole('button', { name: '展开正文' })
+
+
+       9 |   await page.addInitScript(() => sessionStorage.setItem("session-chat.active-thread", "long-history"));
+      10 |   await page.goto("/");
+    > 11 |   await expect(page.getByRole("button", { name: "展开正文", exact: false })).toBeVisible({ timeout: 30000 });
+         |                                                                          ^
+      12 |   const articles = page.getByLabel("会话消息").locator("article");
+      13 |   expect(await articles.count()).toBeLessThan(30);
+      14 |   await page.getByRole("button", { name: "展开正文", exact: false }).click();
+        at D:\qwenWork\agentscope-learn-demo\frontend\tests\e2e\readmodel.spec.ts:11:74
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\readmodel-历史窗口、长正文及诊断面板只使用同一展示流\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\readmodel-历史窗口、长正文及诊断面板只使用同一展示流\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\readmodel-历史窗口、长正文及诊断面板只使用同一展示流\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\readmodel-历史窗口、长正文及诊断面板只使用同一展示流\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 ───────────────────────────────────────────
+
+    Error: expect(locator).toBeVisible() failed
+
+    Locator: getByRole('region', { name: '审批', exact: true }).getByRole('button', { name: '拒绝', exact: true })
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+      - Expect "toBeVisible" getByRole('region', { name: '审批', exact: true }).getByRole('button', { name: '拒绝', exact: true }) with timeout 30000ms
+      - waiting for getByRole('region', { name: '审批', exact: true }).getByRole('button', { name: '拒绝', exact: true })
+
+
+      71 |   await expect(bar).toBeVisible({ timeout: 30000 });
+      72 |   const reject = bar.getByRole("button", { name: "拒绝", exact: true });
+    > 73 |   await expect(reject).toBeVisible({ timeout: 30000 });
+         |                        ^
+      74 |   await reject.click();
+      75 |   await expect(bar).toBeHidden({ timeout: 30000 });
+      76 |   await expect(page.getByLabel("会话消息").getByText("完成。", { exact: false })).toBeVisible({ timeout: 30000 });
+        at D:\qwenWork\agentscope-learn-demo\frontend\tests\e2e\readmodel.spec.ts:73:24
+
+    Error: apiRequestContext._wrapApiCall: ENOENT: no such file or directory, copyfile 'D:\qwenWork\agentscope-learn-demo\frontend\test-results\.playwright-artifacts-1\traces\3d816b250519c7125397-86ed039d21c37b42389f-recording3.network' -> 'D:\qwenWork\agentscope-learn-demo\frontend\test-results\.playwright-artifacts-1\traces\3d816b250519c7125397-86ed039d21c37b42389f-recording3-pwnetcopy-1.network'
+
+    Error: browserContext._wrapApiCall: ENOENT: no such file or directory, open 'D:\qwenWork\agentscope-learn-demo\frontend\test-results\.playwright-artifacts-1\traces\3d816b250519c7125397-86ed039d21c37b42389f-recording2.trace'
+
+    Error: ENOENT: no such file or directory, open 'D:\qwenWork\agentscope-learn-demo\frontend\test-results\.playwright-artifacts-1\4a60d6e2f24b1ccc9378899d5f326226.zip'
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\readmodel-新会话发送和审批答复跟随增量更新\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    tests\e2e\readmodel.spec.ts:4:1 › 历史窗口、长正文及诊断面板只使用同一展示流 ────────────────────────────────────────
+    tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 ────────────────────────────────────────────
+  3 passed (1.7m)

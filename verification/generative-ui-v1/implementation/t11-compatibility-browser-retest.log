@@ -1,0 +1,72 @@
+
+> agentscope-copilotkit-frontend@2.1.0-BETA1 test:e2e
+> playwright test tests/e2e/readmodel.spec.ts tests/e2e/chat-share.spec.ts tests/e2e/user-message-actions.spec.ts --output=test-results/compat-v1
+
+[WebServer] (node:25132) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:25792) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:46:22 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 1 tests\e2e\chat-share.spec.ts:3:1 › 一键分享复制当前快照，无弹窗，重试幂等且匿名链接可查看 (14.4s)
+[WebServer] 09:46:33 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+[WebServer] 09:46:34 [vite] (client) [Unhandled error] Error: ResizeObserver loop completed with undelivered notifications.
+[WebServer]  > ../../../@vite/client:535:50
+[WebServer] 
+  ok 2 tests\e2e\readmodel.spec.ts:4:1 › 历史窗口、长正文及诊断面板只使用同一展示流 (2.3s)
+[WebServer] 09:46:35 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 3 tests\e2e\readmodel.spec.ts:48:1 › 窄屏可发送且会话切换后旧响应不能覆盖新会话 (1.3s)
+[WebServer] 09:46:37 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  x  4 tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 (32.3s)
+(node:8420) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:47:12 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 5 tests\e2e\user-message-actions.spec.ts:3:1 › 用户消息悬停显示复制，复制完整文本 (1.9s)
+
+
+  1) tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 ───────────────────────────────────────────
+
+    Error: expect(locator).toBeHidden() failed
+
+    Locator:  getByRole('region', { name: '审批', exact: true })
+    Expected: hidden
+    Received: visible
+    Timeout:  30000ms
+
+    Call log:
+      - Expect "toBeHidden" getByRole('region', { name: '审批', exact: true }) with timeout 30000ms
+      - waiting for getByRole('region', { name: '审批', exact: true })
+        6 × locator resolved to <section tabindex="-1" aria-label="审批" aria-busy="true" data-state="working" class="chat-approval">…</section>
+          - unexpected value "visible"
+        57 × locator resolved to <section tabindex="-1" aria-label="审批" aria-busy="false" class="chat-approval" data-state="finished">…</section>
+           - unexpected value "visible"
+
+
+      73 |   await expect(reject).toBeVisible({ timeout: 30000 });
+      74 |   await reject.click();
+    > 75 |   await expect(bar).toBeHidden({ timeout: 30000 });
+         |                     ^
+      76 |   await expect(page.getByLabel("会话消息").getByText("完成。", { exact: false })).toBeVisible({ timeout: 30000 });
+      77 | });
+      78 |
+        at D:\qwenWork\agentscope-learn-demo\frontend\tests\e2e\readmodel.spec.ts:75:21
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\compat-v1\readmodel-新会话发送和审批答复跟随增量更新\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\compat-v1\readmodel-新会话发送和审批答复跟随增量更新\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\compat-v1\readmodel-新会话发送和审批答复跟随增量更新\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\compat-v1\readmodel-新会话发送和审批答复跟随增量更新\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 ────────────────────────────────────────────
+  4 passed (1.1m)

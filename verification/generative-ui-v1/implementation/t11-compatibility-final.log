@@ -1,0 +1,26 @@
+
+> agentscope-copilotkit-frontend@2.1.0-BETA1 test:e2e
+> playwright test tests/e2e/readmodel.spec.ts tests/e2e/chat-share.spec.ts tests/e2e/user-message-actions.spec.ts --output=test-results/compat-final
+
+[WebServer] (node:36476) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 5 tests using 1 worker
+
+(node:1968) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 13:41:25 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 1 tests\e2e\chat-share.spec.ts:3:1 › 一键分享复制当前快照，无弹窗，重试幂等且匿名链接可查看 (16.9s)
+[WebServer] 13:41:36 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+[WebServer] 13:41:36 [vite] (client) [Unhandled error] Error: ResizeObserver loop completed with undelivered notifications.
+[WebServer]  > ../../../@vite/client:535:50
+[WebServer] 
+  ok 2 tests\e2e\readmodel.spec.ts:4:1 › 历史窗口、长正文及诊断面板只使用同一展示流 (2.2s)
+[WebServer] 13:41:38 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 3 tests\e2e\readmodel.spec.ts:48:1 › 窄屏可发送且会话切换后旧响应不能覆盖新会话 (1.3s)
+[WebServer] 13:41:39 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 4 tests\e2e\readmodel.spec.ts:63:1 › 新会话发送和审批答复跟随增量更新 (4.6s)
+[WebServer] 13:41:44 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 5 tests\e2e\user-message-actions.spec.ts:3:1 › 用户消息悬停显示复制，复制完整文本 (1.3s)
+
+  5 passed (46.1s)

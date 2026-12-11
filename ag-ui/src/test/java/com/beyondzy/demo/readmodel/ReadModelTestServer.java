@@ -157,6 +157,10 @@ public final class ReadModelTestServer {
                 var message = Msg.builder().id(id).role(MsgRole.ASSISTANT).content(TextBlock.builder().text(text).build()).build();
                 events.add(new SessionEvent(1, UUID.randomUUID().toString(), ++seq, System.currentTimeMillis(),
                         "message/assistant", "fixture", "turn-" + i, true, ReadModelStore.json(Map.of("message", message))));
+                // 历史最终回答必须有明确的输出事实，run/end不能把过程消息升级为最终回答。
+                events.add(new SessionEvent(1, UUID.randomUUID().toString(), ++seq, System.currentTimeMillis(),
+                        "turn/output", "fixture", "turn-" + i, true,
+                        ReadModelStore.json(Map.of("message", message, "status", "completed"))));
                 events.add(new SessionEvent(1, UUID.randomUUID().toString(), ++seq, System.currentTimeMillis(),
                         "run/end", "fixture", "turn-" + i, true, "{\"status\":\"completed\"}"));
                 // 以多个提交模拟真实日志链，避免只有一个大批次的样本掩盖链遍历成本。
