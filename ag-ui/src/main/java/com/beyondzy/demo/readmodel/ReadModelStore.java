@@ -86,7 +86,7 @@ public final class ReadModelStore implements AutoCloseable {
     /** 未解决审批独立于历史窗口，较早的请求不会因为只加载尾页而消失。 */
     public synchronized List<ViewItem> pending(String thread, long after, int limit) {
         return persistence.pending(thread, after, limit).stream()
-                .map(payload -> decode(payload, ViewItem.class)).toList();
+                .map(payload -> safe(decode(payload, ViewItem.class))).toList();
     }
 
     public synchronized int pendingCount(String thread) {
@@ -147,7 +147,7 @@ public final class ReadModelStore implements AutoCloseable {
     /** 截断发生在写入指令组装时；读页不会先加载整条大消息再截取。 */
     @SuppressWarnings("unchecked")
     private PreviewResult preview(String id, long order, long version, Object value, boolean write) {
-        Map<String, Object> fields = new LinkedHashMap<>(decode(json(value), Map.class));
+        Map<String, Object> fields = new LinkedHashMap<>((Map<String, Object>) new HtmlArtifactExposure().copy(value));
         for (String label : List.of("displayTitle", "name")) {
             if (fields.get(label) instanceof String text && text.codePointCount(0, text.length()) > 256)
                 fields.put(label, prefix(text, 256) + "…");
@@ -194,7 +194,7 @@ public final class ReadModelStore implements AutoCloseable {
             int nextSize = payload.getBytes(StandardCharsets.UTF_8).length;
             // 给状态回执及待答摘要预留预算，完整HTTP响应继续保持有界。
             if (items.size() == limit || bytes + nextSize > 192 * 1024) { more = true; break; }
-            items.add(decode(payload, ViewItem.class)); bytes += nextSize;
+            items.add(safe(decode(payload, ViewItem.class))); bytes += nextSize;
         }
         String next = more ? token(new Cursor(thread, cursor.generation(), cursor.revision(),
                 items.get(items.size() - 1).orderKey(), cursor.expires())) : null;
@@ -216,12 +216,23 @@ public final class ReadModelStore implements AutoCloseable {
         for (ReadModelChangeRowBean row : persistence.findChangesAfter(thread, cursor.revision(), 50)) {
             long revision = row.getRevision();
             result.add(new Change(eventCursor(thread, state.generation(), revision), revision,
-                    decode(row.getPayload(), ViewItem.class)));
+                    safe(decode(row.getPayload(), ViewItem.class))));
         }
         return result;
     }
 
+    private static ViewItem safe(ViewItem item) {
+        String name = Objects.toString(item.item().get("name"), "");
+        if (!HtmlArtifactExposure.internal(name) && !("tool-card".equals(item.item().get("kind")) && HtmlArtifactExposure.unknown(name))) return item;
+        @SuppressWarnings("unchecked") var fields = (Map<String, Object>) new HtmlArtifactExposure().copy(item.item());
+        return new ViewItem(item.itemId(), item.orderKey(), item.contentVersion(), fields, Map.of());
+    }
+
     public synchronized Content content(String thread, String id, long version, String field, int after) {
+        var source = raw(thread, id);
+        if (source != null && source.call() != null && (HtmlArtifactExposure.internal(source.call().getName()) || HtmlArtifactExposure.unknown(source.call().getName())))
+            throw new Gone("可视化工具仅提供展示摘要");
+        if (source == null && id.startsWith("tool:")) throw new Gone("工具身份暂不可核对");
         if (version < 1 || after < 0) throw new IllegalArgumentException("非法内容位置");
         var blocks = new ArrayList<String>(); String encoding = "text"; boolean more = false; int bytes = 256;
         for (ReadModelContentBlockBean row : persistence.findContentBlocks(thread, id, version, field, after, 17)) {

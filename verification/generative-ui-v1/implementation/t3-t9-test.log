@@ -1,0 +1,375 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.beyondzy:ag-ui >-------------------------
+[INFO] Building ��׿���� �� ���������ָ���С�ջ� 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ag-ui ---
+[INFO] Copying 37 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ag-ui ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 316 source files with javac [debug release 21] to target\classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/service/skill/impl/SkillImportServiceImpl.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/service/skill/impl/SkillImportServiceImpl.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/readmodel/ChatItems.java: D:\qwenWork\agentscope-learn-demo\ag-ui\src\main\java\com\beyondzy\demo\readmodel\ChatItems.javaʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/readmodel/ChatItems.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ ag-ui ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ag-ui ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 85 source files with javac [debug release 21] to target\test-classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[30,35] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[39,33] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ ag-ui ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.beyondzy.demo.agui.ToolProjectionTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.422 s -- in com.beyondzy.demo.agui.ToolProjectionTest
+[INFO] Running com.beyondzy.demo.readmodel.HtmlArtifactExposureTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.017 s -- in com.beyondzy.demo.readmodel.HtmlArtifactExposureTest
+[INFO] Running com.beyondzy.demo.readmodel.HtmlArtifactRecoveryTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.580 s -- in com.beyondzy.demo.readmodel.HtmlArtifactRecoveryTest
+[INFO] Running com.beyondzy.demo.readmodel.IncrementalProjectionTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.161 s -- in com.beyondzy.demo.readmodel.IncrementalProjectionTest
+[INFO] Running com.beyondzy.demo.readmodel.ProjectionServiceTest
+[ERROR] Tests run: 4, Failures: 0, Errors: 3, Skipped: 0, Time elapsed: 1.760 s <<< FAILURE! -- in com.beyondzy.demo.readmodel.ProjectionServiceTest
+[ERROR] com.beyondzy.demo.readmodel.ProjectionServiceTest.ͶӰ�ύʧ�ܻع�ȫ����Ŀ�����Բ�������־ -- Time elapsed: 0.050 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.readmodel.ProjectionServiceTest.ͶӰ�ύʧ�ܻع�ȫ����Ŀ�����Բ�������־(ProjectionServiceTest.java:87)
+
+[ERROR] com.beyondzy.demo.readmodel.ProjectionServiceTest.�ݸ����䶨��Ϣ��Ϊͬһ������ɿ���һ�� -- Time elapsed: 0.020 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.readmodel.ProjectionServiceTest.�ݸ����䶨��Ϣ��Ϊͬһ������ɿ���һ��(ProjectionServiceTest.java:62)
+
+[ERROR] com.beyondzy.demo.readmodel.ProjectionServiceTest.������Ϣ�ؿ���ֻ׷�����������Ҿ�ҳ����ԭ�� -- Time elapsed: 0.018 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.readmodel.ProjectionServiceTest.������Ϣ�ؿ���ֻ׷�����������Ҿ�ҳ����ԭ��(ProjectionServiceTest.java:43)
+
+[INFO] Running com.beyondzy.demo.readmodel.ReadModelStoreTest
+[ERROR] Tests run: 4, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 6.183 s <<< FAILURE! -- in com.beyondzy.demo.readmodel.ReadModelStoreTest
+[ERROR] com.beyondzy.demo.readmodel.ReadModelStoreTest.������������鰴���ȡ�����������н� -- Time elapsed: 2.909 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+	at com.beyondzy.demo.readmodel.ReadModelStore.preview(ReadModelStore.java:174)
+	at com.beyondzy.demo.readmodel.ReadModelStore.commit(ReadModelStore.java:122)
+	at com.beyondzy.demo.readmodel.ReadModelStoreTest.put(ReadModelStoreTest.java:21)
+	at com.beyondzy.demo.readmodel.ReadModelStoreTest.������������鰴���ȡ�����������н�(ReadModelStoreTest.java:46)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.readmodel.CommitBatch$BlockWrite
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 4 more
+
+[ERROR] com.beyondzy.demo.readmodel.ReadModelStoreTest.openui��ʵͶӰ�߽�������ҵ������ -- Time elapsed: 0.509 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+	at com.beyondzy.demo.readmodel.ReadModelStore.preview(ReadModelStore.java:174)
+	at com.beyondzy.demo.readmodel.ReadModelStore.commit(ReadModelStore.java:122)
+	at com.beyondzy.demo.readmodel.ReadModelStoreTest.openui��ʵͶӰ�߽�������ҵ������(ReadModelStoreTest.java:88)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.readmodel.CommitBatch$BlockWrite
+	... 3 more
+
+[INFO] Running com.beyondzy.demo.readmodel.ToolResultResolverTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+WARNING: A Java agent has been loaded dynamically (D:\code environment\apache-maven-3.9.14\res\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[ERROR] Tests run: 3, Failures: 1, Errors: 2, Skipped: 0, Time elapsed: 7.551 s <<< FAILURE! -- in com.beyondzy.demo.readmodel.ToolResultResolverTest
+[ERROR] com.beyondzy.demo.readmodel.ToolResultResolverTest.readsFullRawResultOutsidePreviewAndDoesNotConvertBusinessFailureToSuccess -- Time elapsed: 0.514 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+	at com.beyondzy.demo.readmodel.ReadModelStore.preview(ReadModelStore.java:174)
+	at com.beyondzy.demo.readmodel.ReadModelStore.commit(ReadModelStore.java:122)
+	at com.beyondzy.demo.readmodel.ToolResultResolverTest.put(ToolResultResolverTest.java:33)
+	at com.beyondzy.demo.readmodel.ToolResultResolverTest.readsFullRawResultOutsidePreviewAndDoesNotConvertBusinessFailureToSuccess(ToolResultResolverTest.java:40)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.readmodel.CommitBatch$BlockWrite
+	... 4 more
+
+[ERROR] com.beyondzy.demo.readmodel.ToolResultResolverTest.rejectsOtherTurnsLaterToolsAndNonFinalAnswers -- Time elapsed: 0.660 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: Unexpected exception type thrown, expected: <com.beyondzy.demo.readmodel.ReadModelStore.Gone> but was: <java.lang.NoClassDefFoundError>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:158)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:68)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3223)
+	at com.beyondzy.demo.readmodel.ToolResultResolverTest.rejectsOtherTurnsLaterToolsAndNonFinalAnswers(ToolResultResolverTest.java:52)
+Caused by: java.lang.NoClassDefFoundError: com/beyondzy/demo/readmodel/ToolResultResolver
+	at com.beyondzy.demo.readmodel.ToolResultResolverTest.lambda$rejectsOtherTurnsLaterToolsAndNonFinalAnswers$3(ToolResultResolverTest.java:52)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:54)
+	... 3 more
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.readmodel.ToolResultResolver
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 5 more
+
+[ERROR] com.beyondzy.demo.readmodel.ToolResultResolverTest.controllerChecksLoggedInOwnershipBeforeReadingProjection -- Time elapsed: 6.343 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/session/HitlService
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:61)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:222)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:137)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:132)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:129)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:125)
+	at com.beyondzy.demo.readmodel.ToolResultResolverTest.controllerChecksLoggedInOwnershipBeforeReadingProjection(ToolResultResolverTest.java:61)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.session.HitlService
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 8 more
+
+[INFO] Running com.beyondzy.demo.session.ChatShareTest
+[ERROR] Tests run: 3, Failures: 0, Errors: 3, Skipped: 0, Time elapsed: 2.434 s <<< FAILURE! -- in com.beyondzy.demo.session.ChatShareTest
+[ERROR] com.beyondzy.demo.session.ChatShareTest.freezesWhitelistedContentRotatesAndRevokesLinksWithoutGrantingSessionAccess -- Time elapsed: 1.182 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/session/HitlService
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:61)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:222)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:137)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:132)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:129)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:125)
+	at com.beyondzy.demo.session.ChatShareTest.freezesWhitelistedContentRotatesAndRevokesLinksWithoutGrantingSessionAccess(ChatShareTest.java:37)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.session.HitlService
+	... 8 more
+
+[ERROR] com.beyondzy.demo.session.ChatShareTest.shareKeepsSummaryButDoesNotExposeActiveUiSource -- Time elapsed: 0.929 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/session/HitlService
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:61)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:222)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:137)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:132)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:129)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:125)
+	at com.beyondzy.demo.session.ChatShareTest.shareKeepsSummaryButDoesNotExposeActiveUiSource(ChatShareTest.java:22)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.session.HitlService
+	... 8 more
+
+[ERROR] com.beyondzy.demo.session.ChatShareTest.javaAndBrowserUseTheSameTopLevelFenceFixtures -- Time elapsed: 0.267 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/service/chat/impl/OpenUiMarkdown
+	at com.beyondzy.demo.session.ChatShareTest.javaAndBrowserUseTheSameTopLevelFenceFixtures(ChatShareTest.java:83)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.service.chat.impl.OpenUiMarkdown
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 1 more
+
+[INFO] Running com.beyondzy.demo.session.HtmlArtifactBoundaryTest
+[ERROR] Tests run: 2, Failures: 0, Errors: 2, Skipped: 0, Time elapsed: 0.547 s <<< FAILURE! -- in com.beyondzy.demo.session.HtmlArtifactBoundaryTest
+[ERROR] com.beyondzy.demo.session.HtmlArtifactBoundaryTest.�������������ת�ɶ�ժҪ��̬ʾ������ -- Time elapsed: 0.032 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/service/chat/impl/HtmlArtifactMarkdown
+	at com.beyondzy.demo.session.HtmlArtifactBoundaryTest.�������������ת�ɶ�ժҪ��̬ʾ������(HtmlArtifactBoundaryTest.java:28)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.service.chat.impl.HtmlArtifactMarkdown
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 1 more
+
+[ERROR] com.beyondzy.demo.session.HtmlArtifactBoundaryTest.�¾ɷ������վ�û�в����� -- Time elapsed: 0.504 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/session/HitlService
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:61)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:222)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:137)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:132)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:129)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessionsWithDirectory(ChatTestDatabase.java:125)
+	at com.beyondzy.demo.session.HtmlArtifactBoundaryTest.�¾ɷ������վ�û�в�����(HtmlArtifactBoundaryTest.java:34)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.session.HitlService
+	... 8 more
+
+[INFO] Running com.beyondzy.demo.session.SessionReadIsolationTest
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 0.040 s <<< FAILURE! -- in com.beyondzy.demo.session.SessionReadIsolationTest
+[ERROR] com.beyondzy.demo.session.SessionReadIsolationTest.readsDoNotLoadSkillsOrClaimOwnershipAndEachRunRefreshesSkills -- Time elapsed: 0.031 s <<< ERROR!
+java.lang.NoClassDefFoundError: com/beyondzy/demo/service/skill/SkillVisibilityService
+	at com.beyondzy.demo.session.SessionReadIsolationTest.readsDoNotLoadSkillsOrClaimOwnershipAndEachRunRefreshesSkills(SessionReadIsolationTest.java:26)
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.service.skill.SkillVisibilityService
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 1 more
+
+[INFO] Running com.beyondzy.demo.session.SharedPageSecurityTest
+09:33:30.657 [main] WARN org.springframework.context.annotation.AnnotationConfigApplicationContext -- Exception encountered during context initialization - cancelling refresh attempt: org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [com.beyondzy.demo.session.SharedPageSecurityTest$Config]: Failed to introspect Class [com.beyondzy.demo.config.security.SecurityConfiguration] from ClassLoader [jdk.internal.loader.ClassLoaders$AppClassLoader@6bc7c054]
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 2.031 s <<< FAILURE! -- in com.beyondzy.demo.session.SharedPageSecurityTest
+[ERROR] com.beyondzy.demo.session.SharedPageSecurityTest.onlyHtmlGetBypassesLoginIncludingExpiredCookies -- Time elapsed: 1.998 s <<< ERROR!
+org.springframework.beans.factory.BeanDefinitionStoreException: Failed to process import candidates for configuration class [com.beyondzy.demo.session.SharedPageSecurityTest$Config]: Failed to introspect Class [com.beyondzy.demo.config.security.SecurityConfiguration] from ClassLoader [jdk.internal.loader.ClassLoaders$AppClassLoader@6bc7c054]
+	at org.springframework.context.annotation.ConfigurationClassParser.processImports(ConfigurationClassParser.java:644)
+	at org.springframework.context.annotation.ConfigurationClassParser.doProcessConfigurationClass(ConfigurationClassParser.java:362)
+	at org.springframework.context.annotation.ConfigurationClassParser.processConfigurationClass(ConfigurationClassParser.java:283)
+	at org.springframework.context.annotation.ConfigurationClassParser.parse(ConfigurationClassParser.java:206)
+	at org.springframework.context.annotation.ConfigurationClassParser.parse(ConfigurationClassParser.java:174)
+	at org.springframework.context.annotation.ConfigurationClassPostProcessor.processConfigBeanDefinitions(ConfigurationClassPostProcessor.java:452)
+	at org.springframework.context.annotation.ConfigurationClassPostProcessor.postProcessBeanDefinitionRegistry(ConfigurationClassPostProcessor.java:316)
+	at org.springframework.context.support.PostProcessorRegistrationDelegate.invokeBeanDefinitionRegistryPostProcessors(PostProcessorRegistrationDelegate.java:349)
+	at org.springframework.context.support.PostProcessorRegistrationDelegate.invokeBeanFactoryPostProcessors(PostProcessorRegistrationDelegate.java:118)
+	at org.springframework.context.support.AbstractApplicationContext.invokeBeanFactoryPostProcessors(AbstractApplicationContext.java:795)
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:603)
+	at org.springframework.context.annotation.AnnotationConfigApplicationContext.<init>(AnnotationConfigApplicationContext.java:92)
+	at com.beyondzy.demo.session.SharedPageSecurityTest.onlyHtmlGetBypassesLoginIncludingExpiredCookies(SharedPageSecurityTest.java:24)
+Caused by: java.lang.IllegalStateException: Failed to introspect Class [com.beyondzy.demo.config.security.SecurityConfiguration] from ClassLoader [jdk.internal.loader.ClassLoaders$AppClassLoader@6bc7c054]
+	at org.springframework.util.ReflectionUtils.getDeclaredMethods(ReflectionUtils.java:483)
+	at org.springframework.util.ReflectionUtils.doWithLocalMethods(ReflectionUtils.java:320)
+	at org.springframework.core.type.StandardAnnotationMetadata.getAnnotatedMethods(StandardAnnotationMetadata.java:148)
+	at org.springframework.context.annotation.ConfigurationClassParser.retrieveBeanMethodMetadata(ConfigurationClassParser.java:459)
+	at org.springframework.context.annotation.ConfigurationClassParser.doProcessConfigurationClass(ConfigurationClassParser.java:377)
+	at org.springframework.context.annotation.ConfigurationClassParser.processConfigurationClass(ConfigurationClassParser.java:283)
+	at org.springframework.context.annotation.ConfigurationClassParser.processImports(ConfigurationClassParser.java:634)
+	... 12 more
+Caused by: java.lang.NoClassDefFoundError: com/beyondzy/demo/handler/admin/SessionTokenAuthenticationManager
+	at java.base/java.lang.Class.getDeclaredMethods0(Native Method)
+	at java.base/java.lang.Class.privateGetDeclaredMethods(Class.java:3580)
+	at java.base/java.lang.Class.getDeclaredMethods(Class.java:2678)
+	at org.springframework.util.ReflectionUtils.getDeclaredMethods(ReflectionUtils.java:465)
+	... 18 more
+Caused by: java.lang.ClassNotFoundException: com.beyondzy.demo.handler.admin.SessionTokenAuthenticationManager
+	at java.base/jdk.internal.loader.BuiltinClassLoader.loadClass(BuiltinClassLoader.java:641)
+	at java.base/jdk.internal.loader.ClassLoaders$AppClassLoader.loadClass(ClassLoaders.java:188)
+	at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:526)
+	... 22 more
+
+[INFO] Running com.beyondzy.demo.web.agui.AguiQueuedRunTest
+[ERROR] Tests run: 5, Failures: 0, Errors: 5, Skipped: 0, Time elapsed: 2.777 s <<< FAILURE! -- in com.beyondzy.demo.web.agui.AguiQueuedRunTest
+[ERROR] com.beyondzy.demo.web.agui.AguiQueuedRunTest.����������������յ�һ�λظ��ͽ���֡ -- Time elapsed: 0.017 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.agui.AguiQueuedRunTest.����������������յ�һ�λظ��ͽ���֡(AguiQueuedRunTest.java:99)
+
+[ERROR] com.beyondzy.demo.web.agui.AguiQueuedRunTest.�ؽ����������Կ�������δ���������� -- Time elapsed: 0.023 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.agui.AguiQueuedRunTest.�ؽ����������Կ�������δ����������(AguiQueuedRunTest.java:80)
+
+[ERROR] com.beyondzy.demo.web.agui.AguiQueuedRunTest.�ŶӺ��������յ��ظ����������� -- Time elapsed: 0.020 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.agui.AguiQueuedRunTest.�ŶӺ��������յ��ظ�����������(AguiQueuedRunTest.java:59)
+
+[ERROR] com.beyondzy.demo.web.agui.AguiQueuedRunTest.�����ѽ��յ�ִ����δ����ҲӦ���ؿ�ʼ֡ -- Time elapsed: 0.027 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.agui.AguiQueuedRunTest.�����ѽ��յ�ִ����δ����ҲӦ���ؿ�ʼ֡(AguiQueuedRunTest.java:36)
+
+[ERROR] com.beyondzy.demo.web.agui.AguiQueuedRunTest.������ύ��ڿɹ���������������׼��Ļظ� -- Time elapsed: 0.055 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.agui.AguiQueuedRunTest.������ύ��ڿɹ���������������׼��Ļظ�(AguiQueuedRunTest.java:125)
+
+[INFO] Running com.beyondzy.demo.web.chat.HtmlArtifactExitTest
+[ERROR] Tests run: 1, Failures: 0, Errors: 1, Skipped: 0, Time elapsed: 0.351 s <<< FAILURE! -- in com.beyondzy.demo.web.chat.HtmlArtifactExitTest
+[ERROR] com.beyondzy.demo.web.chat.HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ�� -- Time elapsed: 0.347 s <<< ERROR!
+java.lang.NullPointerException
+	at java.base/java.util.Objects.requireNonNull(Objects.java:233)
+	at com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl.<init>(HtmlArtifactServiceImpl.java:35)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:225)
+	at com.beyondzy.demo.session.ChatSessions.<init>(ChatSessions.java:212)
+	at com.beyondzy.demo.support.ChatTestDatabase.sessions(ChatTestDatabase.java:121)
+	at com.beyondzy.demo.web.chat.HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ��(HtmlArtifactExitTest.java:22)
+
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   ToolResultResolverTest.rejectsOtherTurnsLaterToolsAndNonFinalAnswers:52 Unexpected exception type thrown, expected: <com.beyondzy.demo.readmodel.ReadModelStore.Gone> but was: <java.lang.NoClassDefFoundError>
+[ERROR] Errors: 
+[ERROR]   ProjectionServiceTest.ͶӰ�ύʧ�ܻع�ȫ����Ŀ�����Բ�������־:87 ? NullPointer
+[ERROR]   ProjectionServiceTest.�ݸ����䶨��Ϣ��Ϊͬһ������ɿ���һ��:62 ? NullPointer
+[ERROR]   ProjectionServiceTest.������Ϣ�ؿ���ֻ׷�����������Ҿ�ҳ����ԭ��:43 ? NullPointer
+[ERROR]   ReadModelStoreTest.openui��ʵͶӰ�߽�������ҵ������:88 ? NoClassDefFound com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+[ERROR]   ReadModelStoreTest.������������鰴���ȡ�����������н�:46->put:21 ? NoClassDefFound com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+[ERROR]   ToolResultResolverTest.controllerChecksLoggedInOwnershipBeforeReadingProjection:61 ? NoClassDefFound com/beyondzy/demo/session/HitlService
+[ERROR]   ToolResultResolverTest.readsFullRawResultOutsidePreviewAndDoesNotConvertBusinessFailureToSuccess:40->put:33 ? NoClassDefFound com/beyondzy/demo/readmodel/CommitBatch$BlockWrite
+[ERROR]   ChatShareTest.freezesWhitelistedContentRotatesAndRevokesLinksWithoutGrantingSessionAccess:37 ? NoClassDefFound com/beyondzy/demo/session/HitlService
+[ERROR]   ChatShareTest.javaAndBrowserUseTheSameTopLevelFenceFixtures:83 NoClassDefFound com/beyondzy/demo/service/chat/impl/OpenUiMarkdown
+[ERROR]   ChatShareTest.shareKeepsSummaryButDoesNotExposeActiveUiSource:22 ? NoClassDefFound com/beyondzy/demo/session/HitlService
+[ERROR]   HtmlArtifactBoundaryTest.�������������ת�ɶ�ժҪ��̬ʾ������:28 NoClassDefFound com/beyondzy/demo/service/chat/impl/HtmlArtifactMarkdown
+[ERROR]   HtmlArtifactBoundaryTest.�¾ɷ������վ�û�в�����:34 ? NoClassDefFound com/beyondzy/demo/session/HitlService
+[ERROR]   SessionReadIsolationTest.readsDoNotLoadSkillsOrClaimOwnershipAndEachRunRefreshesSkills:26 NoClassDefFound com/beyondzy/demo/service/skill/SkillVisibilityService
+[ERROR]   SharedPageSecurityTest.onlyHtmlGetBypassesLoginIncludingExpiredCookies:24 ? BeanDefinitionStore Failed to process import candidates for configuration class [com.beyondzy.demo.session.SharedPageSecurityTest$Config]: Failed to introspect Class [com.beyondzy.demo.config.security.SecurityConfiguration] from ClassLoader [jdk.internal.loader.ClassLoaders$AppClassLoader@6bc7c054]
+[ERROR]   AguiQueuedRunTest.�����ѽ��յ�ִ����δ����ҲӦ���ؿ�ʼ֡:36 ? NullPointer
+[ERROR]   AguiQueuedRunTest.�ŶӺ��������յ��ظ�����������:59 ? NullPointer
+[ERROR]   AguiQueuedRunTest.������ύ��ڿɹ���������������׼��Ļظ�:125 ? NullPointer
+[ERROR]   AguiQueuedRunTest.����������������յ�һ�λظ��ͽ���֡:99 ? NullPointer
+[ERROR]   AguiQueuedRunTest.�ؽ����������Կ�������δ����������:80 ? NullPointer
+[ERROR]   HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ��:22 ? NullPointer
+[INFO] 
+[ERROR] Tests run: 31, Failures: 1, Errors: 20, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  01:27 min
+[INFO] Finished at: 2026-12-11T09:33:34+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.4:test (default-test) on project ag-ui: There are test failures.
+[ERROR] 
+[ERROR] See D:\qwenWork\agentscope-learn-demo\ag-ui\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException

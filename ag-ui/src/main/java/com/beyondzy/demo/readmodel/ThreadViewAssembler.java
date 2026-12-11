@@ -81,12 +81,13 @@ public final class ThreadViewAssembler {
                 && !item.arguments().isBlank()) {
             arguments = ContentValues.parseJson(item.arguments());
         }
-        Map<String, Object> argumentMap = ContentValues.asMap(arguments);
+        Map<String, Object> argumentMap = (HtmlArtifactExposure.internal(name) || HtmlArtifactExposure.unknown(name)) ? Map.of() : ContentValues.asMap(arguments);
 
         String resultText = ContentValues.resultText(item.result());
         Object result = ContentValues.parseJson(resultText);
-        boolean internal = OpenUiCatalogExposure.internal(name);
-        if (internal) { arguments = Map.of(); result = OpenUiCatalogExposure.summary(result); resultText = ReadModelStore.json(result); }
+        boolean artifact = HtmlArtifactExposure.internal(name) || HtmlArtifactExposure.unknown(name);
+        boolean internal = OpenUiCatalogExposure.internal(name) || artifact;
+        if (internal) { arguments = Map.of(); result = artifact ? HtmlArtifactExposure.summary(result) : OpenUiCatalogExposure.summary(result); resultText = ReadModelStore.json(result); }
         String status = ContentValues.cardStatus(item.status());
 
         // 这里只建立执行事实中的基础占位，不开放按钮；HitlService 再合并 Inbox 接收状态。
@@ -135,7 +136,7 @@ public final class ThreadViewAssembler {
             try {
                 ToolUseBlock call = Payloads.toolUse(callValue);
                 toolCallId = call.getId();
-                payload = call.getInput();
+                payload = HtmlArtifactExposure.internal(call.getName()) ? Map.of() : call.getInput();
                 askPrompt = string(data.get("kind")) + "：" + call.getName();
             } catch (RuntimeException ignored) {
                 // 无法还原调用参数时保留 requestId 级待答提示

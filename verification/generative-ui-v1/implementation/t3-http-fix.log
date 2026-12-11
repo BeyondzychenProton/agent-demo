@@ -1,0 +1,103 @@
+[INFO] Scanning for projects...
+[INFO] 
+[INFO] -------------------------< com.beyondzy:ag-ui >-------------------------
+[INFO] Building ��׿���� �� ���������ָ���С�ջ� 1.0-SNAPSHOT
+[INFO]   from pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.4.0:resources (default-resources) @ ag-ui ---
+[INFO] Copying 37 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ ag-ui ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 316 source files with javac [debug release 21] to target\classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/service/skill/impl/SkillImportServiceImpl.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/service/skill/impl/SkillImportServiceImpl.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/readmodel/ChatItems.java: D:\qwenWork\agentscope-learn-demo\ag-ui\src\main\java\com\beyondzy\demo\readmodel\ChatItems.javaʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/main/java/com/beyondzy/demo/readmodel/ChatItems.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- resources:3.4.0:testResources (default-testResources) @ ag-ui ---
+[INFO] Copying 1 resource from src\test\resources to target\test-classes
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ ag-ui ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 87 source files with javac [debug release 21] to target\test-classes
+[INFO] ��������·���з�����һ�����������������������
+  ��ע������δ�����а�� javac ���ܻ������ע������
+  �������ٰ�����ָ����һ���������� (-processor)��
+  ��ָ��������·�� (--processor-path, --processor-module-path)��
+  ����ʽ��������ע���� (-proc:only, -proc:full)��
+  ��ʹ�� -Xlint:-options ���ش���Ϣ��
+  ��ʹ�� -proc:none ������ע������
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[30,35] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[WARNING] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/HistoryBenchmark.java:[39,33] com.beyondzy.demo.readmodel.ProjectionService �е� ProjectionService(java.util.function.Function<java.lang.String,io.agentscope.core.session.SessionLog>,java.nio.file.Path) �ѹ�ʱ, �ұ��Ϊ��ɾ��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: ĳЩ�����ļ�ʹ�û򸲸����ѹ�ʱ�� API��
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/support/ChatTestDatabase.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:deprecation ���±��롣
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: ĳЩ�����ļ�ʹ����δ�����򲻰�ȫ�Ĳ�����
+[INFO] /D:/qwenWork/agentscope-learn-demo/ag-ui/src/test/java/com/beyondzy/demo/readmodel/OpenUiEvaluationProjection.java: �й���ϸ��Ϣ, ��ʹ�� -Xlint:unchecked ���±��롣
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ ag-ui ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.beyondzy.demo.web.chat.HtmlArtifactExitTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (D:\code environment\apache-maven-3.9.14\res\net\bytebuddy\byte-buddy-agent\1.17.8\byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+09:40:48.837 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'get_current_time' in group 'ungrouped'
+09:40:48.855 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'request_user_choice' in group 'ungrouped'
+09:40:48.886 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'write_note' in group 'ungrouped'
+09:40:48.907 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'load_ui_catalog' in group 'ungrouped'
+09:40:48.924 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'save_html_artifact' in group 'ungrouped'
+09:40:48.925 [main] INFO com.beyondzy.demo.session.ChatSessions -- ���� MCP �����ѹ��� [write_note]
+09:40:48.993 [main] WARN io.agentscope.harness.agent.workspace.WorkspaceManager -- AGENTS.md not found in workspace: C:\Users\shanH\AppData\Local\Temp\junit-4475171458891978450. AGENTS.md defines persona and local conventions for the agent.
+09:40:49.006 [main] INFO io.agentscope.core.tool.Toolkit -- Registered tool 'wait_async_results' in group 'ungrouped'
+09:40:49.007 [main] INFO io.agentscope.harness.agent.HarnessAgent -- HarnessAgent 'Session Chat' built [workspace=C:\Users\shanH\AppData\Local\Temp\junit-4475171458891978450, filesystem=ShellAwareOverlay, subagents=false]
+09:40:49.977 [main] INFO org.hibernate.validator.internal.util.Version -- HV000001: Hibernate Validator 9.0.1.Final
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 4.002 s <<< FAILURE! -- in com.beyondzy.demo.web.chat.HtmlArtifactExitTest
+[ERROR] com.beyondzy.demo.web.chat.HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ�� -- Time elapsed: 3.981 s <<< FAILURE!
+org.opentest4j.AssertionFailedError: /api/sessions/thread: {"sessionId":"thread","cursor":"thread:2","messages":[],"items":[{"id":"tool:turn:call","kind":"tool","role":"tool","turnId":"turn","runId":"run","seq":1,"startedAt":1,"endedAt":0,"status":"generating_arguments","content":[{"type":"tool_use","id":"call","name":null,"input":{},"content":"{}","metadata":{},"state":"pending"}],"progress":[],"call":{"type":"tool_use","id":"call","name":null,"input":{},"content":"{}","metadata":{},"state":"pending"},"result":null,"arguments":"HTTP_HTML_SOURCE_UNIQUE_61dfHTTP_HTML_SOURCE_UNIQUE_61df","purpose":null,"completion":null,"uiSubmission":null,"completedAnswer":false}],"turns":[],"pending":[],"checkpointSeq":0,"activeRun":null,"hasInteractions":false} ==> expected: <false> but was: <true>
+	at org.junit.jupiter.api.AssertionFailureBuilder.build(AssertionFailureBuilder.java:158)
+	at org.junit.jupiter.api.AssertionFailureBuilder.buildAndThrow(AssertionFailureBuilder.java:139)
+	at org.junit.jupiter.api.AssertFalse.failNotFalse(AssertFalse.java:69)
+	at org.junit.jupiter.api.AssertFalse.assertFalse(AssertFalse.java:41)
+	at org.junit.jupiter.api.Assertions.assertFalse(Assertions.java:255)
+	at com.beyondzy.demo.web.chat.HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ��(HtmlArtifactExitTest.java:37)
+
+[INFO] 
+[INFO] Results:
+[INFO] 
+[ERROR] Failures: 
+[ERROR]   HtmlArtifactExitTest.���պ����Ӳ�����;���������ⷢԴ��:37 /api/sessions/thread: {"sessionId":"thread","cursor":"thread:2","messages":[],"items":[{"id":"tool:turn:call","kind":"tool","role":"tool","turnId":"turn","runId":"run","seq":1,"startedAt":1,"endedAt":0,"status":"generating_arguments","content":[{"type":"tool_use","id":"call","name":null,"input":{},"content":"{}","metadata":{},"state":"pending"}],"progress":[],"call":{"type":"tool_use","id":"call","name":null,"input":{},"content":"{}","metadata":{},"state":"pending"},"result":null,"arguments":"HTTP_HTML_SOURCE_UNIQUE_61dfHTTP_HTML_SOURCE_UNIQUE_61df","purpose":null,"completion":null,"uiSubmission":null,"completedAnswer":false}],"turns":[],"pending":[],"checkpointSeq":0,"activeRun":null,"hasInteractions":false} ==> expected: <false> but was: <true>
+[INFO] 
+[ERROR] Tests run: 1, Failures: 1, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD FAILURE
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  26.024 s
+[INFO] Finished at: 2026-12-11T09:40:50+08:00
+[INFO] ------------------------------------------------------------------------
+[ERROR] Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.5.4:test (default-test) on project ag-ui: There are test failures.
+[ERROR] 
+[ERROR] See D:\qwenWork\agentscope-learn-demo\ag-ui\target\surefire-reports for the individual test results.
+[ERROR] See dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.
+[ERROR] -> [Help 1]
+[ERROR] 
+[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+[ERROR] 
+[ERROR] For more information about the errors and possible solutions, please read the following articles:
+[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
