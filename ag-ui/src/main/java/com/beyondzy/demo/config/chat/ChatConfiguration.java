@@ -69,6 +69,13 @@ public class ChatConfiguration {
     }
 
     @Bean
+    com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifactService(
+            @Value("${chat.workspace}") String workspace, AgentSessionService sessions, HtmlUiPolicy policy) {
+        return new com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl(Path.of(workspace), sessions,
+                SkillJdbc.SESSION_AGENT, policy::canGenerate, policy::canRender);
+    }
+
+    @Bean
     AbstractJdbcDialect skillDialect(DataSource dataSource) {
         return SkillJdbc.dialect(dataSource);
     }
@@ -97,7 +104,8 @@ public class ChatConfiguration {
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
             LangfuseTracing langfuseTracing,
-            @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy, HtmlUiPolicy htmlUiPolicy) {
+            @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy, HtmlUiPolicy htmlUiPolicy,
+            com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
         if (key.isBlank()) {
             throw new IllegalArgumentException("未配置 chat.api-key，无法连接模型");
@@ -114,7 +122,7 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy, htmlArtifacts);
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

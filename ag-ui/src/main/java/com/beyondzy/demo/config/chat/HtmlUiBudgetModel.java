@@ -15,6 +15,9 @@ public final class HtmlUiBudgetModel implements Model {
     private final AtomicLong received;
     public HtmlUiBudgetModel(Model delegate, AtomicLong received) { this.delegate=delegate; this.received=received; }
     @Override public String getModelName() { return delegate.getModelName(); }
+    @Override public boolean supportsNativeStructuredOutput() { return delegate.supportsNativeStructuredOutput(); }
+    @Override public boolean supportsNativeStructuredOutputWithTools() { return delegate.supportsNativeStructuredOutputWithTools(); }
+    @Override public int getContextWindowSize() { return delegate.getContextWindowSize(); }
     @Override public Flux<ChatResponse> stream(List<Msg> messages,List<ToolSchema> tools,GenerateOptions options) {
         if (options != null && options.getMaxTokens() != null && options.getMaxCompletionTokens() != null)
             return Flux.error(new IllegalStateException("HTML生成预算选项冲突"));

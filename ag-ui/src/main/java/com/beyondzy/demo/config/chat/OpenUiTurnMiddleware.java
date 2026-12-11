@@ -69,8 +69,8 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
             var state = new CatalogState(context.getUserId(), context.getSessionId(), policy, metadata);
             context.put(CatalogState.class, state);
             if (state.onDemand) prompt = state.bootstrap;
-            else if (metadata.containsKey(OpenUiPolicy.POLICY_KEY)) prompt = "本轮仅使用Markdown回答；业务工具和审批保持原规则。";
-            context.put(Instructions.class, new Instructions(policy.generationEnabled() ? prompt : "本轮仅使用Markdown回答；业务工具和审批保持原规则。"));
+            else if (metadata.containsKey(OpenUiPolicy.POLICY_KEY)) prompt = "本轮不使用OpenUI；其他平台能力、业务工具和审批按各自规则。";
+            context.put(Instructions.class, new Instructions(policy.generationEnabled() ? prompt : "本轮不使用OpenUI；其他平台能力、业务工具和审批按各自规则。"));
             return next.apply(input);
         });
     }
@@ -139,7 +139,7 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
             }
             state.observe(kept);
             if (state.failed && state.onDemand) view.add(Msg.builder().role(MsgRole.SYSTEM)
-                    .textContent("本次界面规范不可用，仅使用Markdown；继续遵守原业务权限与审批。").build());
+                    .textContent("本次OpenUI规范不可用；其他平台能力、业务权限与审批按各自规则。").build());
             var tools = input.tools().stream().filter(t -> !OpenUiPolicy.TOOL_NAME.equals(t.getName()) || state.available()).toList();
             return next.apply(new ModelCallInput(List.copyOf(view), tools, input.options(), input.model()));
         });

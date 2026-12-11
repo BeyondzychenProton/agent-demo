@@ -1,6 +1,7 @@
 import { createContext, createElement, useEffect, useState, type ReactNode } from "react";
 import { apiFetch } from "@/auth/api";
 import { clearResultReads } from "./resultReads";
+import { clearArtifactReads } from "../htmlui/artifactReads";
 
 export interface HtmlUiCapabilities { version: string; generationEnabled: boolean; renderEnabled: boolean; policyRevision: string }
 export interface UiCapabilities { htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
@@ -10,7 +11,7 @@ const disabled: UiCapabilities = { generationEnabled: false, generationMode: "in
 export const UiCapabilitiesContext = createContext(disabled);
 let declaration: { uiVersion?: string; uiChannel?: string; htmlUiVersion?: string } = {};
 export function currentUiDeclaration() { return { ...declaration }; }
-export function clearUiCapabilities() { declaration = {}; clearResultReads(); }
+export function clearUiCapabilities() { declaration = {}; clearResultReads(); clearArtifactReads(); }
 export function UiCapabilitiesProvider({ userId, channel, children }: { userId: string; channel: string; children: ReactNode }) {
   const [value, setValue] = useState(disabled);
   useEffect(() => {
@@ -28,6 +29,7 @@ export function UiCapabilitiesProvider({ userId, channel, children }: { userId: 
         const caps = { ...next, renderEnabled: render, interactionEnabled: render && next.interactionEnabled === true, openUrlEnabled: false };
         declaration = { uiVersion: render && next.generationEnabled === true ? next.uiVersion : undefined, uiChannel: channel, htmlUiVersion: next.htmlUi?.generationEnabled === true && next.htmlUi?.renderEnabled === true ? next.htmlUi.version : undefined };
         if (!render) clearResultReads();
+        if (next.htmlUi?.renderEnabled !== true) clearArtifactReads();
         setValue(caps);
       } catch { if (active && seq === request) { setValue(disabled); clearUiCapabilities(); } }
     };

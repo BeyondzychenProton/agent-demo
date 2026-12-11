@@ -219,6 +219,18 @@ public final class ChatSessions implements AutoCloseable {
             AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
             UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
             com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence, agentSessionService,
+                mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy,
+                agentSessionService == null ? null : new com.beyondzy.demo.service.chat.impl.HtmlArtifactServiceImpl(workspace, agentSessionService, AGENT,
+                        htmlUiPolicy::canGenerate, htmlUiPolicy::canRender));
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
+            com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
         this.htmlUiPolicy = htmlUiPolicy;
         this.openUiPolicy = openUiPolicy;
         if (readModelPersistence == null)
@@ -253,6 +265,9 @@ public final class ChatSessions implements AutoCloseable {
         if (toolkit.getToolNames().contains(com.beyondzy.demo.config.chat.OpenUiPolicy.TOOL_NAME))
             throw new IllegalStateException("内部UI目录工具名称与已注册工具冲突");
         toolkit.registerAgentTool(new com.beyondzy.demo.tools.OpenUiCatalogTool());
+        if (toolkit.getToolNames().contains(com.beyondzy.demo.config.chat.HtmlUiPolicy.TOOL_NAME))
+            throw new IllegalStateException("内部HTML工具名称与已注册工具冲突");
+        toolkit.registerAgentTool(new com.beyondzy.demo.tools.HtmlArtifactTool(htmlArtifacts, htmlUiPolicy));
         boolean mcpToolsMounted = !mcpTools.isEmpty();
         if (!servers.isEmpty() && !mcpToolsMounted) {
             logger.warn("MCP 已配置，但没有挂上工具");
@@ -267,6 +282,7 @@ public final class ChatSessions implements AutoCloseable {
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata))
                         .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::uiCatalogFacts))
+                        .middleware(new com.beyondzy.demo.config.chat.HtmlUiTurnMiddleware(htmlUiPolicy, this::turnUiMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
                         .workspace(userLog == null ? workspace.toAbsolutePath() : userLog.root())
