@@ -1,0 +1,52 @@
+{
+  "models": [
+    "deepseek-v4.1-flash-1017"
+  ],
+  "calls": [
+    "load_ui_catalog"
+  ],
+  "prepared": [
+    {
+      "seq": 14,
+      "toolCount": 6,
+      "htmlToolExposed": false,
+      "maxTokens": null,
+      "maxCompletionTokens": null
+    },
+    {
+      "seq": 63,
+      "toolCount": 6,
+      "htmlToolExposed": false,
+      "maxTokens": null,
+      "maxCompletionTokens": null
+    },
+    {
+      "seq": 292,
+      "toolCount": 6,
+      "htmlToolExposed": false,
+      "maxTokens": null,
+      "maxCompletionTokens": null
+    },
+    {
+      "seq": 389,
+      "toolCount": 5,
+      "htmlToolExposed": false,
+      "maxTokens": null,
+      "maxCompletionTokens": null
+    }
+  ],
+  "outputs": [
+    {
+      "status": "completed",
+      "text": "白天天空呈蓝色，是因为太阳光经过大气层时，空气分子对波长较短的蓝光散射得比波长较长的红光更强烈，这种散射称为瑞利散射。被散射的蓝光从四面八方进入我们的眼睛，因此我们看到的天空就呈蓝色。"
+    },
+    {
+      "status": "completed",
+      "text": "这是纯数据展示，不涉及业务系统。我选择“Markdown 表格 + 环比变化 + 简单文字趋势条”的方式，这种方式兼容性最好，也不依赖客户端是否支持图表。\n\n**数据表**\n\n| 月份 | 数值 | 环比变化 |\n|---|---|---|\n| 1月 | 10 | — |\n| 2月 | 15 | +5（+50.0%） |\n| 3月 | 12 | −3（−20.0%） |\n| 4月 | 20 | +8（+66.7%） |\n| 5月 | 25 | +5（+25.0%） |\n| 6月 | 30 | +5（+20.0%） |\n\n**趋势概览（文字条）**\n```\n1月 10  █████\n2月 15  ███████▌\n3月 12  ██████\n4月 20  ██████████\n5月 25  ████████████▌\n6月 30  ███████████████\n```\n\n**主要变化解读**\n- 整体上行：从 1 月的 10 升到 6 月的 30，半年累计增长 200%，即增至原来的 3 倍；除 3 月外，此后每个月都在上升。\n- 唯一回落点在 3 月：由 15 降到 12，下降 20%；这是半年中唯一一次下降，但幅度不大，也没有改变上升趋势。\n- 4 月增幅最大：上涨 66.7%，不仅完全抹平了 3 月的下滑，还创下新的高点，是本段数据的关键转折。\n- 4–6 月进入稳定增长阶段：连续三个月每次增加 5，增速由 66.7% 逐步回落到 20%；绝对增量稳定，但相对增速趋缓，说明增长进入平台化爬升。"
+    },
+    {
+      "status": "completed",
+      "text": "本轮有受支持的本地交互能力，因此我用一个纯本地的计算器组件来展示，不涉及任何业务系统。初始单价为 12.5 元、数量为 8 件，**初始总价 = 12.5 × 8 = 100 元**。\n\n```openui-lang\nroot = Stack([header, priceText, qtyText, totalText, buttons], \"column\", \"m\")\n$price = 12.5\n$qty = 8\nheader = InlineHeader(\"本地预算计算器\", \"纯本地模拟计算，不调用任何业务系统\")\npriceText = TextContent(\"单价（元）：\" + $price)\nqtyText = TextContent(\"数量（件）：\" + $qty)\ntotalText = TextContent(\"总价（元）：\" + Round($price * $qty), \"large-heavy\")\nbuttons = Buttons([Button(\"数量 +1\", Action([@Set($qty, $qty + 1)])), Button(\"数量 -1\", Action([@Set($qty, $qty - 1)])), Button(\"单价 +0.5\", Action([@Set($price, $price + 0.5)])), Button(\"单价 -0.5\", Action([@Set($price, $price - 0.5)])), Button(\"重置\", Action([@Reset($price), @Reset($qty)]))])\n```\n\n如果当前客户端无法渲染上面的组件，可以按同一公式手动计算：**总价 = 单价 × 数量**；初始为 12.5 × 8 = 100 元。每当单价变动 0.5 元，总价则变动 4 元；每当数量变动 1 件，总价则变动 12.5 元。"
+    }
+  ]
+}
