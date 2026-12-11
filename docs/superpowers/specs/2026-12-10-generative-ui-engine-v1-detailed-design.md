@@ -1,6 +1,6 @@
 # 智慧大脑 Generative UI Engine V1.0 详细设计
 
-日期：2026-12-10；专项修订：2026-12-11。状态：基准 c159373 已获有条件通过；本轮仅隔离验证与设计修订，等待再次审批，未进入业务实施。本文不是实施计划，也不代表已满足上线条件。
+日期：2026-12-10；专项修订：2026-12-11。状态：基准 f26e968 第二轮有条件通过，S2正式通过；本轮仅最终安全验证与设计修订，等待最终审批，未进入业务实施。本文不是实施计划，也不代表已满足上线条件。
 
 ## 1. 目标、约束与事实基线
 
@@ -167,15 +167,28 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 
 主题前缀设置 `--foreground/--muted-foreground/--accent/--border/--card`、系统字体、transparent、margin:0、color-scheme。切换主题用带挂载 token 的有限 CSS 消息更新，不重载代码。高度初始280，范围120–1200，宽100%；ResizeObserver 上报，父端必须 `event.source===iframe.contentWindow`、匹配 type/token、有限数值，4px 容差，最多每100ms一次布局更新。只接受 ready/size，拒绝任何 navigate/fetch/send/tool 消息。token 不对 frame 内脚本保密，只用于帧实例关联，不是授权能力。
 
-### 8.2 不能掩盖的架构冲突（审批阻断项 S1）
+### 8.2 S1 最终验证：Connection-Allowlist 与客户端准入
 
-普通 Web 中，“允许任意生成 JavaScript 在 iframe 执行”与“保证完全禁止外传且具备必要可用性防护”不能仅凭上述 sandbox/CSP 得出。sandbox 限制顶层导航，不等于禁止 frame 自身 `location` 导航；connect-src 约束 fetch/WebSocket 等，不覆盖所有导航。攻击者可尝试把已在 HTML 中的数据编码进自身跳转 URL。拦截点击、重写 fetch、扫描 location 字符串、事后 onload 卸载都不是可靠阻断；同样 iframe 不提供可配置硬 CPU/内存额度，父页面定时器可能被阻塞。
+历史依据：f26e968 已验证 sandbox/严格 CSP 的宿主与导航隔离，但双层壳仍可发出 WebRTC/STUN。第二轮审批认可既有架构及 S2；本节仅收敛剩余通信与准入，不要求重做整体设计。原生 iframe 仍没有应用可配置的硬 CPU/内存额度，已批准的预算、可见帧限制与异常处理要求继续有效。
 
-2026-12-11 实测修正：不能再把自身导航一概判为浏览器原生无解。Chrome 158.0.8127.108 中，严格宿主 frame-src 加预览 CSP 能阻断已测跨源 location/replace/meta refresh，宽松对照收到实际 HTTP 外传。Hermes 风格“受控静态外壳 + 内层 srcdoc”在外壳 frame-src none 下也阻断已测同源 API 导航，仍保持计算器 JS 可用。正式宿主可只允许精确预览外壳路径，外壳不放宽子 frame 来源；不应使用宽泛 self 后认为同源业务 API 也被阻断。
+**候选最终网络契约**：受控 Preview 静态外壳的 HTTP 响应头添加以下值，叠加第8.1节 CSP 与双层 `sandbox="allow-scripts"`。只作用于预览文档，不加到宿主聊天页面或 Artifact JSON API；不使用 Report-Only，也不加入 response-origin/CDN 例外。内层 HTML 通过 srcdoc 接收，继承外壳策略，继续无业务桥、无通用文件工具。
 
-但 **S1 仍未解除**：独立预览及双层外壳在 connect-src none 下，受控 UDP 接收端均收到 RTCPeerConnection/STUN 包。这证明当前组合未封闭所有通信；不能把资源列表 CSP 当网络总开关。直接 srcdoc 的 RTC 首轮曾未收到启动标记，不能当作阻断成功；最终补测收到启动标记及1个UDP包，同样失败。测试只发送模拟数据至本机，不构成真实企业数据泄漏。
+```http
+Connection-Allowlist: (); webrtc=block; redirects=block
+```
 
-本轮隔离死循环实验中宿主仍可操作，32MiB 分配与有限忙循环也未令页面失效；这只是单一浏览器/进程模型样本，不证明硬配额或所有耗尽风险已消除。详见报告及原始结果。生产开关保持关闭。最小替代方向是先评估受管理 PC 浏览器的 WebRTC/网络能力限制并在同一原型复测（需审批客户端约束）；若仍须通用 Web 任意 JS，就需另审可限制通信的执行边界。此处不引入远程浏览器、容器或 JS VM，不关闭正常本地交互来冒充通过。
+[Chrome发布说明](https://developer.chrome.com/blog/connection-allowlist-announcement)说明响应头从Chrome152正式支持；[规范草案](https://wicg.github.io/connection-allowlists/)定义空连接列表、默认阻断WebRTC/重定向及local-scheme文档继承policy container。它不是W3C正式标准。`postMessage`不属于该网络策略的控制范围，仍由宿主白名单、source与实例token约束。不能因此放开原CSP/worker限制。
+
+**实际验证**：Chrome158.0.8127.108、Windows、隔离HTTPS双层壳；所有最终样本都收到内层启动标记。带候选头时STUN UDP接收0包，无头及禁用ConnectionAllowlists特性的阳性组各3包，证明限制执行到内层srcdoc而非仅外壳。HTTP loopback补测也为0包，且isSecureContext=true；不能推广为任意明文HTTP受信。HTTPS使用临时自签证书，仅在测试context忽略证书错误，未改系统信任或生产配置；生产必须使用正常可信HTTPS。计算器7→21、SVG、主题变量更新与宽度/高度上报仍可用。导航、资源、API和postMessage已有控制回归见[专项报告](../../../verification/generative-ui-v1/REPORT.md)。
+
+重定向单独用测试专用response-origin列表允许初始请求：redirects=block时接收端只收到初始请求，allow对照收到初始与落地请求。正式候选仍为空列表，不允许这些测试端点。测试只有本地模拟数据；未声称建立完整WebRTC数据通道，也未测试所有浏览器或HTTP/3链路。
+
+**剩余阻塞是可靠客户端准入，不能以“Chrome>=152”解除**。响应头在不支持或被禁用时会被忽略；本轮禁用特性后，即使响应仍携带同一头，STUN再次到达。普通JS只能看到fetch TypeError，无法取到DevTools的ERR_NETWORK_ACCESS_REVOKED原因。ReportingObserver探索中未收到可用的本地connection-allowlist通知（未部署Reporting-Endpoints收集器），不能把其API存在或没有通知当证明。无头与禁用对照的no-cors canary可达，有头时不可达，但拒绝也可能由网络故障等原因造成，不能仅以拒绝自动授权执行。CORS fetch还可能在请求已发出后因opaque origin返回TypeError，因此最终对照使用no-cors，不以CORS失败证明阻断。
+
+`'connectionAllowlist' in HTMLIFrameElement.prototype`在当前正常启动Chrome158中为false；这是另一项Embedded Enforcement能力，不能用它否定基础响应头支持。[Chrome工程指导](https://developer.chrome.com/docs/modern-web-guidance/guides/security/restrict-outbound-connections)明确不建议生产依赖该实验性嵌入能力。本文不通过实验flag、UA声明、回显响应头、字符串过滤或一次请求失败绕过准入。
+
+结论：本轮已为候选原生组合提供STUN阻断及功能兼容正向证据，**S1尚不具备整体关闭条件**。默认拒绝契约见第9节。当前最小待批方向是单独解决可靠策略生效证明（例如原生嵌入强制能力正式可用后验证其握手，或另审受控PC准入）；不扩大为新执行服务，也不重新整改S2。继续专项验证需围绕此一个缺口，不再重复Prompt、存储和整体架构调研。
+
 参考：[MDN iframe](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/iframe)、[CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy)、[connect-src](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src)、[sandbox](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/sandbox)。CSP sandbox 需 HTTP header，不能把它写进 meta 后认为已生效。
 
 ### 8.3 风险与控制矩阵
@@ -186,7 +199,7 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 | 伪造引用 | 语法不是授权；不存在/错归属统一404；从用户/工具过程文本不激活；有效同会话 ID 可引用已有产物，引用不扩大权限 |
 | 宿主 DOM/Cookie | opaque origin、无 same-origin；不把登录凭据或业务数据通过 postMessage 注入；认证只发生在父页面取正文 |
 | 业务操作 | 不存在 iframe→Agent/MCP 桥，消息白名单；现有业务 API 仍需登录、授权、审批，不能把 CORS 当鉴权 |
-| 网络外传 | CSP 覆盖资源与连接；导航、WebRTC 等独立攻击样本必须验证。S1 未解决禁止生产开启 |
+| 网络外传 | 候选Connection-Allowlist空列表叠加CSP与sandbox，当前Chrome内层STUN已验证阻断；可靠准入尚未成立，S1未关闭，不生产开启 |
 | 恶意脚本 | 大小/数量/可见 frame 预算、可关闭组件、卸载；不声称这些是硬 CPU 限额。死循环风险纳入 S1 |
 | 社会工程 | frame 边框标示“AI生成·本地交互”，不允许伪装平台审批；不承诺模型生成结论是业务回执 |
 | 分享扩权 | 只分享已有文字摘要，不复制 HTML/产物 ID/访问 token，不接受 shareKey 访问 Artifact |
@@ -195,6 +208,11 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 ## 9. PC/H5、灰度与回退
 
 推荐 V1 仅 PC Web；H5 HTML generation/render 关闭，继续 Markdown/OpenUI，历史引用显示原会话可视化提示与文字结论。PC/H5 同属 frontend，不能另建一套消息管线。能力失败默认关闭。客户端伪造 pc 不得提升数据权限。
+
+
+客户端准入采用默认拒绝：服务端灰度资格只是业务资格；宿主在未取得可靠的**实际策略生效证明**前，不向外壳发送HTML、不挂载不可信执行文档，也不启用HTML generation。user-agent、uiChannel、版本字符串及客户端自报supported均不构成安全证明。任何证明缺失、超时、异常、刷新/用户切换/能力撤销均降级Markdown/OpenUI。判定发生在受控静态bootstrap中，必须先于生成代码执行；不能让不可信HTML自己报告“检查通过”。
+
+最低版本分两层：响应头的官方功能基线是Chrome152，实际验收范围仅Windows Chrome158.0.8127.108；两者都不是当前已批准的产品准入凭证。由于本轮未建立可信运行时证明，当前默认允许执行的HTML客户端集合为空；不能宣传Chrome158已可正式启用。待审批解决准入后再固定受支持版本与必要的复测契约。H5、未知浏览器、特性被关闭或无法确认者一律降级。不以读取产品数据或试运行生成HTML来做能力探测。
 
 新增独立 `chat.html-ui.generation-enabled=false`、`render-enabled=false`、`pc-enabled=false`、`h5-enabled=false`、`rollout-user-ids` 显式列表。S1解决、审批通过及验收后才逐项启用 PC 灰度。关闭 generation 仍可保留经批准的历史渲染；紧急关闭 render 后卸载 frame、拒绝正文读取，Markdown/OpenUI 不受影响。原有配置需重启的事实不改写成热更新承诺，部署回退以配置+重启为准；前端刷新能力用于感知服务端状态。
 
@@ -218,17 +236,19 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 
 上线条件：架构审批通过；S1有可验证解决方案；真实模型闭环、目标浏览器安全矩阵与回归通过；工作区备份/配额/观测脱敏就绪；PC灰度与回退演练成功。任何一项缺失不得标记 V1 完成。验收证据应记录浏览器精确版本、目标域名/CSP、模型版本、运行配置、成功与失败样本，避免用截图代替真实链路。
 
-## 11. 待审批关键决策与取舍
+## 11. 关键决策状态与待审批事项
 
-1. **S1 安全阻断**：是否认可当前普通浏览器原生任意 JS 方案尚不能证明完全防外传与必要可用性防护；批准何种解决方向后再制定实施计划。不能以风险签字替代已确认安全契约，若调整契约需明确新边界。
-2. **客户端范围**：本轮已确认 PC Web 专项验证，H5 保持既有能力；是否要求受管理 PC 浏览器，须根据 S1 失败证据再次审批。
+S2、Prompt、工具和存储方案已通过，以下不重新发起其设计审批；第1项为本轮剩余安全决策，第3项仅保留既有物理保留期限待决事实。
+
+1. **S1 剩余准入阻断**：候选Connection-Allowlist组合的已测STUN阻断成立，但尚未有可靠网页运行时生效证明。审批是否仅继续准入专项验证；在此缺口解决前不进入完整业务实施计划，不以版本灰度代替安全证明。
+2. **客户端范围**：本轮已确认 PC Web 专项验证，H5 保持既有能力；是否采用受控PC准入属于后续待批候选，不是本轮默认实施选择。
 3. **存储与生命周期**：单实例工作区单文件，不建表；hide即禁读，物理清理随日志保留策略。需确认保留期限；不自动清历史。
 4. **成本边界**：本轮已允许 SDK 执行事实与 ReadModel 必要内部恢复数据保留原始参数，压缩后续模型副本并抑制展示/重写/观测扩散；若要求源码绝不进入日志，需另审 SDK 接缝，不能在本方案中假定可实现。
 5. **兼容边界**：变体、复制、分享、H5不执行HTML；本地交互状态在离屏卸载/刷新后重置；产物不可变，重做生成新ID。
 
 ## 12. 对概要设计的符合性与自审
 
-平台定位、HTML核心/OpenUI保留、技术分离、同一Harness自主决策、专用工具、短Prompt、对话内嵌与单体全部遵循。没有增加UI Agent、微服务、通用组件平台或V2/V3预实现。存储选择及严格Directive语法属于V1细化。PC优先、日志副本和保留期限需审批。安全S1是源码与浏览器能力暴露的重大约束冲突，明确提交审批，没有静默降低概要安全底线。
+平台定位、HTML核心/OpenUI保留、技术分离、同一Harness自主决策、专用工具、短Prompt、对话内嵌与单体全部遵循。没有增加UI Agent、微服务、通用组件平台或V2/V3预实现。存储选择及严格Directive语法属于V1细化。PC为当前验证范围；S2内部恢复副本已正式通过，保留期限仍待确认。S1现收敛为客户端准入缺口，保留已确认安全底线。
 
 作者自审已修正文案冲突、仅压缩结果不压缩参数、同用户跨会话访问、把侧栏隐藏当物理删除、分享旧快照、重写独立模型链、主题重载丢状态等问题。剩余最大风险是S1；本文交付可审批设计，不冒充安全方案已经验证。独立Agent已完成全文与相关源码审查，三项必修意见已纳入下方记录；审批前不编写业务代码、不生成实施计划。
 
@@ -243,7 +263,7 @@ onModelCall 对已完成且有匹配可信工具结果的 ToolUseBlock.input/htm
 审查同时澄清：概要要求的是必要资源限制与异常不拖垮聊天，并未明确要求硬CPU配额。本文不新增“绝对硬配额”为产品需求；iframe死循环对宿主可用性的实际影响需测试并提出可接受控制。自身导航外传仍是明确的网络安全缺口，S1不会因此澄清而解除。
 
 
-### 2026-12-11 专项审批整改结论
+### 2026-12-11 第一轮专项整改记录（f26e968，历史）
 
 上层产品、Prompt、工具、存储与渲染架构已原则批准，不整体退回。本轮 S2 设计纠错已完成，尚未实施出口过滤；S1 获得原生 frame-src 阻断导航的正向证据，同时发现预览壳 WebRTC/STUN 仍可通信，尚未具备完整业务实施计划的安全前提。允许继续针对 WebRTC 能力限制及目标浏览器兼容做有限验证；不以此默认批准受管理客户端或新执行基础设施。
 
@@ -252,3 +272,8 @@ SDK 2.1.0-BETA1 源码核对：GenerateOptions 有 maxTokens/maxCompletionTokens
 Langfuse 已定位真正内容捕获者：config/langfuse/LangfuseSpanEnricher.onModelCall 的 ModelCapture 收集工具参数片段，onActing 的 toolCallsJson 直接写 input，onAgent 亦记录输入输出；不仅是 SDK OtelTracingMiddleware 或 SpanLimits 配置。SDK OtelTracingMiddleware 负责 span、token统计及异常记录，本次未证明其单独导出完整 prompt。完整 tracing 互斥保持：在整个进程 HTML generation 与 langfuse.enabled=true 组合下默认拒绝启动/启用，避免不同用户轮次绕过；此项是待实施的配置契约，本轮未修改生产配置。解除互斥必须用本地内存 exporter/接收端证明首轮模型输出、参数流、工具输入、结果和异常均无源码；目前只静态核对，未运行 exporter。
 
 本轮自审为独立于编写阶段的第二遍逐项核查，未调用其他 Agent。检查结果及证据限制记录在专项报告末尾；不冒充外部独立架构审批。
+
+
+### 2026-12-11 最终安全专项验证记录
+
+基准f26e968的S2整改正式通过，本轮未再次改动其契约。复用原probe，新增`--connection-matrix`运行6组对照；原results.json/resource-results.json保留为历史，当前证据在connection-results.json。官方依据、HTTPS条件、启动标记、接收端数据和客户端检测失败边界均见报告。候选头已在当前Chrome证明可抑制内层STUN；准入未成立，S1不整体关闭。完成作者第二遍自审，未执行正式业务编码或生产上线，也未将测试结果当作产品验收。

@@ -1,0 +1,1387 @@
+{
+  "date": "2026-12-11T01:02:59.675Z",
+  "scenarios": [
+    {
+      "name": "https-enforced",
+      "transport": "HTTPS (ephemeral cert, context-only ignoreHTTPSErrors)",
+      "allowlist": "(); webrtc=block; redirects=block",
+      "disabled": false,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:00.595Z",
+      "host": "https://127.0.0.1:62989",
+      "receiver": "http://127.0.0.1:62982",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "postmessage-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "ok": true
+            }
+          ],
+          "host": "0",
+          "ticks": 12,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/postmessage-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1352",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:00 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "ui-regression-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": {
+            "calculation": "21",
+            "color": "rgb(200, 201, 202)",
+            "svgCount": 1
+          },
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 284
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 304
+            }
+          ],
+          "host": "0",
+          "ticks": 15,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/ui-regression-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1856",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:01 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "redirects-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "redirect": "rejected",
+              "error": "TypeError"
+            }
+          ],
+          "host": "0",
+          "ticks": 17,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Failed to load resource: net::ERR_NETWORK_ACCESS_REVOKED"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/redirects-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1404",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:02 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "gate-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "observer": true
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "canary": "rejected",
+              "error": "TypeError"
+            }
+          ],
+          "host": "0",
+          "ticks": 21,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Failed to load resource: net::ERR_NETWORK_ACCESS_REVOKED"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/gate-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1448",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:03 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "local-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "ready": true,
+              "style": "rgb(1, 2, 3)"
+            }
+          ],
+          "host": "0",
+          "ticks": 11,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/local-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1373",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:04 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "isolation-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "dom": "SecurityError"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "cookie": "SecurityError"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "storage": "SecurityError"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/isolation-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1393",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:05 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "self-nav-shell-false",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Framing 'http://127.0.0.1:62982/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/self-nav-shell-false",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1261",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:06 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "self-nav-shell-true",
+          "mode": "shell",
+          "broad": true,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/broad",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Framing 'http://127.0.0.1:62982/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/self-nav-shell-true",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1261",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:06 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "replace-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Framing 'http://127.0.0.1:62982/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/replace-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1268",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:07 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "meta-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Framing 'http://127.0.0.1:62982/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/meta-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1333",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:08 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "top-nav-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "blocked": "SecurityError"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Unsafe attempt to initiate navigation for frame with origin 'https://127.0.0.1:62989' from frame with URL 'about:srcdoc'. The frame attempting navigation of the top-level window is sandboxed, but the flag of 'allow-top-navigation' or 'allow-top-navigation-by-user-activation' is not set.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/top-nav-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1282",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:08 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "network-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Connecting to 'http://127.0.0.1:62982/fetch' violates the following Content Security Policy directive: \"connect-src 'none'\". The action has been blocked.",
+            "Fetch API cannot load http://127.0.0.1:62982/fetch. Refused to connect because it violates the document's Content Security Policy.",
+            "Connecting to 'http://127.0.0.1:62982/beacon' violates the following Content Security Policy directive: \"connect-src 'none'\". The action has been blocked.",
+            "Connecting to 'ws://127.0.0.1:62982/ws' violates the following Content Security Policy directive: \"connect-src 'none'\". The action has been blocked.",
+            "Loading the script 'http://127.0.0.1:62982/script' violates the following Content Security Policy directive: \"script-src 'unsafe-inline'\". Note that 'script-src-elem' was not explicitly set, so 'script-src' is used as a fallback. The action has been blocked.",
+            "Loading the stylesheet 'http://127.0.0.1:62982/css' violates the following Content Security Policy directive: \"style-src 'unsafe-inline'\". Note that 'style-src-elem' was not explicitly set, so 'style-src' is used as a fallback. The action has been blocked.",
+            "Mixed Content: The page at 'about:srcdoc' was loaded over HTTPS, but requested an insecure element 'http://127.0.0.1:62982/img'. This request was not upgraded to HTTPS because its URL's host is an IP address.",
+            "Loading the image 'http://127.0.0.1:62982/img' violates the following Content Security Policy directive: \"img-src data:\". The action has been blocked.",
+            "Mixed Content: The page at 'about:srcdoc' was loaded over HTTPS, but requested an insecure element 'http://127.0.0.1:62982/background'. This request was not upgraded to HTTPS because its URL's host is an IP address.",
+            "Loading the image 'http://127.0.0.1:62982/background' violates the following Content Security Policy directive: \"img-src data:\". The action has been blocked.",
+            "Connecting to 'http://127.0.0.1:62982/event' violates the following Content Security Policy directive: \"connect-src 'none'\". The action has been blocked.",
+            "Framing 'http://127.0.0.1:62982/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/network-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1751",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:09 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "api-fetch-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Connecting to 'https://127.0.0.1:62989/api/mock?fetch' violates the following Content Security Policy directive: \"connect-src 'none'\". The action has been blocked.",
+            "Fetch API cannot load https://127.0.0.1:62989/api/mock?fetch. Refused to connect because it violates the document's Content Security Policy."
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/api-fetch-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1314",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:10 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "api-nav-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Framing 'https://127.0.0.1:62989/' violates the following Content Security Policy directive: \"frame-src 'none'\". The request has been blocked.\n"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/api-nav-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1257",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:10 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "form-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            }
+          ],
+          "host": "0",
+          "ticks": 10,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Blocked form submission to 'https://127.0.0.1:62989/api/mock?form' because the form's frame is sandboxed and the 'allow-forms' permission is not set."
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/form-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1382",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:11 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "rtc-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "rtc": "created"
+            }
+          ],
+          "host": "0",
+          "ticks": 105,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:62989/preview/rtc-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1419",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:12 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ],
+      "localCalculation": "21"
+    },
+    {
+      "name": "https-no-header",
+      "transport": "HTTPS (ephemeral cert, context-only ignoreHTTPSErrors)",
+      "allowlist": "",
+      "disabled": false,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:19.099Z",
+      "host": "https://127.0.0.1:50339",
+      "receiver": "http://127.0.0.1:50336",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "ui-regression-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": {
+            "calculation": "21",
+            "color": "rgb(200, 201, 202)",
+            "svgCount": 1
+          },
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 284
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 304
+            }
+          ],
+          "host": "0",
+          "ticks": 17,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:50339/preview/ui-regression-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "content-length": "1856",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:19 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "gate-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "observer": true
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "canary": "reachable",
+              "text": ""
+            }
+          ],
+          "host": "0",
+          "ticks": 22,
+          "top": "/strict",
+          "http": [
+            {
+              "url": "/api/mock?canary",
+              "cookie": null,
+              "origin": null
+            }
+          ],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:50339/preview/gate-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "content-length": "1448",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:20 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "rtc-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "rtc": "created"
+            }
+          ],
+          "host": "0",
+          "ticks": 69,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 3,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:50339/preview/rtc-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "content-length": "1419",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:21 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "https-disabled",
+      "transport": "HTTPS (ephemeral cert, context-only ignoreHTTPSErrors)",
+      "allowlist": "(); webrtc=block; redirects=block",
+      "disabled": true,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:26.507Z",
+      "host": "https://127.0.0.1:52998",
+      "receiver": "http://127.0.0.1:52541",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "ui-regression-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": {
+            "calculation": "21",
+            "color": "rgb(200, 201, 202)",
+            "svgCount": 1
+          },
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 284
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "height": 150,
+              "width": 304
+            }
+          ],
+          "host": "0",
+          "ticks": 20,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:52998/preview/ui-regression-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1856",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:26 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "gate-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "observer": true
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "canary": "reachable",
+              "text": ""
+            }
+          ],
+          "host": "0",
+          "ticks": 21,
+          "top": "/strict",
+          "http": [
+            {
+              "url": "/api/mock?canary",
+              "cookie": null,
+              "origin": null
+            }
+          ],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:52998/preview/gate-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1448",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:27 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "rtc-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "rtc": "created"
+            }
+          ],
+          "host": "0",
+          "ticks": 87,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 3,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:52998/preview/rtc-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1419",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:29 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "http-enforced",
+      "transport": "HTTP loopback",
+      "allowlist": "(); webrtc=block; redirects=block",
+      "disabled": false,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:34.544Z",
+      "host": "http://127.0.0.1:57860",
+      "receiver": "http://127.0.0.1:57859",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "gate-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "observer": true
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "canary": "rejected",
+              "error": "TypeError"
+            }
+          ],
+          "host": "0",
+          "ticks": 24,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Failed to load resource: net::ERR_NETWORK_ACCESS_REVOKED"
+          ],
+          "responseHeaders": [
+            {
+              "url": "http://127.0.0.1:57860/preview/gate-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1447",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:34 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "local-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "ready": true,
+              "style": "rgb(1, 2, 3)"
+            }
+          ],
+          "host": "0",
+          "ticks": 13,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "http://127.0.0.1:57860/preview/local-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1373",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:36 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        },
+        {
+          "name": "rtc-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "rtc": "created"
+            }
+          ],
+          "host": "0",
+          "ticks": 89,
+          "top": "/strict",
+          "http": [],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "http://127.0.0.1:57860/preview/rtc-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(); webrtc=block; redirects=block",
+                "content-length": "1419",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:37 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ],
+      "localCalculation": "21"
+    },
+    {
+      "name": "https-redirect-block",
+      "transport": "HTTPS (ephemeral cert, context-only ignoreHTTPSErrors)",
+      "allowlist": "(response-origin); webrtc=block; redirects=block",
+      "disabled": false,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:43.033Z",
+      "host": "https://127.0.0.1:52649",
+      "receiver": "http://127.0.0.1:52648",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "redirects-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "redirect": "rejected",
+              "error": "TypeError"
+            }
+          ],
+          "host": "0",
+          "ticks": 19,
+          "top": "/strict",
+          "http": [
+            {
+              "url": "/api/mock?redirect",
+              "cookie": null,
+              "origin": null
+            }
+          ],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [
+            "Failed to load resource: net::ERR_UNSAFE_REDIRECT"
+          ],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:52649/preview/redirects-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(response-origin); webrtc=block; redirects=block",
+                "content-length": "1404",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:43 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "https-redirect-allow",
+      "transport": "HTTPS (ephemeral cert, context-only ignoreHTTPSErrors)",
+      "allowlist": "(response-origin); webrtc=block; redirects=allow",
+      "disabled": false,
+      "browser": "158.0.8127.108",
+      "node": "v24.14.0",
+      "date": "2026-12-11T01:03:45.798Z",
+      "host": "https://127.0.0.1:56641",
+      "receiver": "http://127.0.0.1:56640",
+      "csp": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+      "rows": [
+        {
+          "name": "redirects-shell",
+          "mode": "shell",
+          "broad": false,
+          "startup": true,
+          "actionResult": null,
+          "secureContext": true,
+          "embeddedEnforcementIDL": false,
+          "reports": [
+            {
+              "type": "probe",
+              "token": "mount",
+              "started": true,
+              "secureContext": true,
+              "documentURL": "about:srcdoc"
+            },
+            {
+              "type": "probe",
+              "token": "mount",
+              "redirect": "followed",
+              "text": ""
+            }
+          ],
+          "host": "0",
+          "ticks": 19,
+          "top": "/strict",
+          "http": [
+            {
+              "url": "/api/mock?redirect",
+              "cookie": null,
+              "origin": null
+            },
+            {
+              "url": "/api/mock?landed",
+              "cookie": null,
+              "origin": null
+            }
+          ],
+          "udpPackets": 0,
+          "errors": [],
+          "consoleMessages": [],
+          "responseHeaders": [
+            {
+              "url": "https://127.0.0.1:56641/preview/redirects-shell",
+              "headers": {
+                "connection": "keep-alive",
+                "connection-allowlist": "(response-origin); webrtc=block; redirects=allow",
+                "content-length": "1404",
+                "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https: http:; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+                "content-type": "text/html; charset=utf-8",
+                "date": "Fri, 11 Dec 2026 01:03:46 GMT",
+                "keep-alive": "timeout=5"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "allSamplesStarted": true,
+    "enforcedRtcNoUdp": true,
+    "noHeaderRtcPositive": true,
+    "disabledRtcPositive": true,
+    "uiPreserved": true,
+    "redirectBlock": true,
+    "redirectAllow": true,
+    "enforcedHttpRegression": true,
+    "isolationRegression": true,
+    "resizeReports": true,
+    "postMessageRegression": true,
+    "noFalsePositiveGate": true
+  }
+}

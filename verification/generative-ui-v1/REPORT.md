@@ -1,3 +1,77 @@
+# Generative UI V1.0 最终安全专项验证：Connection-Allowlist
+
+2026-12-11，审批基准 `f26e968ba777b2f0b8101eda233d6109401b1a15`。本节为当前结论；后附f26e968历史报告保留原验收事实。S2已正式通过，本轮未再次整改。只修改隔离probe、安全设计与报告，没有业务编码、生产配置、部署或企业敏感数据。
+
+## 当前结论
+
+候选原生组合在Chrome158中阻断了内层srcdoc的实测WebRTC/STUN，且保留本地JS交互。**S1整体仍不能关闭**：基础响应头没有可直接作为本产品准入凭证的已验证网页能力检测；请求失败/UA/响应头回显都不足以证明持续策略生效。目前安全客户端允许集合保持为空，Markdown/OpenUI降级，暂不进入完整业务实施计划。剩余工作只围绕可信准入，不退回整体架构，也不重新讨论S2。
+
+## 官方规范与实现依据（区别于实测）
+
+- [Chrome官方发布说明](https://developer.chrome.com/blog/connection-allowlist-announcement)：基础响应头从Chrome152正式提供；应将限制作用于独立、隔离的iframe，不给宿主业务页面整体断网。官方版本支持不等于每个运行实例已开启。
+- [Connection Allowlists草案](https://wicg.github.io/connection-allowlists/)；本轮读取的[index.bs固定提交](https://github.com/w3c/connection-allowlists/blob/3ffefecb57a9e30a73432d780a31d76997a51851/index.bs)：Structured Header inner list，空列表限制连接，webrtc/redirects默认block；local-scheme文档继承policy container。属于社区草案，不是W3C正式标准。postMessage不由它阻断。
+- [Chrome工程指导](https://developer.chrome.com/docs/modern-web-guidance/guides/security/restrict-outbound-connections)：基础响应头与实验性iframe Embedded Enforcement分开，后者当前不宜作为生产依赖；不能在JS中补齐网络层机制。
+- [Chromium策略提交代码](https://chromium.googlesource.com/chromium/src/+/main/content/browser/renderer_host/navigation_request.cc)与[特性定义](https://chromium.googlesource.com/chromium/src/+/main/services/network/public/cpp/features.cc)：辅助理解策略装入policy container与开关。此处main源码不是实测Chrome二进制的固定源码证明，二进制行为由下面接收端证据支持。
+
+正式候选配置只加在受控静态Preview外壳的HTTP响应：
+
+```http
+Connection-Allowlist: (); webrtc=block; redirects=block
+```
+
+保留既有sandbox allow-scripts（无same-origin等额外权限）、宿主frame-src、预览CSP。不使用Report-Only，不添加CDN或response-origin例外。内层不可信HTML仍通过srcdoc装入；测试的gate/redirect专用CSP允许HTTP(S)是为了分辨Connection-Allowlist效果，不是正式预览策略。
+
+## 实际环境、对照与结果
+
+Windows，Node v24.14.0，现有Playwright与Chrome **158.0.8127.108**。无新增npm依赖、无Origin-Trial token或正向启用feature flag。HTTP/HTTPS接收端与UDP端均仅绑定127.0.0.1。HTTPS证书由已安装的Python cryptography 48.0.0在内存临时生成，测试context设置ignoreHTTPSErrors，未写证书/私钥文件、未改系统信任；这是加密本地验证，不替代正式可信证书部署验收。Playwright默认OS进程sandbox限制同历史报告，HTML iframe sandbox全程开启。
+
+当前原始结果为 **connection-results.json**：6组、27个样本均收到内层启动标记，且记录预览响应实际headers。HTTP loopback与HTTPS中宿主和内层isSecureContext均为true；没有测试普通局域网明文HTTP，不能以loopback结果推断其支持。生产准入要求可信HTTPS，不能忽略证书错误。
+
+| 分组/检查 | 实际结果 | 证据含义 |
+|---|---|---|
+| HTTPS双层壳+候选头 | RTC created、about:srcdoc启动确认、STUN UDP **0包** | 策略执行到内层，不仅是外壳 |
+| 同一壳无响应头 | RTC created，UDP **3包** | 接收端与测试路径的阳性对照成立 |
+| 同一候选头，禁用ConnectionAllowlists | RTC created，UDP **3包** | 仅测试负向开关模拟忽略头；版本和头存在不能作为准入保证 |
+| HTTP loopback+候选头 | 内层启动，UDP0包 | 仅loopback补测；最终建议仍是可信HTTPS |
+| redirect block/allow | 测试专用response-origin列表允许初始URL：block仅收到redirect请求；allow收到redirect及landed共2次 | 验证重定向开关，而非将初始URL本身被拒绝误认成重定向阻断 |
+| UI正常功能 | 7→21；SVG数量1；颜色更新到rgb(200,201,202)；尺寸报告宽284→304、高150 | JS、SVG、主题更新与ResizeObserver仍运行；尺寸数字来自测试布局，不是产品像素规格 |
+| 宿主隔离 | parent DOM、自身cookie/storage均SecurityError | 保留opaque origin边界 |
+| 既有网络与导航 | 外部资源/HTTP组合样本、location/replace/meta refresh、顶层导航、模拟同源API请求/表单均未到接收端 | 已通过控制回归；组合资源样本不等于逐API穷尽审计 |
+| postMessage | business类型与错token未被宿主采纳；正确测试报告到达，宿主未改变 | 该策略本身不隔离postMessage，白名单仍必须保留；测量/主题消息不授予业务权限 |
+
+12项观测一致性checks全部为true（启动、STUN正反对照、UI、重定向、隔离/HTTP/尺寸/postMessage回归与探测对照）。这不是“生产安全全部通过”标志。未验证完整TURN/TCP/HTTP3数据通道、所有浏览器、真实部署或真实模型；本轮不扩展成新的通用安全研究。
+
+## 客户端准入与默认拒绝
+
+基础头官方最低功能版本是Chrome152，**实际验证仅Windows Chrome158.0.8127.108**。没有将这个版本范围自动列为生产可执行客户端。具体核对：
+
+1. `'connectionAllowlist' in HTMLIFrameElement.prototype`在正常启动时为false；它是Embedded Enforcement的反射接口，不是基础头的状态查询。没有为获得true而启用实验flag。
+2. 对精确同源canary开放测试CSP，以no-cors/cache:no-store请求避免opaque origin的CORS误导：有头时请求失败且接收0次；无头/禁用特性时请求成功且接收1次。故可用于验证实验，但失败还可能来自网络或其他拦截，单次失败不能授权执行。
+3. DevTools捕获到ERR_NETWORK_ACCESS_REVOKED，但普通JS只得到TypeError。ReportingObserver存在；本轮observe connection-allowlist未收到本地通知。没有实现Reporting-Endpoints收集器，因此不能宣称所有浏览器原生报告途径均不可行，也不能将未收到通知作为证明。
+4. 当前未获得可靠的、可供正常产品页面使用的实际策略生效证明。不能用UA、客户端声明、header echo、RTC对象可创建、没有收到UDP包等现象代替。实验中的接收端判定不能直接变成生产中执行任意HTML的准入机制。
+
+**确定的降级契约**：服务端灰度与客户端安全准入是两个条件；未证明前generation/render均不启用，受控bootstrap不得接收/执行产物代码。超时、未知浏览器、特性关闭、刷新后未重新证明等一律Markdown/OpenUI。不能让生成代码自己执行探测并报告通过，也不能先运行产物再事后卸载。此为设计契约，尚未写入业务代码。
+
+最小待审批方向：继续单独验证浏览器原生的可信生效证明/嵌入强制握手，或另审受控PC准入条件。Embedded Enforcement当前未正式可用，不能默认纳入生产；不因此引入远程浏览器、容器或JS VM。不降低安全要求，也不把S2或Prompt重新列为阻塞。
+
+## 复现与本轮自审
+
+现有frontend/node_modules、Chrome，以及Python cryptography即可；不启动项目后端：
+
+```powershell
+node verification/generative-ui-v1/probe.mjs --connection-matrix
+```
+
+命令复用同一个probe，顺序执行6组，临时结果文件位于系统临时目录，最终只覆盖connection-results.json。原results.json/resource-results.json与resource-probe.mjs均保持历史。正常组不含启用安全特性的flag；仅https-disabled组显式加`--disable-features=ConnectionAllowlists`作阳性泄漏对照。测试不发企业数据，专用服务和浏览器结束即关闭。
+
+完成后第二遍自审核对了：不能把未启动当阻断、CORS TypeError误判、初始URL阻断与重定向阻断混淆、版本支持与运行时生效混淆、UI回归、历史证据保留、S2不重复整改。27个最终样本均启动，源码语法检查与git diff --check通过。自审由作者在独立检查阶段执行，未调用其他Agent，不冒充外部独立审批。
+
+**最终待批结论**：候选头已解决当前浏览器的实测STUN通信缺口；客户端安全准入仍未成立，S1整体不关闭，完整业务实施计划仍等待此单一缺口的方案审批。其余已批准设计继续有效。
+
+---
+
+# f26e968 专项报告（历史原文，以下结论以当时验证为准）
+
 # Generative UI V1.0 专项验证报告
 
 2026-12-11，审批基准 `c159373b6ca767a5c7d30cfe845d6281d7942748`。本轮仅修订既有设计和开发隔离探针，无业务功能代码、生产配置、部署或真实业务操作。
