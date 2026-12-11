@@ -131,3 +131,12 @@ Playwright 配置启动临时日志、独立 H2 和脚本模型服务。测试�
 “记住我”勾选后使用持久 Cookie，绝对有效期沿用 `chat.auth.absolute-ttl=7d`；不勾选使用会话 Cookie，服务端最长 `chat.auth.session-ttl=8h`。续写 Cookie 不延长绝对过期时间，也不把会话 Cookie 转成持久 Cookie。浏览器的会话恢复设置可能恢复会话 Cookie，服务端 8 小时上限仍有效。前端不保存密码；退出成功撤销服务端会话并清除当前对话选择，失败则保留页面并提示重试。
 
 侧栏账户区仅保留齿轮按钮：菜单提供“切换深色模式／切换浅色模式”和“退出登录”，管理员额外显示“管理界面”。主题偏好保存到当前浏览器，刷新及退出后的登录页继续使用所选主题；切换不重置当前会话或输入草稿。深色样式覆盖 PC 聊天、过程详情、技能列表、账户和会话菜单、确认弹窗及分享提示，管理端和 H5 保持各自配色。分享成功显示顶部居中的“对话链接已复制”轻提示，3 秒自动消失。
+
+
+## Generative UI Engine V1 实施状态
+
+HTML能力独立于OpenUI：`chat.html-ui.generation-enabled/render-enabled/pc-enabled/h5-enabled`默认全部false，`rollout-user-ids`默认空，`policy-revision`标识当前策略。生产客户端准入尚未认可，即使打开配置也不能生成或读取HTML。generation与`langfuse.enabled=true`互斥，配置变更需要重启。
+
+产物是用户工作区内不可变JSON，不提供静态HTML映射。关闭generation停止新产物；关闭render拒绝正文读取，客户端在能力刷新（30秒/focus）后卸载。已有交付内容不能追回。回退必须保留HTML工具参数的安全出口过滤，不能回到泄露历史参数的版本。不自动清理产物/日志/数据库，保留期限仍需确认。
+
+隔离开发与测试结果、Gate 2缺口和Gate 3拒绝状态见[实施验收](verification/generative-ui-v1/implementation/functional-acceptance.md)。当前未部署、未开启生产HTML。
