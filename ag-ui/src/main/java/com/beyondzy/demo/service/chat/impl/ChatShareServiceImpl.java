@@ -37,7 +37,7 @@ public class ChatShareServiceImpl implements ChatShareService {
         return mapper.selectOne(Wrappers.<ChatShareBean>lambdaQuery().eq(ChatShareBean::getUserId, UserContext.require()).eq(ChatShareBean::getThreadId, thread));
     }
     private static ChatSessions.ShareSnapshot snapshot(ChatShareBean row) {
-        return JsonUtils.getJsonCodec().fromJson(row.getSnapshotJson(), ChatSessions.ShareSnapshot.class);
+        return readable(JsonUtils.getJsonCodec().fromJson(row.getSnapshotJson(), ChatSessions.ShareSnapshot.class));
     }
     private static State state(ChatShareBean row) {
         return row == null ? new State("NONE", 0, null, null, null) : new State(row.getStatus(), row.getRevision(),
@@ -45,7 +45,12 @@ public class ChatShareServiceImpl implements ChatShareService {
                 row.getGmtModified() == null ? null : row.getGmtModified().toString(), "ACTIVE".equals(row.getStatus()) ? snapshot(row) : null);
     }
     public State current(String thread) { return state(owned(thread)); }
-    public ChatSessions.ShareSnapshot preview(String thread) { return sessions.shareSnapshot(thread); }
+    private static ChatSessions.ShareSnapshot readable(ChatSessions.ShareSnapshot value) {
+        return new ChatSessions.ShareSnapshot(value.title(), value.seq(), value.messages().stream().map(message ->
+                new ChatSessions.SharedMessage(message.role(), "assistant".equals(message.role())
+                        ? HtmlArtifactMarkdown.readable(message.text()) : message.text())).toList());
+    }
+    public ChatSessions.ShareSnapshot preview(String thread) { return readable(sessions.shareSnapshot(thread)); }
     /** 一次点击直接冻结当前内容；结果不明时同一请求复用已经生成的链接。 */
     public Link shareNow(String thread, String requestId) {
         synchronized (sessions) {
@@ -115,7 +120,7 @@ public class ChatShareServiceImpl implements ChatShareService {
 
     /** 公开快照保留文字摘要，活动 UI 代码块不进入分享页面。 */
     private String renderSharedMessage(String text, boolean assistant) {
-        var document = markdown.parse(text);
+        var document = markdown.parse(assistant ? HtmlArtifactMarkdown.readable(text) : text);
         if (assistant) {
             var blocks = new java.util.ArrayList<org.commonmark.node.FencedCodeBlock>();
             document.accept(new org.commonmark.node.AbstractVisitor() {
