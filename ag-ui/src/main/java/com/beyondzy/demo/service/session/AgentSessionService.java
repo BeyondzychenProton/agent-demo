@@ -32,5 +32,15 @@ public interface AgentSessionService {
 
     String title(long userId, String agentId, String sessionId);
 
+    /** 标题版本用于拒绝晚到的旧事件，不参与会话排序。 */
+    record Title(String name, long revision) {}
+    Title titleState(long userId, String agentId, String sessionId);
+
     void rename(long userId, String agentId, String sessionId, String title);
+
+    /** 首轮标题生成只领取一次，失败时保留原始消息标题。 */
+    boolean claimTitleGeneration(long userId, String agentId, String sessionId);
+
+    /** 仅在尚无持久标题时写入；手动改名始终优先于后台生成。 */
+    boolean nameIfAbsent(long userId, String agentId, String sessionId, String title);
 }

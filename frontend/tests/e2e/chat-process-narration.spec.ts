@@ -34,6 +34,7 @@ test("后端增量分类归入过程，执行中无操作栏，完成与刷新�
   } }));
   await page.goto("/");
   await expect(page.getByText(preamble, { exact: true })).toBeVisible();
+  await expect(page.getByText("正在执行", { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("回答操作", { exact: true })).toHaveCount(0);
   completed = true;
   release();

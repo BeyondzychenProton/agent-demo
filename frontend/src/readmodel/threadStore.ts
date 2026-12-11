@@ -1,4 +1,5 @@
 import { currentUiDeclaration } from "@/components/openui/capabilities";
+import { publishThreadTitle, type ThreadTitleUpdate } from "./threadTitles";
 import { useMemo, useSyncExternalStore } from "react";
 import type { ChatItem } from "@/types/chat";
 import { localSubmissionReceipt, type SubmissionSpec } from "@/components/openui/submissionReceipt";
@@ -200,9 +201,12 @@ class ThreadStore {
         if (epoch !== this.epoch) return;
         this.flush();
         const status = JSON.parse((event as MessageEvent).data) as ProjectionStatus;
-        const ended = this.state.status?.activeRun && !status.activeRun;
         this.publish({ status, error: undefined });
-        if (ended) window.dispatchEvent(new Event("thread-catalog-changed"));
+      });
+      source.addEventListener("thread-title", event => {
+        if (epoch !== this.epoch) return;
+        const update = JSON.parse((event as MessageEvent).data) as ThreadTitleUpdate;
+        if (update.id === this.thread) publishThreadTitle(update);
       });
       source.addEventListener("reset-required", () => { if (epoch === this.epoch) void this.reload(); });
       source.onerror = () => {

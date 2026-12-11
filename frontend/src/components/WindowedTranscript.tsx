@@ -93,9 +93,8 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     }
   }, [rows, view.fetching, virtual, totalHeight, tailVersion]);
   return <ProcessDisclosures.Provider value={disclosures.current}><AnswerActionsProvider threadId={threadId} messageIds={visibleMessages}><div className="flex h-full min-h-0 flex-col gap-1">
-    {!showWelcome && <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
+    {!showWelcome && (view.hasMore || view.trimmed) && <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
       {view.hasMore && <button onClick={() => void load()} disabled={view.fetching} className="underline underline-offset-2">{view.fetching ? "加载中…" : "加载更早"}</button>}
-      {view.status?.activeRun && <span>正在执行</span>}
       {view.trimmed && <span>更早的消息可重新加载</span>}
     </div>}
     {diagnostic && <p className="break-all font-mono text-[10px] text-muted-foreground">

@@ -13,6 +13,7 @@ import { WindowedTranscript } from "@/components/WindowedTranscript";
 import { THREAD_AGENT_ID } from "@/copilot/constants";
 import { useThreadView } from "@/readmodel/threadStore";
 import { submitMessage } from "@/readmodel/submitMessage";
+import { publishThreadTitle, useThreadTitles } from "@/readmodel/threadTitles";
 import { OpenUiTheme, OpenUiUser } from "@/components/openui/scope";
 import "./h5.css";
 import { ChatComposer, type ChatSkill } from "@/components/chat/ChatComposer";
@@ -42,7 +43,8 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const [savingTitle, setSavingTitle] = useState(false);
   const config = useCopilotChatConfiguration();
   const threadId = config?.threadId;
-  const { threads, refetchThreads, startNewThread } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
+  const { threads: catalogThreads, refetchThreads, startNewThread } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
+  const threads = useThreadTitles(catalogThreads);
   useEffect(() => {
     const refresh = () => { void refetchThreads(); };
     window.addEventListener("thread-catalog-changed", refresh);
@@ -73,8 +75,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
       });
       if (!response.ok) throw new Error(response.status === 404 ? "会话不存在，请先发送消息" : "保存失败，请重试");
       setEditingTitle(false);
-      refetchThreads();
-      window.dispatchEvent(new Event("thread-catalog-changed"));
+      publishThreadTitle(await response.json());
     } catch (error) { setTitleError(error instanceof Error ? error.message : "保存失败，请重试"); }
     finally { setSavingTitle(false); }
   };

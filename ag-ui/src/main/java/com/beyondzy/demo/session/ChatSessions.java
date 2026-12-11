@@ -66,6 +66,7 @@ public final class ChatSessions implements AutoCloseable {
     private final UserWorkspaceLog userLog;
     private final String defaultUserId;
     private final AgentSessionService agentSessions;
+    private final ThreadTitleGenerator titleGenerator;
     private final ThreadCatalog catalog;
     private final DisplayViewStore displayViews;
     private final ProjectionService projection;
@@ -240,6 +241,7 @@ public final class ChatSessions implements AutoCloseable {
         chatSkills = skillRepository instanceof VersionedSkillRepository v ? v : null;
         this.defaultUserId = userId;
         this.agentSessions = agentSessionService;
+        titleGenerator = new ThreadTitleGenerator(model, agentSessionService);
         // 未指定外部日志后端时，使用官方 WorkspaceSessionLogStore，并按用户分桶。
         if (sessionLogStore == null) {
             userLog = new UserWorkspaceLog(workspace);
@@ -279,6 +281,10 @@ public final class ChatSessions implements AutoCloseable {
                         .name("Session Chat")
                         .agentId(AGENT)
                         .model(model)
+                        .middleware(new com.beyondzy.demo.config.chat.ThreadTitleMiddleware(context ->
+                                titleGenerator.afterTurn(context.getUserId(), AGENT, context.getSessionId(),
+                                        (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY),
+                                        () -> UserContext.call(context.getUserId(), () -> log(context.getSessionId())))))
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata))
                         .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::uiCatalogFacts))
@@ -545,6 +551,17 @@ public final class ChatSessions implements AutoCloseable {
         String title = agentSessions.title(Long.parseLong(activeUserId()), AGENT, summary.id());
         if (title == null || title.isBlank()) return summary;
         return new ThreadCatalog.Summary(summary.id(), title, summary.createdAt(), summary.updatedAt(), summary.seq(), true, summary.pinned());
+    }
+
+    /** 事件通道读取单条持久标题，不重建整个目录。 */
+    public String savedTitle(String sessionId) {
+        var value = savedTitleState(sessionId);
+        return value == null ? null : value.name();
+    }
+
+    public AgentSessionService.Title savedTitleState(String sessionId) {
+        assertAccessible(sessionId);
+        return agentSessions == null ? null : agentSessions.titleState(Long.parseLong(activeUserId()), AGENT, sessionId);
     }
 
     /** 现算快照：从已提交日志前缀重建消息/卡片视图（大纲 5.4.1，读日志现算，不另存状态）。 */
@@ -1032,6 +1049,7 @@ public final class ChatSessions implements AutoCloseable {
 
     @Override
     public void close() {
+        titleGenerator.close();
         projection.close();
         agent.close();
     }

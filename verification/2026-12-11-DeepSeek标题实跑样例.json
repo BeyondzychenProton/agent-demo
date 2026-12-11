@@ -1,0 +1,135 @@
+{
+  "date": "2026-12-11",
+  "model": "deepseek-v4.1-flash-1017",
+  "prompt_source_commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+  "prompt": "Create a concise title for an AI coding-assistant session from the supplied human messages.\nReturn only the title on one line, **in plain text of natural language**, with no quotes, prefix, explanation, Markdown, XML, or terminal control codes. No code is allowed.\nUse the language of the messages.\nAim for about 5 words in non-CJK languages or 10 CJK characters.\nIf the messages give little to name, still return a short best-effort title, such as Greeting, instead of explaining.",
+  "parameters": {
+    "temperature": 0.2,
+    "max_tokens": 4096,
+    "stream": true,
+    "tools": []
+  },
+  "scope": "Direct isolated title requests using copied DeepSeek Harness prompt; not full Harness application integration",
+  "results": [
+    {
+      "id": 1,
+      "question": "你好，帮我看下今天下午3点所有会议室，哪些还有空闲？",
+      "attempts": [
+        {
+          "error": "URLError"
+        }
+      ],
+      "title": "查询下午3点空闲会议室",
+      "characters": 11,
+      "raw_output": "查询下午3点空闲会议室",
+      "finish_reason": "stop",
+      "seconds": 4.54,
+      "usage": {
+        "prompt_tokens": 176,
+        "total_tokens": 247,
+        "completion_tokens": 71,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 0,
+          "text_tokens": 176
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 63,
+          "text_tokens": 7
+        }
+      }
+    },
+    {
+      "id": 2,
+      "question": "请使用会议预约 Skill，帮我预约明天下午3点的18会议室，开项目周会，预计8人，时长1小时。",
+      "title": "预约18会议室项目周会",
+      "characters": 11,
+      "raw_output": "预约18会议室项目周会",
+      "finish_reason": "stop",
+      "seconds": 3.38,
+      "usage": {
+        "prompt_tokens": 187,
+        "total_tokens": 279,
+        "completion_tokens": 92,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 0,
+          "text_tokens": 187
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 84,
+          "text_tokens": 7
+        }
+      }
+    },
+    {
+      "id": 3,
+      "question": "Wiki 和知识图谱有什么区别？各自适合什么业务场景？",
+      "title": "Wiki与知识图谱区别与应用场景",
+      "characters": 16,
+      "raw_output": "Wiki与知识图谱区别与应用场景",
+      "finish_reason": "stop",
+      "seconds": 2.66,
+      "usage": {
+        "prompt_tokens": 173,
+        "total_tokens": 406,
+        "completion_tokens": 233,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 0,
+          "text_tokens": 173
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 224,
+          "text_tokens": 8
+        }
+      }
+    },
+    {
+      "id": 4,
+      "question": "把这段 Hermes 开发指南翻译成中文，并解释其中关于插件注册的内容。",
+      "title": "翻译 Hermes 指南并解释插件注册",
+      "characters": 19,
+      "raw_output": "翻译 Hermes 指南并解释插件注册",
+      "finish_reason": "stop",
+      "seconds": 3.39,
+      "usage": {
+        "prompt_tokens": 178,
+        "total_tokens": 319,
+        "completion_tokens": 141,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 0,
+          "text_tokens": 178
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 130,
+          "text_tokens": 10
+        }
+      }
+    },
+    {
+      "id": 5,
+      "question": "为什么我的次卡今天被扣了两次费用？帮我分析可能的原因。",
+      "title": "次卡重复扣费原因分析",
+      "characters": 10,
+      "raw_output": "次卡重复扣费原因分析",
+      "finish_reason": "stop",
+      "seconds": 4.07,
+      "usage": {
+        "prompt_tokens": 175,
+        "total_tokens": 233,
+        "completion_tokens": 58,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "image_tokens": 0,
+          "text_tokens": 175
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 49,
+          "text_tokens": 8
+        }
+      }
+    }
+  ]
+}

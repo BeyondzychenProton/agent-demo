@@ -12,6 +12,20 @@ import org.junit.jupiter.api.Test;
 
 class AgentSessionTitleTest {
     @Test
+    void generatedNameNeverOverwritesManualNameAndClaimSurvivesReopening() {
+        var objects = new MemoryObjects();
+        var service = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);
+        assertTrue(service.claimTitleGeneration(1, "agent", "session"));
+        service.rename(1, "agent", "session", "手动名称");
+        assertFalse(service.nameIfAbsent(1, "agent", "session", "模型名称"));
+        var reopened = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);
+        assertFalse(reopened.claimTitleGeneration(1, "agent", "session"));
+        assertEquals("手动名称", reopened.title(1, "agent", "session"));
+        assertTrue(service.nameIfAbsent(2, "agent", "session", "另一用户的名称"));
+        service.rename(2, "agent", "session", "生成后手动修改");
+        assertEquals("生成后手动修改", reopened.title(2, "agent", "session"));
+    }
+    @Test
     void sidebarSurvivesReopeningAndHidingDoesNotChangeTitlesOrOtherUsers() {
         var objects = new MemoryObjects();
         var service = new AgentSessionServiceImpl(mock(AgentSessionMapper.class), objects);

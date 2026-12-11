@@ -105,6 +105,7 @@ public final class ReadModelController {
             return Flux.defer(() -> {
                 var cursor = new AtomicReference<>(lastEventId == null || lastEventId.isBlank() ? after : lastEventId);
                 var status = new AtomicReference<>("");
+                var title = new AtomicReference<com.beyondzy.demo.service.session.AgentSessionService.Title>();
                 Flux<ServerSentEvent<String>> changes = Flux.interval(Duration.ZERO, Duration.ofMillis(projection.pollMillis()))
                         .onBackpressureDrop().concatMap(tick -> Mono.fromCallable(() -> UserContext.call(uid, () -> {
                             sessions.assertAccessible(id);
@@ -118,6 +119,14 @@ public final class ReadModelController {
                             String current = ReadModelStore.json(projection.status(id));
                             if (!current.equals(status.getAndSet(current)))
                                 frames.add(ServerSentEvent.<String>builder(current).event("status").build());
+                            // 标题独立于执行日志水位；后台生成不会产生新的消息事件。
+                            if (tick % Math.max(1, 1000 / projection.pollMillis()) == 0) {
+                                var name = sessions.savedTitleState(id);
+                                if (name != null && !name.equals(title.getAndSet(name)))
+                                    frames.add(ServerSentEvent.<String>builder(ReadModelStore.json(
+                                            Map.of("id", id, "name", name.name(), "titleRevision", name.revision())))
+                                            .event("thread-title").build());
+                            }
                             return frames;
                         })).subscribeOn(Schedulers.boundedElastic()), 1).flatMapIterable(frames -> frames)
                         .onErrorResume(ReadModelStore.Gone.class, error -> Flux.just(ServerSentEvent.<String>builder(

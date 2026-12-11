@@ -129,7 +129,13 @@ public final class AguiServiceImpl implements AguiService {
         }
         Object value = request.get("name");
         if (!(value instanceof String name)) throw new IllegalArgumentException("会话名称不能为空");
-        return threadInfo(threadId, sessions.renameThread(threadId, name));
+        var info = threadInfo(threadId, sessions.renameThread(threadId, name));
+        var saved = sessions.savedTitleState(threadId);
+        if (saved != null) {
+            info.put("name", saved.name());
+            info.put("titleRevision", saved.revision());
+        }
+        return info;
     }
 
     @Override

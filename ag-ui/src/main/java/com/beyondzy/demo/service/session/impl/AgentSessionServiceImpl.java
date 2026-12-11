@@ -84,8 +84,14 @@ public class AgentSessionServiceImpl implements AgentSessionService {
 
     @Override
     public String title(long userId, String agentId, String sessionId) {
+        var value = titleState(userId, agentId, sessionId);
+        return value == null ? null : value.name();
+    }
+
+    @Override
+    public Title titleState(long userId, String agentId, String sessionId) {
         var value = objects.read(userId, titlePath(agentId, sessionId));
-        return value == null ? null : new String(value.bytes(), StandardCharsets.UTF_8);
+        return value == null ? null : new Title(new String(value.bytes(), StandardCharsets.UTF_8), value.version());
     }
 
     @Override
@@ -101,5 +107,17 @@ public class AgentSessionServiceImpl implements AgentSessionService {
 
     private static String titlePath(String agentId, String sessionId) {
         return "thread-titles/" + agentId + "/" + sessionId;
+    }
+
+    @Override
+    public boolean claimTitleGeneration(long userId, String agentId, String sessionId) {
+        return objects.compareAndSet(userId, "thread-title-attempts/" + agentId + "/" + sessionId,
+                0, new byte[] {1});
+    }
+
+    @Override
+    public boolean nameIfAbsent(long userId, String agentId, String sessionId, String title) {
+        return objects.compareAndSet(userId, titlePath(agentId, sessionId), 0,
+                title.getBytes(StandardCharsets.UTF_8));
     }
 }

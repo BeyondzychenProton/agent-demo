@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
+import { publishThreadTitle, useThreadTitles } from "@/readmodel/threadTitles";
 import { ChangePasswordButton } from "@/auth/ChangePasswordButton";
 import { AccountMenu } from "@/components/AccountMenu";
 import { THREAD_AGENT_ID } from "@/copilot/constants";
@@ -45,8 +46,9 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
     startNewThread,
   } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
   const [pinned, setPinned] = useState<Set<string>>(new Set());
+  const titledThreads = useThreadTitles(catalogThreads);
   // CopilotKit 会重新按更新时间排序；这里在它的已加载窗口上补充用户置顶顺序。
-  const threads: SidebarThread[] = catalogThreads.map(thread => ({ ...thread, pinned: pinned.has(thread.id) }))
+  const threads: SidebarThread[] = titledThreads.map(thread => ({ ...thread, pinned: pinned.has(thread.id) }))
     .sort((left, right) => Number(right.pinned) - Number(left.pinned));
   useEffect(() => {
     if (h5) return;
@@ -146,6 +148,10 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error("未能更新对话，请重试");
+    if ("name" in body) {
+      publishThreadTitle(await response.json());
+      return;
+    }
     await refetchThreads();
     window.dispatchEvent(new Event("thread-catalog-changed"));
   };
