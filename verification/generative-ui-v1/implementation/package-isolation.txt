@@ -1,0 +1,2 @@
+Production jar inspection: no ReadModelTestServer, HtmlUiTurnTest, ChatTestDatabase, html-artifact-harness entries.
+Assets: htmlui/html-ui-v1.txt, htmlui/preview.html
