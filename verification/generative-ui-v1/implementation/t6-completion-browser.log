@@ -1,0 +1,21 @@
+[WebServer] (node:9860) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+[WebServer] (Use `node --trace-warnings ...` to show where the warning was created)
+
+Running 6 tests using 1 worker
+
+(node:19564) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[WebServer] 09:40:04 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 1 tests\e2e\html-artifact.spec.ts:2:1 › 正式消息入口HTML-only、禁止态、完成态及迟到响应 (5.7s)
+[WebServer] 09:40:06 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 2 tests\e2e\html-artifact.spec.ts:16:1 › 长正文必须完整读取全部分页后才激活HTML (1.8s)
+[WebServer] 09:40:08 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 3 tests\e2e\html-artifact.spec.ts:30:1 › 同一AST混排Markdown/OpenUI/HTML，切到重写版本不读取产物 (1.9s)
+[WebServer] 09:40:09 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 4 tests\e2e\html-artifact.spec.ts:51:1 › 撤销期间晚到正文不能挂载旧可视化 (1.4s)
+[WebServer] 09:40:11 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 5 tests\e2e\html-preview.spec.ts:3:1 › 双层预览本地计算、主题不重置、尺寸边界及撤销卸载 (2.1s)
+[WebServer] 09:40:13 [vite] (client) [console.warn] Lit is in dev mode. Not recommended for production! See https://lit.dev/msg/dev-mode for more information.
+  ok 6 tests\e2e\html-preview.spec.ts:19:1 › 多帧预算、连续尺寸和重复挂载有界，宿主继续响应 (2.5s)
+
+  6 passed (19.7s)

@@ -183,6 +183,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
           : text.includes("::html-artifact{") || caps.renderEnabled && renderEligible(entry, shown, inProcess) && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <Suspense fallback={<p>正在加载交互界面…</p>}><OpenUIReply key={shown.versionKey} text={text} entry={entry} threadId={threadId} original={shown.source === "original"} display={shown} inProcess={inProcess} /></Suspense>
           : !caps.renderEnabled && /(?:`{3,}|~{3,})openui-lang\b/.test(text) ? <ReadableUiText text={text} />
           : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+        {!inProcess && shown.source === "original" && shown.completeness === "preview" && shown.phase === "completed" && isCompletedAnswer(item)
+          && <FullAnswer key={`${entry.itemId}:${entry.contentVersion}:${shown.versionKey}`} entry={entry} threadId={threadId} />}
       </SoftMessageBubble>;
     };
     return <>
@@ -213,6 +215,43 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </div>
   );
 });
+
+/** 用户显式读取完整正文后才进入富展示；预览与部分分页永不执行。 */
+function FullAnswer({ entry, threadId }: { entry: ViewItem; threadId: string }) {
+  const [load, setLoad] = useState(false), [text, setText] = useState<string>(), [error, setError] = useState("");
+  const bytes = entry.details.text?.bytes ?? 0;
+  // 富展示解析有独立内存预算；更大正文继续使用原分页文字阅读。
+  const withinBudget = bytes > 0 && bytes <= 262144;
+  useEffect(() => {
+    if (!load || !withinBudget) return;
+    const abort = new AbortController();
+    setError(""); setText(undefined);
+    void (async () => {
+      let cursor = "0", combined = "";
+      const seen = new Set<string>();
+      while (!abort.signal.aborted) {
+        if (seen.has(cursor)) throw new Error("完整正文读取未完成，请重试");
+        seen.add(cursor);
+        const response = await fetch(`/api/v2/threads/${encodeURIComponent(threadId)}/items/${encodeURIComponent(entry.itemId)}/content?version=${entry.contentVersion}&field=text&cursor=${encodeURIComponent(cursor)}`, { signal: abort.signal, credentials: "include", cache: "no-store" });
+        if (!response.ok) throw new Error("该内容版本暂不可读，请刷新消息");
+        const value = await response.json() as { blocks: unknown[]; nextCursor: string | null };
+        if (!Array.isArray(value.blocks) || !value.blocks.every(block => typeof block === "string") || !(value.nextCursor === null || typeof value.nextCursor === "string")) throw new Error("完整正文读取未完成，请重试");
+        combined += value.blocks.join("");
+        if (new TextEncoder().encode(combined).length > 262144) throw new Error("正文超出完整交互展示预算，请按页阅读");
+        if (value.nextCursor === null) { if (!abort.signal.aborted) setText(combined); return; }
+        cursor = value.nextCursor;
+      }
+    })().catch(caught => { if (!abort.signal.aborted) { setError(caught.message); setLoad(false); } });
+    return () => abort.abort();
+  }, [load, withinBudget, entry.itemId, entry.contentVersion, threadId]);
+  if (!withinBudget) return <p className="text-xs text-muted-foreground">正文较大，请在下方按页阅读；完整交互展示上限256 KiB。</p>;
+  if (text !== undefined) {
+    const { text: omitted, ...details } = entry.details;
+    const full = { ...entry, details, item: { ...entry.item, text } } as ViewItem;
+    return <div className="mt-3"><Suspense fallback={<p>正在加载完整回答…</p>}><OpenUIReply text={text} entry={full} threadId={threadId} original display={{ ...originalDisplay(full), completeness: "full" }} /></Suspense></div>;
+  }
+  return <div className="mt-2 text-xs"><button className="underline" disabled={load} onClick={() => setLoad(true)}>{load ? "正在加载完整回答…" : "加载完整回答及可视化"}</button>{error && <p role="status">{error}</p>}</div>;
+}
 
 /** 巨大内容一次只保留一页；展开前不下载，不把全文隐藏在折叠 DOM 中。 */
 function ContentDetail({ threadId, entry, field, bytes }: { threadId: string; entry: ViewItem; field: string; bytes: number }) {
