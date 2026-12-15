@@ -36,3 +36,15 @@ frontend/playwright-report/
 !.env.example
 **/*.local.xml
 **/*.local.properties
+
+# Local AgentScope runtime workspace
+/.agentscope/
+
+# Local project notes and agent instructions
+/README.md
+/AGENTS.md
+/ag-ui/AGENTS.md
+/frontend/AGENTS.md
+
+# Local meeting skill package
+/meeting-booking-1.0.2.zip
