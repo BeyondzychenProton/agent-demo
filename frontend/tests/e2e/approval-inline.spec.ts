@@ -26,7 +26,7 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
     if (path === "/api/auth/me") return route.fulfill({ json: { userId: 6, name: "测试用户", admin: true } });
     if (path.endsWith("/view")) return route.fulfill({ json: { page: { items: [card()], eventCursor: "0", hasMore: false }, status: status() } });
     if (path.endsWith("/interactions")) return route.fulfill({ json: { items: received ? [] : [card()] } });
-    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: `event: item\ndata: ${JSON.stringify({ cursor: "1", item: card() })}\n\n` });
     if (path.endsWith("/answer")) return (async () => { received = true; await blocked; return route.fulfill({ json: { status: "queued" } }); })();
     return route.fulfill({ json: { items: [], threads: [], skills: [] } });
   });
@@ -49,10 +49,12 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   await approval.getByRole("button", { name: "确认预约", exact: true }).click();
   await expect(approval.getByRole("button", { name: "处理中…" })).toBeDisabled();
   release();
-  await expect(approval).toContainText("答复已接收");
+  await expect(approval).toHaveAttribute("data-state", "working");
+  await expect(approval).not.toContainText("答复已接收");
+  await expect(approval.getByRole("button", { name: "核对当前状态" })).toHaveCount(0);
   await expect(approval).not.toContainText("预约已创建，待核验");
   completed = true;
-  await approval.getByRole("button", { name: "核对当前状态" }).click();
+
   await expect(approval).toContainText("预约已创建，待核验");
   await approval.getByRole("button", { name: "收起审批结果" }).click();
   await expect(approval).toHaveCount(0);

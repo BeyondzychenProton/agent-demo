@@ -18,7 +18,7 @@ async function mount(page: Page, legacy = false, failFirstAnswer = false) {
     if (path === "/api/auth/me") return route.fulfill({ json: { userId: 1, name: "受控测试用户", admin: true } });
     if (path.endsWith("/view")) return route.fulfill({ json: { page: { items: [item()], eventCursor: "0", hasMore: false }, status: { syncState: "ready", pendingCount: done ? 0 : 1, revision: done ? 2 : 1 } } });
     if (path.endsWith("/interactions")) return route.fulfill({ json: { items: done ? [] : [item()] } });
-    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+    if (path.endsWith("/events")) return route.fulfill({ contentType: "text/event-stream", body: `event: item\ndata: ${JSON.stringify({ cursor: "1", item: item() })}\n\n` });
     if (path.endsWith("/answer")) {
       submitted.push(route.request().postDataJSON());
       if (failFirstAnswer && submitted.length === 1) return route.fulfill({ status: 503, json: { error: "暂不可用" } });
@@ -39,8 +39,9 @@ test("非会议摘要共用卡片，刷新保留字段且 completed 不误报业
   await page.reload(); await expect(f.card).toContainText("真实新值");
   await f.card.getByRole("button", { name: "确认执行", exact: true }).click();
   expect(f.submitted).toEqual([{ decision: "approve", action: "approve" }]);
-  await expect(f.card).toContainText("答复已接收");
-  f.complete(); await f.card.getByRole("button", { name: "核对当前状态" }).click();
+  await expect(f.card).not.toContainText("答复已接收");
+  await expect(f.card.getByRole("button", { name: "核对当前状态", exact: true })).toHaveCount(0);
+  f.complete();
   await expect(f.card).toContainText("调用已结束，结果见记录"); await expect(f.card).not.toContainText("发送成功");
 });
 for (const [label, action] of [["修改信息", "modify"], ["放弃本次操作", "abandon"]] as const) {
@@ -71,7 +72,8 @@ test("移除执行详情后，提交异常仍可核对状态并重试同一决�
   await f.card.getByRole("button", { name: "核对当前状态", exact: true }).click();
   expect(f.submitted).toEqual([{ decision: "reject", action: "modify", reason: "请改为明天" }]);
   await f.card.getByRole("button", { name: "重试同一提交", exact: true }).click();
-  await expect(f.card).toContainText("答复已接收");
+  await expect(f.card).not.toContainText("答复已接收");
+  await expect(f.card.getByRole("button", { name: "核对当前状态", exact: true })).toHaveCount(0);
   expect(f.submitted).toEqual([{ decision: "reject", action: "modify", reason: "请改为明天" }, { decision: "reject", action: "modify", reason: "请改为明天" }]);
 });
 

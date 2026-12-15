@@ -102,7 +102,7 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
     const reason = retrying ? retry?.reason ?? "" : selectedAction === "modify" ? modification.trim() : "";
     if (selectedAction === "modify" && (!reason || reason.length > 1500)) return;
     const option = retrying ? retry?.option : decision === "reject" ? "__decline" : chosen;
-    submitting.current = true; setBusy(true); setRetry(null); setNotice("正在提交…");
+    submitting.current = true; setBusy(true); setRetry(null); setNotice("");
     const path = `/api/threads/${encodeURIComponent(threadId)}/interactions/${encodeURIComponent(card.hitl.requestId)}/${isChoice ? "choice" : "answer"}`;
     try {
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
@@ -112,7 +112,7 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
         setNotice(response.status === 409 ? "状态已变化，请核对当前结果" : "暂时无法确认提交结果，请核对后再操作");
         if (response.status >= 500) setRetry({ decision, reason, option, action: selectedAction });
         if (response.status === 400) { submitting.current = false; setBusy(false); }
-      } else setNotice("答复已接收，正在等待执行结果…");
+      } else setNotice("");
       await getThreadStore(threadId).refresh();
       await reload();
     } catch {
