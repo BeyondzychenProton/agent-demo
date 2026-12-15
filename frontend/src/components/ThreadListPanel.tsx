@@ -3,7 +3,7 @@ import {
   useThreads,
   type Thread,
 } from "@copilotkit/react-core/v2";
-import { Check, ChevronLeft, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, MessageCirclePlus, PanelLeftClose, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -28,8 +28,9 @@ function accountLabel(user: AuthUser) {
   return user.phone;
 }
 
-export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCollapse, onSelect, onNewThread, h5 = false }: {
+export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searching, onSearch, onCollapse, onSelect, onNewThread, h5 = false }: {
   user?: AuthUser; onLogout?: () => void; onAdmin?: () => void; hidden?: boolean; onCollapse?: () => void;
+  searching?: boolean; onSearch?: (open: boolean) => void;
   onSelect?: () => void; onNewThread?: () => void; h5?: boolean;
 } = {}) {
   const [query, setQuery] = useState("");
@@ -221,9 +222,9 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
     } finally { await refetchThreads(); setBusy(false); }
   };
 
+  const search = h5 || searching ? query.trim().toLowerCase() : "";
+  const results = search ? threads.filter(thread => friendlyThreadTitle(thread).toLowerCase().includes(search)) : threads;
   if (h5) {
-    const search = query.trim().toLowerCase();
-    const results = threads.filter(thread => friendlyThreadTitle(thread).toLowerCase().includes(search));
     return <aside className="h5-history" aria-label="历史对话" hidden={hidden}>
       <header className="h5-header">
         <button type="button" onClick={onCollapse}><ChevronLeft size={18} aria-hidden />返回</button>
@@ -258,6 +259,10 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
     </aside>;
   }
 
+  const closeSearch = () => {
+    setQuery("");
+    onSearch?.(false);
+  };
   return (
     <aside
       className={cn("grid h-full w-[260px] min-w-0 max-w-[260px] shrink-0 grid-rows-[auto_auto_minmax(0,1fr)_auto] overflow-hidden border-r border-border/80 bg-secondary/40 max-[760px]:h-[180px] max-[760px]:w-full max-[760px]:max-w-none max-[760px]:border-r-0 max-[760px]:border-b", hidden && "hidden")}
@@ -266,18 +271,22 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
       <div className="chat-brand">
         <span className="chat-brand-logo"><img src="/brand/dolphin-source.png" alt="海豚 Logo" /></span>
         <div><h2>海豚</h2><p>SHSETS AI WORKBENCH</p></div>
+        {onSearch && <div className="chat-shortcuts">
+          <button type="button" title="搜索对话" aria-expanded={searching} onClick={() => searching ? closeSearch() : onSearch(true)}><Search size={18} /></button>
+          <button type="button" title="隐藏会话列表" onClick={() => { closeSearch(); onCollapse?.(); }}><PanelLeftClose size={18} /></button>
+        </div>}
       </div>
 
       <div className="chat-sidebar-actions">
-        <Button
-          type="button"
-          size="sm"
-          className="chat-new-thread h-9 w-full max-w-full justify-start shadow-none"
-          onClick={handleNewThread}
-        >
-          新建对话
-        </Button>
-        <p className="chat-recent-label">最近对话</p>
+        <button type="button" className="chat-new-thread flex w-full items-center gap-2" onClick={handleNewThread}>
+          <MessageCirclePlus size={17} />新建对话
+        </button>
+        {searching && !hidden ? <div className="chat-history-search">
+          <input autoFocus type="search" aria-label="搜索已加载的对话" placeholder="搜索已加载的对话"
+            value={query} onChange={event => setQuery(event.target.value)}
+            onKeyDown={event => { if (event.key === "Escape") closeSearch(); }} />
+          <button type="button" title="关闭搜索" onClick={closeSearch}><X size={16} /></button>
+        </div> : <p className="chat-recent-label">最近对话</p>}
         {selected && <div className="chat-selection-bar" role="region" aria-label="会话多选操作"><span aria-live="polite">已选{selected.size}项</span>
           <button type="button" disabled={!selected.size || busy} title={selected.size ? "删除勾选的对话" : "请先勾选需要删除的对话"}
             onClick={() => { setNotice(""); setRemove(threads.filter(thread => selected.has(thread.id))); }}>批量删除</button>
@@ -289,17 +298,19 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, onCol
       </div>
 
       <ScrollArea className="min-h-0 min-w-0 overflow-hidden px-2">
-        <div className="grid w-full max-w-full min-w-0 gap-0.5 pb-3">
+        <div className="grid grid-cols-1 w-full max-w-full min-w-0 gap-0.5 pb-3">
           {isLoading ? (
             <ThreadListHint text="正在加载会话..." />
           ) : error ? (
             <ThreadListHint text={`会话列表不可用：${error.message}`} />
+          ) : search && !results.length ? (
+            <ThreadListHint text="没有匹配的对话" />
           ) : threads.length === 0 ? (
             <ThreadListHint text="还没有会话。发送第一条消息后会自动刷新这里。" />
           ) : (
-            threads.map((thread, index) => (
+            results.map((thread, index) => (
               <div key={thread.id}>
-              {threadGroup(thread) !== (index ? threadGroup(threads[index - 1]!) : "今天") && <p className="chat-thread-date">{threadGroup(thread)}</p>}
+              {threadGroup(thread) !== (index ? threadGroup(results[index - 1]!) : "今天") && <p className="chat-thread-date">{threadGroup(thread)}</p>}
               <ThreadRow
                 key={thread.id}
                 thread={thread}

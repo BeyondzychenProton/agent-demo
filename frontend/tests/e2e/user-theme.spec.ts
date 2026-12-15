@@ -35,7 +35,7 @@ test("齿轮切换主题保留会话和草稿，刷新恢复，菜单/分享/登
   await account.press("Escape");
   await page.reload();
   await expect(page.locator(".chat-main")).toHaveCSS("background-color", "rgb(25, 28, 35)");
-  const row = page.locator(".chat-thread-title").filter({ hasText: title });
+  const row = page.locator('.chat-thread-title[aria-current="true"]');
   await row.click({ button: "right" });
   await expect(page.locator(".chat-thread-menu")).toHaveCSS("background-color", "rgb(35, 40, 50)");
   await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
@@ -53,7 +53,7 @@ test("齿轮切换主题保留会话和草稿，刷新恢复，菜单/分享/登
   await page.getByRole("button", { name: "返回会话" }).click();
   await expect(page.locator(".chat-main")).toHaveCSS("background-color", "rgb(25, 28, 35)");
   await toggle(page, "浅色");
-  await expect(page.locator(".chat-main")).toHaveCSS("background-color", "rgb(247, 249, 252)");
+  await expect(page.locator(".chat-main")).toHaveCSS("background-color", "rgb(255, 255, 255)");
   expect(await page.evaluate(() => localStorage.getItem("haizhuo.user-theme"))).toBe("light");
   await toggle(page, "深色");
   await page.route("**/api/auth/logout", route => route.fulfill({ status: 204 }));

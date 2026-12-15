@@ -2,7 +2,7 @@ import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
 import { useCopilotChatConfiguration, useThreads } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { ArrowRight, ArrowUp, Check, Menu, PanelLeftOpen, Sparkle, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, MessageCirclePlus, Search, PanelLeftOpen, Sparkle, X } from "lucide-react";
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
@@ -36,7 +36,11 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const { theme } = useUserTheme();
   const [adminOpen, setAdminOpen] = useState(() => !h5 && hasSkillManagementRoute());
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  const [searching, setSearching] = useState(false);
+  const closeNarrowSidebar = () => {
+    if (window.matchMedia("(max-width: 760px)").matches) setSidebarHidden(true);
+  };
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [titleError, setTitleError] = useState("");
@@ -50,11 +54,12 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
     window.addEventListener("thread-catalog-changed", refresh);
     return () => window.removeEventListener("thread-catalog-changed", refresh);
   }, [refetchThreads]);
-  const newH5Thread = () => {
+  const newThread = () => {
     sessionStorage.removeItem("session-chat.active-thread");
     startNewThread();
     config?.startNewThread();
-    setHistoryOpen(false);
+    if (h5) setHistoryOpen(false);
+    else closeNarrowSidebar();
   };
   const activeThread = threadId ? threads.find(thread => thread.id === threadId) : undefined;
   const headerTitle = activeThread
@@ -85,13 +90,13 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   if (h5) return (
     <main className="h5-shell">
       <ThreadListPanel user={user} onLogout={onLogout} h5 hidden={!historyOpen}
-        onCollapse={() => setHistoryOpen(false)} onSelect={() => setHistoryOpen(false)} onNewThread={newH5Thread} />
+        onCollapse={() => setHistoryOpen(false)} onSelect={() => setHistoryOpen(false)} onNewThread={newThread} />
       <section className="h5-chat" hidden={historyOpen}>
         <header className="h5-header">
           <h1>海卓大脑</h1>
           <nav aria-label="对话操作">
             <button type="button" onClick={() => setHistoryOpen(true)}>历史</button>
-            <button type="button" onClick={newH5Thread} disabled={!threadId}>新对话</button>
+            <button type="button" onClick={newThread} disabled={!threadId}>新对话</button>
           </nav>
         </header>
         {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} h5 /></OpenUiUser.Provider> : (
@@ -104,15 +109,19 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   return (
     <main className={`pc-chat-shell ${theme === "dark" ? "dark" : ""} flex h-screen w-screen overflow-hidden bg-background`}>
       <div className="flex h-full w-full min-w-0 max-[760px]:flex-col">
-        <ThreadListPanel user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)} />
+        <ThreadListPanel user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)}
+          searching={searching} onSearch={setSearching} onSelect={closeNarrowSidebar} onNewThread={newThread} />
         {threadId ? (
           <section className="chat-main flex min-h-0 min-w-0 flex-1 flex-col bg-card">
-            <header className="relative flex h-12 shrink-0 items-center justify-center border-b border-border/70 px-4 sm:px-6">
-              <button type="button" onClick={() => setSidebarHidden(value => !value)}
-                aria-label={sidebarHidden ? "显示会话列表" : "隐藏会话列表"} title={sidebarHidden ? "显示会话列表" : "隐藏会话列表"}
-                className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground">
-                <Menu className="size-5" />
-              </button>
+            <header className="relative flex shrink-0 items-center">
+              {sidebarHidden && <>
+                <span className="chat-brand-logo"><img src="/brand/dolphin-source.png" alt="海豚 Logo" /></span>
+                <nav className="chat-shortcuts" aria-label="会话快捷操作">
+                  <button type="button" aria-label="显示会话列表" title="显示会话列表" onClick={() => setSidebarHidden(false)}><PanelLeftOpen size={18} /></button>
+                  <button type="button" aria-label="搜索对话" title="搜索对话" onClick={() => { setSearching(true); setSidebarHidden(false); }}><Search size={18} /></button>
+                  <button type="button" aria-label="新建对话" title="新建对话" onClick={newThread}><MessageCirclePlus size={18} /></button>
+                </nav>
+              </>}
               {editingTitle ? (
                 <form className="flex min-w-0 max-w-[75%] items-center gap-1" onSubmit={event => { event.preventDefault(); void saveTitle(); }}>
                   <input autoFocus aria-label="会话名称" maxLength={100} value={titleDraft}
@@ -125,8 +134,8 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
               ) : (
                 <button type="button" aria-label="修改会话名称" title="修改会话名称"
                   onClick={() => { setTitleDraft(headerTitle); setTitleError(""); setEditingTitle(true); }}
-                  className="group flex max-w-[75%] items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
-                  <span className="truncate text-lg">{headerTitle}</span>
+                  className="group flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
+                  <span className="truncate text-base">{headerTitle}</span>
                 </button>
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}

@@ -102,7 +102,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     </p>}
     {view.loading && <p role="status" className="px-1 text-sm text-muted-foreground">正在加载会话…</p>}
     {view.error && <p role="status" className="px-1 text-xs text-amber-700">{view.error} <button onClick={() => void view.reload()} className="underline">重新加载</button></p>}
-    <div ref={scroll} style={{ overflowAnchor: "none" }} className="min-h-0 flex-1 overflow-auto" onWheel={() => {
+    <div ref={scroll} style={{ overflowAnchor: "none" }} className="chat-message-scroll min-h-0 flex-1 overflow-auto" onWheel={() => {
       anchor.current = null;
       // Let onScroll decide; do not clear following before the wheel position settles.
     }} onTouchStart={() => {
@@ -115,7 +115,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
       {showWelcome ? emptyState : (!emptyState && !view.loading && !view.items.length && (
         <p className="px-1 py-8 text-center text-sm text-muted-foreground">发送一条消息，开始会话。</p>
       ))}
-      <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+      <div className="chat-message-column" style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {virtual.getVirtualItems().map(row => <div key={row.key} data-index={row.index} ref={virtual.measureElement}
           style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${row.start}px)` }}>
           <div className="pb-5">

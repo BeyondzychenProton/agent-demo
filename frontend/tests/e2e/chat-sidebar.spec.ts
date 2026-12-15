@@ -8,6 +8,8 @@ async function createThread(request: APIRequestContext, id: string, text: string
     const view = await response.json();
     return view.status.syncState === "ready" && !view.status.busy && view.page.items.some((entry: { item: { role: string } }) => entry.item.role === "assistant");
   }, { timeout: 30000 }).toBe(true);
+  // 脚本模型可能为两条会话生成相同标题，显式命名以验证后续置顶和多选的目标。
+  expect((await request.patch(`/agui/run/threads/${id}`, { data: { name: text } })).ok()).toBeTruthy();
 }
 
 test("海豚品牌、右键菜单、置顶重命名与多选删除持久生效，分享入口可用", async ({ page, request }) => {
@@ -96,4 +98,53 @@ test("海豚品牌、右键菜单、置顶重命名与多选删除持久生效�
   await expect(sidebar.getByText(other, { exact: true })).toHaveCount(0);
   const facts = await (await request.get(`/api/v2/threads/${first}/view`)).json();
   expect(facts.page.items.length).toBeGreaterThan(0);
+});
+
+test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", async ({ page, request }) => {
+  const id = `layout-sidebar-${Date.now()}`;
+  const title = "整理下周项目例会的会议议程和需要提前准备的材料";
+  await createThread(request, id, title);
+  await page.addInitScript(thread => sessionStorage.setItem("session-chat.active-thread", thread), id);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/");
+  const composer = page.locator(".chat-composer");
+  const sidebar = page.getByRole("complementary", { name: "会话列表" });
+  await expect(composer).toBeVisible();
+  const checkColumn = async () => {
+    const main = (await page.locator(".chat-main").boundingBox())!;
+    const box = (await composer.boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(800);
+    expect(Math.abs(box.x + box.width / 2 - main.x - main.width / 2)).toBeLessThan(1);
+    const column = (await page.locator(".chat-message-column").boundingBox())!;
+    expect(column.width).toBeLessThanOrEqual(Math.min(752, box.width));
+    expect(Math.abs(column.x + column.width / 2 - box.x - box.width / 2)).toBeLessThan(1);
+    const scroll = (await page.getByLabel("会话消息").boundingBox())!;
+    expect(scroll.x + scroll.width).toBe(main.x + main.width);
+  };
+  await expect(page.getByLabel("会话消息").getByText(title, { exact: true })).toBeVisible();
+  await expect(sidebar.locator(".chat-thread-row.is-active .chat-thread-more")).toBeInViewport({ ratio: 1 });
+  await checkColumn();
+  await page.screenshot({ path: "test-results/chat-expanded.png" });
+  await sidebar.getByRole("button", { name: "隐藏会话列表", exact: true }).click();
+  await expect(sidebar).toBeHidden();
+  await checkColumn();
+  await page.screenshot({ path: "test-results/chat-collapsed.png" });
+  await page.getByRole("button", { name: "搜索对话", exact: true }).click();
+  const search = page.getByRole("searchbox");
+  await expect(search).toBeFocused();
+  await search.fill("会议议程");
+  await expect(sidebar.locator(".chat-thread-title")).toHaveText([title]);
+  await search.fill("不存在的会话标题123");
+  await expect(sidebar.getByText("没有匹配的对话")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await sidebar.getByRole("button", { name: "隐藏会话列表", exact: true }).click();
+  await page.setViewportSize({ width: 375, height: 740 });
+  expect(await page.locator(".chat-main > header").evaluate(header => header.scrollWidth <= header.clientWidth)).toBe(true);
+  await page.getByRole("button", { name: "显示会话列表", exact: true }).click();
+  await expect(sidebar).toBeVisible();
+  await sidebar.getByRole("button", { name: "新建对话" }).click();
+  await expect(sidebar).toBeHidden();
+  await expect(composer).toBeVisible();
+  await checkColumn();
 });
