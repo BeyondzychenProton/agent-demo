@@ -87,7 +87,7 @@ public final class ChatSessions implements AutoCloseable {
         return new ViewReadStats(viewIndexHits.sum(), viewBuilds.sum());
     }
     private final String modelName;
-    private record CachedSnapshot(long seq, ChatHistory.Snapshot value) {}
+    private record CachedSnapshot(long seq, ChatHistory.Replay value) {}
     private final Map<String, CachedSnapshot> snapshots = java.util.Collections.synchronizedMap(
             new LinkedHashMap<>(16, 0.75f, true) {
                 @Override protected boolean removeEldestEntry(Map.Entry<String, CachedSnapshot> eldest) {
@@ -501,7 +501,7 @@ public final class ChatSessions implements AutoCloseable {
             throw new IllegalStateException("请先完成当前对话中的任务，再分享");
         var messages = new java.util.LinkedHashMap<String, SharedMessage>();
         int size = 0;
-        for (var event : log.scan(0, head.seq())) {
+        for (var event : ChatHistory.visibleEvents(log, head.seq())) {
             if (!java.util.Set.of("message/user", "turn/output").contains(event.type()) || event.data().get("message") == null) continue;
             var msg = io.agentscope.core.util.JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
             if (!(event.type().equals("message/user") && msg.getRole() == MsgRole.USER
@@ -566,14 +566,18 @@ public final class ChatSessions implements AutoCloseable {
 
     /** 现算快照：从已提交日志前缀重建消息/卡片视图（大纲 5.4.1，读日志现算，不另存状态）。 */
     public ChatHistory.Snapshot snapshot(String id) {
+        return history(id).snapshot();
+    }
+
+    public ChatHistory.Replay history(String id) {
         SessionLog log = log(id);
         var head = log.head();
         boolean idle = head.leaseUntil() <= System.currentTimeMillis();
         CachedSnapshot cached = snapshots.get(id);
         if (idle && cached != null && cached.seq() == head.seq()) return cached.value();
-        ChatHistory.Snapshot value = ChatHistory.snapshot(id, log);
-        if (idle && ChatHistory.position(id, value.cursor()) == head.seq()
-                && value.turns().stream().noneMatch(turn -> "running".equals(turn.status()))) {
+        var value = ChatHistory.replay(id, log);
+        if (idle && ChatHistory.position(id, value.snapshot().cursor()) == head.seq()
+                && value.snapshot().turns().stream().noneMatch(turn -> "running".equals(turn.status()))) {
             snapshots.put(id, new CachedSnapshot(head.seq(), value));
         }
         return value;
@@ -743,7 +747,7 @@ public final class ChatSessions implements AutoCloseable {
         return cursor;
     }
 
-    /** 页面展示快照可跨进程复用；运行中始终以最新日志视图为准。 */
+    /** 旧版展示索引不含来源版本，首次读取需按日志核实，运行中始终以最新日志视图为准。 */
     public ThreadCatalog.DisplaySnapshot display(String id) {
         SessionLog log = log(id);
         var head = log.head();
@@ -819,6 +823,11 @@ public final class ChatSessions implements AutoCloseable {
 
         Map<String, ThreadCatalog.DisplayMessage> messages = new LinkedHashMap<>();
         for (ThreadCatalog.DisplayMessage message : previous.messages()) messages.put(message.id(), message);
+        // 游标可能落在 submit 与 message/user 之间，不能把截断的当前执行误判成早期日志。
+        for (var event : added) {
+            if ("inbox/started".equals(event.type()) && "submit".equals(event.data().get("kind"))) break;
+            if ("message/user".equals(event.type()) && event.executionRunId() != null) return null;
+        }
         for (Msg message : ChatHistory.messagesFrom(head, added)) {
             MsgRole role = message.getRole();
             if (role != MsgRole.USER && role != MsgRole.ASSISTANT) continue;

@@ -64,6 +64,9 @@ public final class ReadModelTestServer {
     static class ScriptModel implements Model {
         public String getModelName() { return "本地展示联调模型"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+            String title = ChatTestDatabase.titleInput(messages, tools);
+            if (title != null) return Flux.just(ChatResponse.builder().id("title")
+                    .content(List.of(TextBlock.builder().text(title).build())).finishReason("stop").build());
             if (tools.isEmpty()) return Flux.just(ChatResponse.builder().id("rewrite")
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
@@ -108,8 +111,10 @@ public final class ReadModelTestServer {
                                 List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"))))
                         .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室")))))
                         .build())).finishReason("tool_calls").build());
+            // 压缩后上下文条数会回退。一次回答的分片共享 ID，不同回答不能覆盖历史条目。
+            String replyId = "reply-" + UUID.randomUUID();
             return Flux.range(0, 5).delayElements(Duration.ofMillis(text.contains("慢速验证") ? 600 : 100)).map(index -> ChatResponse.builder()
-                    .id("reply-" + messages.size()).content(List.of(TextBlock.builder().text(index == 4 ? "完成。" : "流式测试片段，").build()))
+                    .id(replyId).content(List.of(TextBlock.builder().text(index == 4 ? "完成。" : "流式测试片段，").build()))
                     .finishReason(index == 4 ? "stop" : null).build());
         }
     }

@@ -98,7 +98,7 @@ class OpenUiPolicyTest {
                 var row = store.page("cache", 1, null).items().getFirst();
                 var bad = new LinkedHashMap<>(row.item()); bad.put("result", "PRIVATE_CATALOG");
                 var card = JsonUtils.getJsonCodec().convertValue(bad, com.beyondzy.demo.contract.ThreadView.ToolCardViewModel.class);
-                store.commit("cache", state, state.execSeq(), state.inboxSeq(), state.leaseTag(), ReadModelStore.json(checkpoint), state.control(),
+                store.commit("cache", state, new ReadModelStore.Progress(state.execSeq(), state.inboxSeq(), state.leaseTag(), ReadModelStore.json(checkpoint), state.control(), false),
                         List.of(), Map.of(row.itemId(), card), Map.of(row.itemId(), row.orderKey()));
                 assertTrue(ReadModelStore.json(store.page("cache", 1, null)).contains("PRIVATE_CATALOG"));
             }

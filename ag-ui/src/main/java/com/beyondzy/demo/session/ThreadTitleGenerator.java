@@ -1,6 +1,7 @@
 package com.beyondzy.demo.session;
 
 import com.beyondzy.demo.readmodel.ChatItems;
+import com.beyondzy.demo.readmodel.ChatHistory;
 import com.beyondzy.demo.service.session.AgentSessionService;
 import io.agentscope.core.message.*;
 import io.agentscope.core.model.*;
@@ -50,7 +51,7 @@ public final class ThreadTitleGenerator implements AutoCloseable {
         long questionSeq = 0;
         boolean completed = false;
         // 首轮可因审批多次恢复，按逻辑 turn 而非模型调用次数确定边界。
-        for (var event : log.scan(0, log.head().seq())) {
+        for (var event : ChatHistory.visibleEvents(log, log.head().seq())) {
             if (firstTurn == null && "turn/start".equals(event.type())) firstTurn = event.turnId();
             if (firstTurn == null || !firstTurn.equals(event.turnId())) continue;
             if ("message/user".equals(event.type()) && question == null && event.data().get("message") != null) {

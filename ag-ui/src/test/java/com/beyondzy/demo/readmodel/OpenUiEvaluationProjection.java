@@ -31,7 +31,7 @@ public final class OpenUiEvaluationProjection {
                             io.agentscope.core.message.ToolResultBlock.text(result).withIdAndName(call, "controlled_query").withState(io.agentscope.core.message.ToolResultState.SUCCESS), "{}", null, null);
                     raw.add(tool); views.put(tool.id(), ThreadViewAssembler.item(tool)); orders.put(tool.id(), 5L);
                 }
-                store.commit("model-evaluation", state, state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}", raw, views, orders);
+                store.commit("model-evaluation", state, new ReadModelStore.Progress(state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}", false), raw, views, orders);
                 var out = new LinkedHashMap<String, Object>(); out.putAll(row);
                 out.put("bytes", text.getBytes(StandardCharsets.UTF_8).length);
                 out.put("entry", store.page("model-evaluation", 1, null).items().getFirst());

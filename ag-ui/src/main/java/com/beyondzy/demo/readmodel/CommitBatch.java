@@ -6,7 +6,7 @@ import java.util.List;
  * 读模型一次提交的写指令批次。
  * 由 Store 完成预览/指纹/HITL 判定后组装；PersistenceService 按 raws → items → head 顺序同事务执行。
  */
-public record CommitBatch(List<RawWrite> raws, List<ItemWrite> items, HeadWrite head) {
+public record CommitBatch(List<RawWrite> raws, List<ItemWrite> items, HeadWrite head, boolean replace) {
 
     /** 原始条目幂等写入。 */
     public record RawWrite(String id, String payload) {}

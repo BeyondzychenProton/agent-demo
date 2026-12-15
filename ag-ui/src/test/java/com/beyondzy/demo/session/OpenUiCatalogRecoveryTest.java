@@ -25,6 +25,8 @@ class OpenUiCatalogRecoveryTest {
         final boolean before;
         ResumeModel(boolean before) { this.before = before; }
         @Override public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+            String title = ChatTestDatabase.titleInput(messages, tools);
+            if (title != null) return reply(TextBlock.builder().text(title).build());
             var results = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream()).toList();
             boolean loader = tools.stream().anyMatch(t -> OpenUiPolicy.TOOL_NAME.equals(t.getName()));
             String text = ReadModelStore.json(messages);
@@ -115,6 +117,22 @@ class OpenUiCatalogRecoveryTest {
                 sessions.submit("compaction", "ui", "按需界面", null, OpenUiTurnMiddleware.VERSION, "web-pc");
                 OpenUiCatalogTest.settled(sessions, "compaction", "ui");
                 assertTrue(summaries.get() > 0); assertTrue(model.seen.stream().allMatch(o -> o.fullResults() <= 1));
+                // 真实框架仍把摘要写入上下文，任何对外展示都只能看到两次主动提交。
+                var facts = OpenUiCatalogTest.facts(sessions, "compaction");
+                assertTrue(facts.stream().anyMatch(e -> "message/user".equals(e.type())
+                        && e.payloadJson().contains("__compaction_summary__")));
+                var expected = List.of("普通历史问答".repeat(50), "按需界面");
+                sessions.projection().sync("compaction");
+                var page = sessions.projection().store().page("compaction", 50, null);
+                assertAll(
+                        () -> assertEquals(expected, page.items().stream().filter(i -> "user".equals(i.item().get("role")))
+                                .map(i -> i.item().get("text")).toList()),
+                        () -> assertEquals(expected, sessions.snapshot("compaction").messages().stream()
+                                .filter(m -> m.getRole() == MsgRole.USER).map(Msg::getTextContent).toList()),
+                        () -> assertEquals(expected, sessions.display("compaction").messages().stream()
+                                .filter(m -> m.role().equals("user")).map(ThreadCatalog.DisplayMessage::text).toList()),
+                        () -> assertEquals(expected, sessions.shareSnapshot("compaction").messages().stream()
+                                .filter(m -> m.role().equals("user")).map(ChatSessions.SharedMessage::text).toList()));
                 long loads = OpenUiCatalogTest.facts(sessions, "compaction").stream().filter(e -> e.type().equals("action/end") && e.payloadJson().contains("Component Signatures")).count();
                 assertTrue(loads >= 1 && loads <= 2);
                 Files.writeString(Path.of("target/openui-c1-recovery.jsonl"), ReadModelStore.json(Map.of("nativeCompaction", true,

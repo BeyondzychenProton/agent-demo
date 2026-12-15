@@ -1,6 +1,7 @@
 package com.beyondzy.demo.readmodel;
 
 import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionInteractions;
 import io.agentscope.core.session.SessionLog;
@@ -10,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.StreamSupport;
 
 /**
  * 快照与游标：快照和它的 cursor 都来自同一个已提交前缀，保证不漏、不重（大纲 5.4.1）。
@@ -46,20 +48,38 @@ public final class ChatHistory {
             String activeRun,
             boolean hasInteractions) {}
 
-    /** 现算快照：scan 已提交前缀 → transcript 消息 → ChatItems 聚合卡片 → pending 待答。 */
+    /** 来源状态仅供服务端接续，不放入发给浏览器的 Snapshot。每个订阅独立推进自己的游标。 */
+    public record Replay(Snapshot snapshot, UserMessageOrigin.State origin) {
+        public UserMessageOrigin originAt(SessionLog log, long after) {
+            long seq = position(snapshot.sessionId(), snapshot.cursor());
+            if (after > seq) throw new IllegalArgumentException("游标已超过历史水位，请重新加载快照");
+            if (after != seq) return UserMessageOrigin.at(log, after);
+            var restored = new UserMessageOrigin();
+            restored.restore(origin);
+            return restored;
+        }
+    }
+
     public static Snapshot snapshot(String sessionId, SessionLog log) {
+        return replay(sessionId, log).snapshot();
+    }
+
+    /** 一次顺序读取同时生成消息、卡片和恢复状态。审批仍使用未经展示过滤的执行事实。 */
+    public static Replay replay(String sessionId, SessionLog log) {
         var head = log.head();
         // 活跃 run 必须与下方事实扫描读自同一个 head，避免跨越 run 写入租约造成误标
         String activeRun = head.leaseUntil() > System.currentTimeMillis() ? head.owner() : null;
         var facts = new ArrayList<SessionEvent>();
-        log.scan(0, head.seq()).forEach(facts::add);
-        var prefix = new Prefix(head, List.copyOf(facts));
+        var visible = new ArrayList<SessionEvent>();
+        var items = new ChatItems();
 
         // 按 turnId 归并轮次：run/start 标 running/interrupted，run/end 用终态覆盖
         var turns = new LinkedHashMap<String, Turn>();
         long checkpoint = 0;
         boolean hasInteractions = false;
-        for (var fact : facts) {
+        for (var fact : log.scan(0, head.seq())) {
+            facts.add(fact);
+            if (items.apply(fact)) visible.add(fact);
             if (fact.type().equals("state/checkpoint")) checkpoint = fact.seq();
             // 页面读取只在存在审批事实时才需要联合查询 Inbox；普通会话可跳过整段交互重扫。
             if (fact.type().startsWith("interaction/")) hasInteractions = true;
@@ -82,23 +102,37 @@ public final class ChatHistory {
                                 String.valueOf(fact.data().get("status"))));
         }
 
-        return new Snapshot(
+        var snapshot = new Snapshot(
                 sessionId,
                 cursor(sessionId, head.seq()),
-                SessionViews.transcript(prefix).messages(),
-                ChatItems.read(facts),
+                transcript(head, visible),
+                items.items(),
                 List.copyOf(turns.values()),
-                SessionInteractions.pending(prefix).values().stream()
+                hasInteractions ? SessionInteractions.pending(new Prefix(head, facts)).values().stream()
                         .map(ChatHistory::frame)
-                        .toList(),
+                        .toList() : List.of(),
                 checkpoint,
                 activeRun,
                 hasInteractions);
+        return new Replay(snapshot, items.originState());
+    }
+
+    /** 从日志起点顺序读取。调用方自行选择首问、最终回答等业务事件，无需管理输入来源。 */
+    public static Iterable<SessionEvent> visibleEvents(SessionLog log, long through) {
+        return () -> StreamSupport.stream(log.scan(0, through).spliterator(), false)
+                .filter(new UserMessageOrigin()::accept).iterator();
     }
 
     /** 利用框架的消息视图，只整理指定范围内新增的已提交事实。 */
     public static List<Msg> messagesFrom(SessionLog.Head head, List<SessionEvent> facts) {
-        return SessionViews.transcript(new Prefix(head, facts)).messages();
+        return transcript(head, facts.stream().filter(new UserMessageOrigin()::accept).toList());
+    }
+
+    private static List<Msg> transcript(SessionLog.Head head, List<SessionEvent> visible) {
+        // transcript 还会从 migration/baseline 直接读取历史上下文。
+        return SessionViews.transcript(new Prefix(head, visible)).messages().stream()
+                .filter(msg -> msg.getRole() != MsgRole.USER || UserMessageOrigin.chatInput(msg))
+                .toList();
     }
 
     /** 拼装游标字符串 session:seq。 */

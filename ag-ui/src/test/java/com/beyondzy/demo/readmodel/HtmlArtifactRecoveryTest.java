@@ -21,7 +21,7 @@ class HtmlArtifactRecoveryTest {
                 List.of(TextBlock.builder().text("完成").build()), List.of(), null, null, "",
                 com.beyondzy.demo.enums.chat.MessagePurpose.FINAL, com.beyondzy.demo.enums.chat.MessageCompletion.COMPLETED);
         try (var db = new ChatTestDatabase(); var store = new ReadModelStore(db.readModels)) {
-            store.commit("thread", null, 3, 0, "idle", "{}", "{}", List.of(raw, answer),
+            store.commit("thread", null, new ReadModelStore.Progress(3, 0, "idle", "{}", "{}", false), List.of(raw, answer),
                     Map.of(raw.id(), ThreadViewAssembler.item(raw), answer.id(), ThreadViewAssembler.item(answer)),
                     Map.of(raw.id(), 1L, answer.id(), 2L));
             var source = ToolResultResolver.resolve(store, "thread", answer.id(), "call");
@@ -40,7 +40,7 @@ class HtmlArtifactRecoveryTest {
             var decorated = Map.of("kind", "tool-card", "name", HtmlArtifactExposure.TOOL_NAME,
                     "toolCallId", "call", "turnId", "turn", "arguments", marker.repeat(1000),
                     "hitl", Map.of("requestId", "call", "payload", marker.repeat(1000)));
-            store.commit("thread", null, 1, 0, "idle", marker, marker, List.of(raw),
+            store.commit("thread", null, new ReadModelStore.Progress(1, 0, "idle", marker, marker, false), List.of(raw),
                     Map.of(raw.id(), decorated), Map.of(raw.id(), 1L));
             assertFalse(db.jdbc.queryForObject("SELECT payload FROM rm_item", String.class).contains(marker));
             assertEquals(0, db.jdbc.queryForObject("SELECT COUNT(*) FROM rm_content", Integer.class));

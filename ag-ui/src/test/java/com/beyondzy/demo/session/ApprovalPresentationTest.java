@@ -142,9 +142,16 @@ class ApprovalPresentationTest {
             assertThrows(IllegalArgumentException.class,()->sessions.answerAction("test","call","reject","x".repeat(1501),"modify"));
             sessions.answerAction("test","call","reject","请改到明天","modify");
             sessions.answerAction("test","call","reject","请改到明天","modify");
-            await(()->"rejected".equals(card(sessions).hitl().interactionStatus())&&sessions.snapshot("test").activeRun()==null);
-            assertEquals(0,sends.get());assertTrue(card(sessions).hitl().reason().contains("本轮查询"));
-            assertTrue(card(sessions).hitl().reason().contains("用户修改要求：请改到明天"));
+            // 先等原请求解决且续跑结束，避免在双日志仍在追加时反复构建整张审批卡。
+            await(() -> {
+                var snapshot = sessions.snapshot("test");
+                return snapshot.pending().isEmpty() && snapshot.activeRun() == null;
+            });
+            var decision = card(sessions).hitl();
+            assertEquals("rejected", decision.interactionStatus());
+            assertEquals(0, sends.get());
+            assertTrue(decision.reason().contains("本轮查询"));
+            assertTrue(decision.reason().contains("用户修改要求：请改到明天"));
             assertThrows(IllegalStateException.class,()->sessions.answerAction("test","call","reject","另一个要求","modify"));
             assertThrows(IllegalStateException.class,()->sessions.answerAction("test","call","reject","","abandon"));
         }

@@ -41,6 +41,12 @@ public final class IncrementalEventProjection {
     private final ToolCallsAccumulator toolFragments = new ToolCallsAccumulator();
     private final ChatItems messageItems = new ChatItems();
 
+    public IncrementalEventProjection() {}
+
+    public IncrementalEventProjection(UserMessageOrigin.State origin) {
+        messageItems.restoreOrigin(origin);
+    }
+
     public List<ThreadView.IncrementalEvent> apply(List<SessionEvent> events) {
         List<ThreadView.IncrementalEvent> out = new ArrayList<>();
         for (SessionEvent event : events) {

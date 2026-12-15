@@ -1,12 +1,11 @@
 package com.beyondzy.demo.session;
 
 import io.agentscope.core.message.Msg;
-import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionInbox;
 import io.agentscope.core.session.SessionLog;
-import io.agentscope.core.util.JsonUtils;
 import com.beyondzy.demo.service.display.DisplayIndexService;
+import com.beyondzy.demo.readmodel.UserMessageOrigin;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
@@ -35,6 +34,8 @@ public final class ThreadCatalog {
     private final Supplier<List<String>> ids;
     private final Function<String, SessionLog> logs;
     private final Map<String, Cached> summaries = new HashMap<>();
+    // display_head 没有格式列。进程首次访问按日志重建，以后只增量复用本版确认过的水位。
+    private final Map<String, Long> verifiedDisplays = new HashMap<>();
     private final DisplayIndexService displayIndex;
 
     ThreadCatalog(Supplier<List<String>> ids, Function<String, SessionLog> logs, DisplayIndexService displayIndex) {
@@ -72,7 +73,7 @@ public final class ThreadCatalog {
                 SessionInbox.Command command = event.payload(SessionInbox.Command.class);
                 if (!command.kind().equals("submit")) continue;
                 for (Msg message : command.messages()) {
-                    if (message.getRole() != MsgRole.USER) continue;
+                    if (!UserMessageOrigin.chatInput(message)) continue;
                     String value = message.getTextContent();
                     if (value == null || value.isBlank()) continue;
                     name = title(value); named = true; break;
@@ -88,11 +89,12 @@ public final class ThreadCatalog {
         }
         // 兼容早期只有执行日志、没有 Inbox 的会话；正常新会话无需扫描执行前缀。
         if (!named && head > 0) {
+            var origin = new UserMessageOrigin();
             for (SessionEvent event : log.scan(0, head)) {
                 if (event.occurredAt() > 0) createdAt = Math.min(createdAt, event.occurredAt());
-                if (!event.type().equals("message/user") || event.data().get("message") == null) continue;
                 try {
-                    Msg message = JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
+                    Msg message = origin.observe(event);
+                    if (message == null) continue;
                     String value = message.getTextContent();
                     if (value != null && !value.isBlank()) {
                         name = title(value);
@@ -137,8 +139,10 @@ public final class ThreadCatalog {
     synchronized DisplaySnapshot previousDisplay(String id, long seq) { return readDisplay(id, seq, true); }
 
     private DisplaySnapshot readDisplay(String id, long seq, boolean previous) {
+        Long verified = verifiedDisplays.get(id);
+        if (verified == null) return null;
         var snapshot = displayIndex.readSnapshot(id, seq, previous);
-        if (snapshot == null) return null;
+        if (snapshot == null || snapshot.seq() != verified.longValue()) return null;
         List<DisplayMessage> messages = snapshot.messages().stream()
                 .map(item -> new DisplayMessage(item.getMessageId(), item.getRole(), item.getContent())).toList();
         List<DisplayTurn> turns = snapshot.turns().stream()
@@ -151,6 +155,7 @@ public final class ThreadCatalog {
         displayIndex.saveSnapshot(id, value.seq(),
                 value.messages().stream().map(item -> new DisplayIndexService.Message(item.id(), item.role(), item.text())).toList(),
                 value.turns().stream().map(item -> new DisplayIndexService.Turn(item.runId(), item.status())).toList());
+        verifiedDisplays.put(id, value.seq());
     }
 
     public static String title(String text) {

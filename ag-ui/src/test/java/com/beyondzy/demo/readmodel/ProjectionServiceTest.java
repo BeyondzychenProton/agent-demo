@@ -83,6 +83,51 @@ class ProjectionServiceTest {
         assertEquals(ReadModelStore.json(expected), ReadModelStore.json(actual));
     }
 
+    @Test void 旧版本升级失败保留历史且成功后旧游标过期() {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            var user = Msg.builder().id("legacy").role(MsgRole.USER).textContent("保留旧问题").build();
+            append(sessions, event(1, "message/user", Map.of("message", user)));
+            sessions.projection().sync("thread");
+            var store = sessions.projection().store();
+            var old = store.state("thread");
+            var cursor = store.page("thread", 50, null).eventCursor();
+            database.jdbc.update("UPDATE rm_head SET checkpoint = ?",
+                    "{\"format\":6,\"openItems\":[],\"drafts\":[],\"aliases\":{},\"auxiliaryCalls\":[]}");
+            database.jdbc.update("UPDATE rm_item SET payload=REPLACE(payload, '保留旧问题', '旧投影')");
+            database.jdbc.execute("ALTER TABLE rm_head ADD CONSTRAINT only_old CHECK (generation = '" + old.generation() + "')");
+            try (var projection = new ProjectionService(sessions::log, database.readModels)) {
+                assertThrows(IllegalStateException.class, () -> projection.sync("thread"));
+                assertEquals(old.generation(), store.state("thread").generation());
+                assertEquals("旧投影", store.page("thread", 50, null).items().getFirst().item().get("text"));
+                database.jdbc.execute("ALTER TABLE rm_head DROP CONSTRAINT only_old");
+                database.jdbc.update("UPDATE rm_head SET exec_seq = 100");
+                assertThrows(IllegalStateException.class, () -> projection.sync("thread"));
+                assertEquals(old.generation(), store.state("thread").generation());
+                database.jdbc.update("UPDATE rm_head SET exec_seq = 1");
+                projection.sync("thread");
+                assertThrows(ReadModelStore.Gone.class, () -> store.changes("thread", cursor));
+                assertEquals("保留旧问题", store.page("thread", 50, null).items().getFirst().item().get("text"));
+            }
+        }
+    }
+
+    @Test void 同水位下更换旧代次时不能复用已缓存的格式判定() {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, chunk(1, "原始正文"));
+            var projection = sessions.projection();
+            projection.sync("thread");
+            database.jdbc.update("UPDATE rm_head SET generation = 'legacy', checkpoint = ?",
+                    """
+                    {"format":7,"openItems":[],"drafts":[],"aliases":{},"auxiliaryCalls":[],
+                     "origin":{"turn":"turn","run":"run","kind":"submit","pending":["input"],"applied":[]}}
+                    """);
+            database.jdbc.update("UPDATE rm_item SET payload=REPLACE(payload, '原始正文', '旧投影')");
+            projection.sync("thread");
+            assertNotEquals("legacy", projection.store().state("thread").generation());
+            assertEquals("原始正文", projection.store().page("thread", 10, null).items().getFirst().item().get("text"));
+        }
+    }
+
     @Test void 投影提交失败回滚全部条目且重试不跳过日志() {
         try (var sessions = database.sessions(workspace, new ModelStub())) {
             append(sessions, chunk(1, "事务回滚后的完整内容"));

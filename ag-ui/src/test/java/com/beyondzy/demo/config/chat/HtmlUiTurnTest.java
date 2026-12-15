@@ -17,6 +17,8 @@ class HtmlUiTurnTest {
   var calls=new AtomicInteger(); String marker="ISOLATED_HTML_UNIQUE";
   Model model=new Model(){public String getModelName(){return "isolated-html-script";}
    public Flux<ChatResponse> stream(List<Msg> messages,List<ToolSchema> tools,GenerateOptions options){
+    String title=ChatTestDatabase.titleInput(messages,tools);
+    if(title!=null)return Flux.just(ChatResponse.builder().content(List.of(TextBlock.builder().text(title).build())).finishReason("stop").build());
     int index=calls.getAndIncrement();
     if(index==0){assertTrue(tools.stream().anyMatch(t->HtmlUiPolicy.TOOL_NAME.equals(t.getName())));
      return Flux.just(ChatResponse.builder().content(List.of(ToolUseBlock.builder().id("html-call")

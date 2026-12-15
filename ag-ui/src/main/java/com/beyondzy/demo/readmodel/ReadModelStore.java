@@ -25,6 +25,9 @@ public final class ReadModelStore implements AutoCloseable {
     public static final long CHANGE_TTL = 24 * 60 * 60_000L;
     public record State(String generation, long revision, long execSeq, long inboxSeq,
                         long updatedAt, String leaseTag, String checkpoint, String control) {}
+    /** 同一批事件的双日志水位与检查点，换代时从空索引开始计算版本。 */
+    public record Progress(long execSeq, long inboxSeq, String leaseTag, String checkpoint,
+                           String control, boolean replace) {}
     public record Detail(int bytes, String encoding) {}
     public record ViewItem(String itemId, long orderKey, long contentVersion,
                            Map<String, Object> item, Map<String, Detail> details) {}
@@ -94,10 +97,10 @@ public final class ReadModelStore implements AutoCloseable {
     }
 
     /** 原始聚合项、页面版本、变更记录和双水位同时提交，不发布半批状态。 */
-    public synchronized void commit(String thread, State previous, long execSeq, long inboxSeq,
-                                    String leaseTag, String checkpoint, String control,
-                                    List<ChatItems.Item> rawItems, Map<String, Object> views,
-                                    Map<String, Long> orders) {
+    public synchronized State commit(String thread, State previous, Progress progress,
+                                     List<ChatItems.Item> rawItems, Map<String, Object> views,
+                                     Map<String, Long> orders) {
+        if (progress.replace()) previous = null;
         long revision = previous == null ? 0 : previous.revision();
         String generation = previous == null ? UUID.randomUUID().toString() : previous.generation();
         long now = System.currentTimeMillis();
@@ -112,7 +115,7 @@ public final class ReadModelStore implements AutoCloseable {
                 long orderKey = orders.get(id);
                 var dryRun = preview(id, orderKey, revision + 1, entry.getValue(), false);
                 String fingerprint = json(new ViewItem(id, dryRun.item().orderKey(), 0, dryRun.item().item(), dryRun.item().details()));
-                String old = currentFingerprint(thread, id);
+                String old = previous == null ? null : currentFingerprint(thread, id);
                 if (fingerprint.equals(old)) {
                     // 内容引用大小相同时仍可能改变；完整聚合项由调用方保证只把真正变动项送入。
                     // 对存在分块的项不能仅用预览判断，必须产生新版本。
@@ -129,9 +132,11 @@ public final class ReadModelStore implements AutoCloseable {
                         id, revision, written.item().orderKey(), json(written.item()),
                         pendingOrderKey, written.blocks()));
             }
-            var head = new CommitBatch.HeadWrite(thread, generation, revision, execSeq, inboxSeq, now,
-                    leaseTag, checkpoint, control);
-            persistence.commit(new CommitBatch(List.copyOf(raws), List.copyOf(items), head));
+            var head = new CommitBatch.HeadWrite(thread, generation, revision, progress.execSeq(), progress.inboxSeq(),
+                    now, progress.leaseTag(), progress.checkpoint(), progress.control());
+            persistence.commit(new CommitBatch(List.copyOf(raws), List.copyOf(items), head, progress.replace()));
+            return new State(generation, revision, head.execSeq(), head.inboxSeq(), now,
+                    head.leaseTag(), head.checkpoint(), head.control());
         } catch (RuntimeException error) {
             throw new IllegalStateException("提交展示投影失败", error);
         }

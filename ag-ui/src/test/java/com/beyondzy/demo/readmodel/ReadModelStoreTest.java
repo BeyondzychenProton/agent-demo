@@ -18,7 +18,7 @@ class ReadModelStoreTest {
     private void put(ReadModelStore store, String id, long order, String text) {
         var state = store.state("thread");
         var message = new ThreadView.MessageItem("message", id, "turn", "run", "assistant", text, false);
-        store.commit("thread", state, state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}",
+        store.commit("thread", state, new ReadModelStore.Progress(state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}", false),
                 List.of(), Map.of(id, message), Map.of(id, order));
     }
 
@@ -85,7 +85,7 @@ class ReadModelStoreTest {
                 var message = new ThreadView.MessageItem("message", "answer", "turn", "run", "assistant", entry.getValue(), false,
                         com.beyondzy.demo.enums.chat.MessagePurpose.FINAL, com.beyondzy.demo.enums.chat.MessageCompletion.COMPLETED);
                 var state = store.state("thread");
-                store.commit("thread", state, state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}",
+                store.commit("thread", state, new ReadModelStore.Progress(state == null ? 1 : state.execSeq() + 1, 0, "idle", "{}", "{}", false),
                         List.of(), Map.of("answer", message), Map.of("answer", 20L));
                 var projected = store.page("thread", 1, null).items().get(0);
                 int bytes = entry.getValue().getBytes(StandardCharsets.UTF_8).length;

@@ -32,6 +32,8 @@ class OpenUiCatalogTest {
         final List<Seen> seen = new CopyOnWriteArrayList<>();
         public String getModelName() { return "catalog-script"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
+            String title = ChatTestDatabase.titleInput(messages, tools);
+            if (title != null) return reply(TextBlock.builder().text(title).build());
             int boundary = -1; String user = "";
             for (int i = 0; i < messages.size(); i++) if (messages.get(i).getRole() == MsgRole.USER) { boundary = i; user = messages.get(i).getTextContent(); }
             var current = messages.subList(Math.max(0, boundary), messages.size());

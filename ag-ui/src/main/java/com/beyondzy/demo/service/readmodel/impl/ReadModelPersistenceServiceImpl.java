@@ -89,6 +89,8 @@ public class ReadModelPersistenceServiceImpl implements ReadModelPersistenceServ
     public void commit(CommitBatch batch) {
         CommitBatch.HeadWrite head = batch.head();
         String thread = head.thread();
+        // 新代次已经完整生成。删除旧索引与写入新页面、检查点共用当前事务，失败整体回滚。
+        if (batch.replace()) invalidate(thread);
         LocalDateTime now = DbTimes.ofEpochMilli(head.updatedAt());
         for (CommitBatch.RawWrite raw : batch.raws()) {
             mapper.upsertRaw(thread, raw.id(), raw.payload(), now);

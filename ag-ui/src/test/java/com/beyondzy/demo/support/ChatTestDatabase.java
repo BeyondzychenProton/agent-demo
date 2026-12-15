@@ -45,6 +45,17 @@ public final class ChatTestDatabase implements AutoCloseable {
 
     private final boolean isolatedMysql;
     public ChatTestDatabase() { this(null); }
+
+    /** 标题请求共用模型，不能混入脚本模型的业务请求计数或回答重写分支。 */
+    public static String titleInput(List<io.agentscope.core.message.Msg> messages,
+                                    List<io.agentscope.core.model.ToolSchema> tools) {
+        if (!tools.isEmpty() || messages.size() != 2) return null;
+        String prompt = messages.getLast().getTextContent();
+        String prefix = "Generate the session title from this JSON array of human messages:\n";
+        if (prompt == null || !prompt.startsWith(prefix)) return null;
+        var rows = io.agentscope.core.util.JsonUtils.getJsonCodec().fromJson(prompt.substring(prefix.length()), List.class);
+        return com.beyondzy.demo.session.ThreadCatalog.title((String) ((java.util.Map<?, ?>) rows.getFirst()).get("text"));
+    }
     /** Only the separately initialized acceptance database is allowed; never reads business configuration. */
     public ChatTestDatabase(String isolatedMysqlUrl) {
         isolatedMysql = isolatedMysqlUrl != null;

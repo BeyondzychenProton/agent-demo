@@ -32,7 +32,7 @@ public final class ProjectionService implements AutoCloseable {
     private final Map<String, Watch> watched = new ConcurrentHashMap<>();
     private record Observation(SessionLog.Head head, long inboxSeq, long at) {}
     private final Map<String, Observation> observations = new ConcurrentHashMap<>();
-    private record CachedCommands(long execSeq, long inboxSeq, boolean currentFormat,
+    private record CachedCommands(String generation, long execSeq, long inboxSeq, boolean currentFormat,
                                   List<CommandProjection.Command> commands) {}
     private final Map<String, CachedCommands> commandViews = new ConcurrentHashMap<>();
     private final Map<String, Context> contexts = new LinkedHashMap<>(16, .75f, true);
@@ -93,10 +93,10 @@ public final class ProjectionService implements AutoCloseable {
                 .orElseThrow(() -> new IllegalStateException("投影 watch 需要 UserContext"));
         var previous = watched.get(thread);
         // 同一会话的多个连接只续期订阅；后台投影统一读取日志，不在每次 SSE 轮询重复初始化。
-        if (previous == null || !previous.userId().equals(userId)) logs.apply(thread);
-        watched.put(thread, new Watch(userId, System.currentTimeMillis()));
+        if (previous != null && !previous.userId().equals(userId)) logs.apply(thread);
         // 首次订阅也校验已存在的展示格式，避免先返回旧代游标和错误卡片状态。
         if (previous == null) sync(thread);
+        watched.put(thread, new Watch(userId, System.currentTimeMillis()));
     }
 
     public synchronized void sync(String thread) {
@@ -112,30 +112,40 @@ public final class ProjectionService implements AutoCloseable {
     private void syncUnsafe(String thread) {
         SessionLog log = logs.apply(thread);
         var head = log.head(); long inputHead = log.inbox().head().seq();
-        observations.put(thread, new Observation(head, inputHead, System.currentTimeMillis()));
-        var persisted = store.state(thread);
-        if (persisted != null && !commands(thread, persisted).currentFormat()) {
-            // 命令或消息语义格式升级时只重建派生索引，权威日志不变。
-            store.invalidate(thread); contexts.remove(thread); commandViews.remove(thread); persisted = null;
+        var observed = new Observation(head, inputHead, System.currentTimeMillis());
+        observations.put(thread, observed);
+        var previous = store.state(thread);
+        if (previous != null && (previous.execSeq() > head.seq() || previous.inboxSeq() > inputHead)) {
+            throw new IllegalStateException("会话日志水位回退，保留原展示索引");
         }
+        var persisted = previous != null && commands(thread, previous).currentFormat() ? previous : null;
         String lease = leaseTag(head);
         // 空闲水位未变时甚至不解码累加器，避免缓存淘汰后轮询反复加载巨大检查点。
         if (persisted != null && persisted.execSeq() == head.seq() && persisted.inboxSeq() == inputHead
                 && persisted.leaseTag().equals(lease)) return;
-        var context = contexts.computeIfAbsent(thread, key -> load(key));
-        while (contexts.size() > 32) {
-            var first = contexts.keySet().iterator().next();
-            if (first.equals(thread)) break;
-            contexts.remove(first);
+        // 换代时即使两份日志水位相同，也不能沿用旧代次的消息来源和审批状态。
+        var context = contexts.get(thread);
+        if (persisted == null || context == null || !context.state.generation().equals(persisted.generation())
+                || context.state.execSeq() != persisted.execSeq() || context.state.inboxSeq() != persisted.inboxSeq()) {
+            context = load(thread, persisted);
+            contexts.put(thread, context);
         }
+        boolean interactionChanged = replay(context, log, observed, lease);
+        commit(thread, context, observed, lease, interactionChanged, previous);
+        trimContexts();
+    }
+
+    private boolean replay(Context context, SessionLog log, Observation observed, String lease) {
+        var head = observed.head();
+        long inputHead = observed.inboxSeq();
         long after = context.state == null ? 0 : context.state.execSeq();
         long inputAfter = context.state == null ? 0 : context.state.inboxSeq();
-        if (context.state != null && after == head.seq() && inputAfter == inputHead
-                && lease.equals(context.state.leaseTag())) return;
         boolean interactionChanged = context.state == null || !lease.equals(context.state.leaseTag());
         if (after < head.seq()) {
             context.scans++;
+            long last = after;
             for (var fact : log.scan(after, head.seq())) {
+                if (fact.seq() != ++last) throw new IllegalStateException("会话执行日志不连续");
                 context.reducer.apply(fact); context.events++;
                 context.commands.execution(fact);
                 if (Set.of("tool/result", "interaction/requested", "interaction/resolved", "turn/cancelled", "inbox/started", "run/end").contains(fact.type())) {
@@ -143,63 +153,79 @@ public final class ProjectionService implements AutoCloseable {
                     interactionChanged = true;
                 }
             }
+            if (last != head.seq()) throw new IllegalStateException("会话执行日志缺失");
         }
         if (inputAfter < inputHead) {
             context.scans++;
+            long last = inputAfter;
             for (var input : log.inbox().scan(inputAfter, inputHead)) {
+                if (input.seq() != ++last) throw new IllegalStateException("会话输入日志不连续");
                 context.commands.inbox(input);
                 if (input.type().equals("inbox/accepted")) {
                     if (input.payload(SessionInbox.Command.class).kind().equals("respond")) context.inputs.add(input);
                 } else if (input.type().equals("inbox/rejected")) context.inputs.add(input);
             }
+            if (last != inputHead) throw new IllegalStateException("会话输入日志缺失");
             interactionChanged = true;
         }
         compactControl(context);
+        return interactionChanged;
+    }
+
+    private void commit(String thread, Context context, Observation observed, String lease,
+                        boolean interactionChanged, ReadModelStore.State previous) {
+        var head = observed.head();
+        long inputHead = observed.inboxSeq();
+        boolean rebuild = context.state == null;
         List<ChatItems.Item> changed = context.reducer.drainChanges();
         var raw = new LinkedHashMap<String, ChatItems.Item>();
         changed.forEach(item -> raw.put(item.id(), item));
         var interactions = HitlService.projectForDisplay(context.facts, context.inputs, head);
         if (interactionChanged) for (var interaction : interactions.values()) {
             String id = "tool:" + interaction.turnId() + ":" + interaction.call().getId();
-            if (!raw.containsKey(id)) {
+            if (!rebuild && !raw.containsKey(id)) {
                 var saved = store.raw(thread, id);
                 if (saved != null) raw.put(id, saved);
             }
         }
         var views = new LinkedHashMap<String, Object>();
         var orders = new LinkedHashMap<String, Long>();
-        long nextOrder = store.maxOrder(thread);
+        long nextOrder = rebuild || raw.isEmpty() ? 0 : store.maxOrder(thread);
+        var hitl = new HitlService();
         for (var item : raw.values()) {
             var view = ThreadViewAssembler.item(item);
             if (view == null) continue;
             var base = new ThreadView.SnapshotResponse(thread, List.of(view), List.of(), head.seq(), thread + ":" + head.seq(), null);
-            view = new HitlService().decorate(base, interactions).view().get(0);
+            view = hitl.decorate(base, interactions).view().get(0);
             views.put(item.id(), view);
-            Long order = store.order(thread, item.id());
+            Long order = rebuild ? null : store.order(thread, item.id());
             orders.put(item.id(), order == null ? ++nextOrder : order);
         }
         context.reducer.compact();
         String checkpoint = ReadModelStore.json(context.reducer.checkpoint());
         var commandCheckpoint = context.commands.checkpoint();
         String control = ReadModelStore.json(new Control(context.facts, context.inputs, commandCheckpoint));
-        store.commit(thread, context.state, head.seq(), inputHead, lease,
-                checkpoint, control,
-                changed, views, orders);
-        context.state = store.state(thread);
-        commandViews.put(thread, new CachedCommands(head.seq(), inputHead, true, commandCheckpoint.commands()));
+        var progress = new ReadModelStore.Progress(head.seq(), inputHead, lease, checkpoint, control,
+                rebuild && previous != null);
+        context.state = store.commit(thread, previous, progress, changed, views, orders);
+        commandViews.put(thread, new CachedCommands(context.state.generation(), head.seq(), inputHead,
+                true, commandCheckpoint.commands()));
         context.estimatedBytes = 2L * (checkpoint.length() + control.length()) + 65536;
-        long cachedBytes = contexts.values().stream().mapToLong(cached -> cached.estimatedBytes).sum();
-        var iterator = contexts.entrySet().iterator();
-        while (cachedBytes > 128L * 1024 * 1024 && iterator.hasNext()) {
-            var cached = iterator.next().getValue(); cachedBytes -= cached.estimatedBytes; iterator.remove();
-        }
         LOG.debug("展示投影 会话={} 执行水位={} 输入水位={} 本批变化={} 累计扫描={} 累计事件={}",
                 thread, head.seq(), inputHead, views.size(), context.scans, context.events);
     }
 
-    private Context load(String thread) {
-        var context = new Context(); context.state = store.state(thread);
-        context.reducer = new ChatItems(id -> store.raw(thread, id));
+    private void trimContexts() {
+        long cachedBytes = contexts.values().stream().mapToLong(cached -> cached.estimatedBytes).sum();
+        var iterator = contexts.entrySet().iterator();
+        while ((contexts.size() > 32 || cachedBytes > 128L * 1024 * 1024) && iterator.hasNext()) {
+            var cached = iterator.next().getValue(); cachedBytes -= cached.estimatedBytes; iterator.remove();
+        }
+    }
+
+    private Context load(String thread, ReadModelStore.State saved) {
+        var context = new Context(); context.state = saved;
+        context.reducer = new ChatItems(id -> context.state == null ? null : store.raw(thread, id));
         if (context.state != null) {
             try {
                 context.reducer.restore(ReadModelStore.decode(context.state.checkpoint(), ChatItems.Checkpoint.class));
@@ -209,8 +235,7 @@ public final class ProjectionService implements AutoCloseable {
                 context.facts.addAll(control.facts()); context.inputs.addAll(control.inputs());
             } catch (RuntimeException invalidFormat) {
                 LOG.info("展示累加器格式失效，重新投影会话：{}", thread);
-                store.invalidate(thread);
-                return load(thread);
+                return load(thread, null);
             }
         }
         return context;
@@ -245,11 +270,13 @@ public final class ProjectionService implements AutoCloseable {
 
     private CachedCommands commands(String thread, ReadModelStore.State state) {
         var cached = commandViews.get(thread);
-        if (cached != null && cached.execSeq() == state.execSeq() && cached.inboxSeq() == state.inboxSeq()) return cached;
+        if (cached != null && cached.generation().equals(state.generation())
+                && cached.execSeq() == state.execSeq() && cached.inboxSeq() == state.inboxSeq()) return cached;
         var control = ReadModelStore.decode(state.control(), Control.class);
         var checkpoint = ReadModelStore.decode(state.checkpoint(), ChatItems.Checkpoint.class);
-        var value = new CachedCommands(state.execSeq(), state.inboxSeq(), control.commands() != null
-                && checkpoint.format() == ChatItems.CHECKPOINT_FORMAT,
+        var value = new CachedCommands(state.generation(), state.execSeq(), state.inboxSeq(), control.commands() != null
+                && checkpoint.format() == ChatItems.CHECKPOINT_FORMAT && checkpoint.origin() != null
+                && checkpoint.origin().inputs() != null,
                 control.commands() == null ? List.of() : control.commands().commands());
         commandViews.put(thread, value);
         return value;

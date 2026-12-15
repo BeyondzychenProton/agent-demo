@@ -30,7 +30,7 @@ class ToolResultResolverTest {
                 ToolResultBlock.text(data).withState(ToolResultState.SUCCESS), "{}", null, null);
     }
     private void put(ReadModelStore store, ChatItems.Item answer, ChatItems.Item tool, long toolOrder) {
-        store.commit("thread", store.state("thread"), 10, 0, "idle", "{}", "{}", List.of(tool, answer),
+        store.commit("thread", store.state("thread"), new ReadModelStore.Progress(10, 0, "idle", "{}", "{}", false), List.of(tool, answer),
                 Map.of(tool.id(), ThreadViewAssembler.item(tool), answer.id(), ThreadViewAssembler.item(answer)),
                 Map.of(tool.id(), toolOrder, answer.id(), 10L));
     }

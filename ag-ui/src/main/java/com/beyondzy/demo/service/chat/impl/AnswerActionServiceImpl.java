@@ -53,7 +53,7 @@ public class AnswerActionServiceImpl implements AnswerActionService, AutoCloseab
         Map<String, Source> result = new LinkedHashMap<>();
         String finalId = null;
         long lastUser = 0;
-        for (var event : log.scan(0, log.head().seq())) {
+        for (var event : ChatHistory.visibleEvents(log, log.head().seq())) {
             if (event.type().equals("message/user")) lastUser = event.seq();
             if (!"turn/output".equals(event.type()) || event.data().get("message") == null) continue;
             Msg msg = JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);

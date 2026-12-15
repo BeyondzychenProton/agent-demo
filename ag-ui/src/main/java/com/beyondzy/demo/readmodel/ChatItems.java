@@ -8,6 +8,7 @@ import io.agentscope.core.agent.accumulator.ThinkingAccumulator;
 import io.agentscope.core.agent.accumulator.ToolCallsAccumulator;
 import io.agentscope.core.message.ContentBlock;
 import io.agentscope.core.message.Msg;
+import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.message.TextBlock;
 import io.agentscope.core.message.ThinkingBlock;
 import io.agentscope.core.message.ToolResultBlock;
@@ -31,7 +32,8 @@ import java.util.Set;
  * 按 toolCallId 聚合成卡片、run/end 时收口中间态。支持全量重放和持久化增量投影。
  */
 public final class ChatItems {
-    public static final int CHECKPOINT_FORMAT = 6;
+    public static final int CHECKPOINT_FORMAT = 8;
+    private final UserMessageOrigin origin = new UserMessageOrigin();
 
     /** 只有明确完整的 turn/output 可以成为可复制、评价和重写的源回答。 */
     public static boolean isCompletedOutput(SessionEvent event) {
@@ -169,7 +171,7 @@ public final class ChatItems {
     public record DraftState(String modelId, String itemId, List<ContentBlock> content,
                              List<ToolUseBlock> tools, String currentToolId, boolean committed) {}
     public record Checkpoint(int format, List<Item> openItems, Map<String, String> aliases,
-                             List<DraftState> drafts, Set<String> auxiliaryCalls) {}
+                             List<DraftState> drafts, Set<String> auxiliaryCalls, UserMessageOrigin.State origin) {}
 
     public Checkpoint checkpoint() {
         var open = items.values().stream().map(Entry::freeze).toList();
@@ -186,12 +188,13 @@ public final class ChatItems {
             return new DraftState(entry.getKey(), draft.item.id, draft.item.content, tools,
                     draft.tools.getCurrentToolCallId(), draft.committed);
         }).toList();
-        return new Checkpoint(CHECKPOINT_FORMAT, open, aliases, drafts, Set.copyOf(auxiliaryCalls));
+        return new Checkpoint(CHECKPOINT_FORMAT, open, aliases, drafts, Set.copyOf(auxiliaryCalls), origin.checkpoint());
     }
 
     public void restore(Checkpoint saved) {
         if (saved == null) return;
         if (saved.format() != CHECKPOINT_FORMAT) throw new IllegalArgumentException("展示累加器检查点格式已变更");
+        origin.restore(saved.origin());
         saved.openItems().forEach(item -> items.put(item.id(), new Entry(item)));
         saved.aliases().forEach((key, id) -> messages.put(key, items.get(id)));
         for (var savedDraft : saved.drafts()) {
@@ -237,16 +240,32 @@ public final class ChatItems {
     static List<Item> read(List<SessionEvent> facts) {
         var view = new ChatItems();
         facts.forEach(view::apply);
-        return view.items.values().stream()
+        return view.items();
+    }
+
+    List<Item> items() {
+        return items.values().stream()
                 .filter(item -> !item.content.isEmpty() || item.call != null || item.result != null)
                 .map(Entry::freeze)
                 .toList();
     }
 
-    /**
-     * 逐条消费已提交事件，驱动状态机与累加器。
-     */
-    public void apply(SessionEvent event) {
+    void restoreOrigin(UserMessageOrigin.State state) { origin.restore(state); }
+    UserMessageOrigin.State originState() { return origin.checkpoint(); }
+
+    /** 返回事件是否可用于聊天正文，让全量快照与增量投影共享同一次来源判定。 */
+    public boolean apply(SessionEvent event) {
+        Msg input = origin.observe(event);
+        if ("message/user".equals(event.type())) {
+            if (input == null) return false;
+            message(event, input);
+        } else {
+            aggregate(event);
+        }
+        return true;
+    }
+
+    private void aggregate(SessionEvent event) {
         var data = event.data();
         String modelId = (String) data.get("modelCallId");
         switch (event.type()) {
@@ -319,13 +338,13 @@ public final class ChatItems {
                 if (draft != null) dirty.add(draft.item.id);
             }
             case "migration/baseline" -> {
-                // 压缩/基线迁移：把历史 context 消息灌回视图
+                // 迁移基线可能包含早期用户提交，也可能带有框架摘要。
                 if (data.get("stateJson") instanceof String json)
                     AgentState.fromJsonString(json)
                             .getContext()
                             .forEach(message -> message(event, message));
             }
-            case "message/user", "message/assistant", "tool/result", "turn/output" -> {
+            case "message/assistant", "tool/result", "turn/output" -> {
                 if (data.get("message") != null)
                     message(event, Payloads.message(data.get("message")));
             }
@@ -422,7 +441,10 @@ public final class ChatItems {
      * 落定一条消息：拆出工具块归到卡片，其余文本进消息项。
      */
     private void message(SessionEvent event, Msg message) {
-        if (message.getRole().name().equals("SYSTEM")) return;
+        if (message.getRole() == MsgRole.SYSTEM) return;
+        if (message.getRole() == MsgRole.USER
+                && !("message/user".equals(event.type())
+                || "migration/baseline".equals(event.type()) && UserMessageOrigin.chatInput(message))) return;
         var content = new ArrayList<ContentBlock>();
         for (var block : message.getContent()) {
             if (block instanceof ToolUseBlock call) tool(event, call.getId()).call = call;

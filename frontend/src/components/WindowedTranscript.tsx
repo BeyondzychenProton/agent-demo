@@ -193,6 +193,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     </>;
   }
   const chrome = messageChrome({ role: item.role, partial: item.partial, localPhase: entry.localPhase });
+  // 仅旧版无回执的表单沿用正文提取。回执损坏时保留手工输入的完整内容。
+  const text = item.role === "user" && item.uiSubmission == null ? visibleUserText(item.text) : item.text;
   return (
     <div>
       <div className={item.role === "user" ? "chat-user-message flex flex-col items-end" : undefined}>
@@ -204,8 +206,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
         >
           {item.role === "user" && validSubmissionReceipt(item.uiSubmission)
             ? <SubmissionReceipt receipt={item.uiSubmission} />
-            : plain ? <p className="whitespace-pre-wrap break-words">{item.role === "user" ? visibleUserText(item.text) : item.text}</p>
-            : <CopilotChatAssistantMessage.MarkdownRenderer content={item.role === "user" ? visibleUserText(item.text) : item.text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
+            : plain ? <p className="whitespace-pre-wrap break-words">{text}</p>
+            : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
         {item.role === "user" && <UserMessageActions entry={entry} threadId={threadId} />}
       </div>
