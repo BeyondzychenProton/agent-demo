@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <linearGradient id="sea" x2="1" y2="1">
+    <stop stop-color="#3769fb"/>
+    <stop offset="1" stop-color="#529fff"/>
+  </linearGradient>
+  <rect width="32" height="32" rx="8" fill="url(#sea)"/>
+  <path fill="white" d="M4 13Q4 12 7 11C9 6 13 5 18 6Q22 4 25 6Q22 8 24 10C31 19 23 29 14 23C22 25 25 17 17 14L19 18Q15 18 12 14Q4 15 4 13M9 10Q11 10 12 8Q10 8 9 10" fill-rule="evenodd"/>
+  <path fill="white" d="M4 22C10 15 13 28 23 25C14 30 10 19 4 22M12 21C11 16 7 16 7 18C7 20 10 19 12 21"/>
+</svg>

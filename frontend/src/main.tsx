@@ -35,7 +35,6 @@ async function signInDemo() {
 if (h5) {
   const root = document.documentElement;
   root.dataset.view = "h5";
-  document.title = "海卓大脑";
   const viewport = window.visualViewport;
   if (viewport) {
     const resize = () => root.style.setProperty("--h5-viewport-height", `${viewport.height}px`);
