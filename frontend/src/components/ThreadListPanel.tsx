@@ -1,19 +1,14 @@
-import {
-  useCopilotChatConfiguration,
-  useThreads,
-  type Thread,
-} from "@copilotkit/react-core/v2";
+import { useCopilotChatConfiguration, type Thread } from "@copilotkit/react-core/v2";
 import { Check, ChevronLeft, MessageCirclePlus, PanelLeftClose, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
-import { publishThreadTitle, useThreadTitles } from "@/readmodel/threadTitles";
+import { publishThreadTitle } from "@/readmodel/threadTitles";
+import type { ThreadCatalog } from "@/readmodel/threadCatalog";
 import { ChangePasswordButton } from "@/auth/ChangePasswordButton";
 import { AccountMenu } from "@/components/AccountMenu";
-import { THREAD_AGENT_ID } from "@/copilot/constants";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
@@ -28,45 +23,33 @@ function accountLabel(user: AuthUser) {
   return user.phone;
 }
 
-export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searching, onSearch, onCollapse, onSelect, onNewThread, h5 = false }: {
+export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdmin, hidden = false, searching, onSearch, onCollapse, onSelect, onNewThread, h5 = false }: {
+  catalog: ThreadCatalog; scrollPosition?: RefObject<number>;
   user?: AuthUser; onLogout?: () => void; onAdmin?: () => void; hidden?: boolean; onCollapse?: () => void;
   searching?: boolean; onSearch?: (open: boolean) => void;
   onSelect?: () => void; onNewThread?: () => void; h5?: boolean;
-} = {}) {
+}) {
   const [query, setQuery] = useState("");
   const chatConfig = useCopilotChatConfiguration();
   const restoredThreadRef = useRef(false);
   const {
-    threads: catalogThreads,
+    threads,
     isLoading,
     error,
     hasMoreThreads,
     isFetchingMoreThreads,
+    fetchMoreError,
     fetchMoreThreads,
     refetchThreads,
     startNewThread,
-  } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
-  const [pinned, setPinned] = useState<Set<string>>(new Set());
-  const titledThreads = useThreadTitles(catalogThreads);
-  // CopilotKit 会重新按更新时间排序；这里在它的已加载窗口上补充用户置顶顺序。
-  const threads: SidebarThread[] = titledThreads.map(thread => ({ ...thread, pinned: pinned.has(thread.id) }))
-    .sort((left, right) => Number(right.pinned) - Number(left.pinned));
-  useEffect(() => {
-    if (h5) return;
-    let active = true;
-    let request = 0;
-    const refresh = async () => {
-      const current = ++request;
-      try {
-        const response = await apiFetch("/api/chat/sidebar");
-        if (!response.ok) throw new Error("置顶状态读取失败，请刷新重试");
-        const value: { pinned: string[] } = await response.json();
-        if (active && current === request) setPinned(new Set(value.pinned));
-      } catch (error) { if (active) setNotice(error instanceof Error ? error.message : "置顶状态读取失败"); }
-    };
-    void refresh(); window.addEventListener("thread-catalog-changed", refresh);
-    return () => { active = false; window.removeEventListener("thread-catalog-changed", refresh); };
-  }, [h5]);
+  } = catalog;
+  const viewport = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const element = viewport.current;
+    if (!element || !scrollPosition) return;
+    element.scrollTop = scrollPosition.current;
+    return () => { scrollPosition.current = element.scrollTop; };
+  }, [scrollPosition]);
 
   const [menu, setMenu] = useState<{ thread: SidebarThread; x: number; y: number }>();
   const menuElement = useRef<HTMLDivElement>(null);
@@ -153,8 +136,7 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
       publishThreadTitle(await response.json());
       return;
     }
-    await refetchThreads();
-    window.dispatchEvent(new Event("thread-catalog-changed"));
+    catalog.setPinned(id, body.pinned);
   };
   const pin = async (thread: SidebarThread) => {
     closeMenu(); setNotice(""); setBusy(true);
@@ -175,8 +157,6 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
     if (!current) return null;
     const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next;
   });
-
-  useRefreshThreadsAfterRun(refetchThreads);
 
   const activeThreadId = chatConfig?.threadId;
 
@@ -211,6 +191,7 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
       for (const thread of remove) {
         const response = await apiFetch(`/agui/run/threads/${encodeURIComponent(thread.id)}`, { method: "DELETE" });
         if (!response.ok) throw new Error(response.status === 409 ? "请先结束对话中的任务，再删除。" : "删除未完成，请重试。");
+        catalog.removeThread(thread.id);
         removed++;
         setSelected(current => { if (!current) return null; const next = new Set(current); next.delete(thread.id); return next; });
         if (thread.id === activeThreadId) handleNewThread();
@@ -219,11 +200,40 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
     } catch (error) {
       setRemove(current => current.slice(removed));
       setNotice(`${removed ? `已删除${removed}条；` : ""}${error instanceof Error ? error.message : "删除未完成"}`);
-    } finally { await refetchThreads(); setBusy(false); }
+    } finally { setBusy(false); }
   };
 
   const search = h5 || searching ? query.trim().toLowerCase() : "";
   const results = search ? threads.filter(thread => friendlyThreadTitle(thread).toLowerCase().includes(search)) : threads;
+  const pageEnd = useRef<HTMLDivElement>(null);
+  // 只观察侧栏自己的滚动区域。搜索限定为已加载的对话，避免少量匹配结果触发连续翻页。
+  const autoLoad = !hidden && !search && hasMoreThreads && !isLoading && !isFetchingMoreThreads && !fetchMoreError;
+  useEffect(() => {
+    const root = viewport.current, end = pageEnd.current;
+    if (!autoLoad || !root || !end) return;
+    let active = true;
+    const observer = new IntersectionObserver(entries => {
+      if (!active || !entries.some(entry => entry.isIntersecting)) return;
+      active = false;
+      observer.disconnect();
+      fetchMoreThreads();
+    }, { root, rootMargin: "0px 0px 100px 0px" });
+    observer.observe(end);
+    return () => { active = false; observer.disconnect(); };
+  }, [autoLoad, fetchMoreThreads, threads.length]);
+
+  // SDK 将续页 HTTP 状态放在错误消息末尾。游标过期后重发同一请求仍会失败。
+  const cursorInvalid = fetchMoreError?.message.endsWith(": 400");
+  const pagination = hasMoreThreads && !search && (
+    <div ref={pageEnd} className="min-h-px text-center text-sm text-muted-foreground" role="status">
+      {isFetchingMoreThreads ? "正在加载更多对话…" : fetchMoreError && (
+        <button type="button" className={h5 ? "h5-load-more" : "w-full py-2"}
+          onClick={cursorInvalid ? () => { viewport.current?.scrollTo(0, 0); refetchThreads(); } : fetchMoreThreads}>
+          {cursorInvalid ? "分页已过期，点击重新加载列表" : "加载失败，点击重试"}
+        </button>
+      )}
+    </div>
+  );
   if (h5) {
     return <aside className="h5-history" aria-label="历史对话" hidden={hidden}>
       <header className="h5-header">
@@ -240,7 +250,7 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
         <input type="search" aria-label="搜索已加载对话" placeholder="搜索已加载对话" value={query}
           onChange={event => setQuery(event.target.value)} />
       </label>
-      <div className="h5-history-list">
+      <div ref={viewport} className="h5-history-list">
         {isLoading && <ThreadListHint text="正在加载会话…" />}
         {error && <button type="button" onClick={refetchThreads}>会话列表加载失败，点击重试</button>}
         {!isLoading && !error && results.length === 0 && <ThreadListHint text={search ? "没有匹配的对话" : "还没有历史对话"} />}
@@ -249,9 +259,7 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
           <MessageSquare size={19} aria-hidden />
           <span><strong>{friendlyThreadTitle(thread)}</strong><small>{formatThreadTime(thread.lastRunAt ?? thread.updatedAt)}</small></span>
         </button>)}
-        {hasMoreThreads && <button type="button" className="h5-load-more" onClick={fetchMoreThreads} disabled={isFetchingMoreThreads}>
-          {isFetchingMoreThreads ? "加载中…" : "加载更多"}
-        </button>}
+        {pagination}
       </div>
       <footer className="h5-history-footer">
         <button type="button" onClick={handleNewThread} disabled={!chatConfig}>新建对话</button>
@@ -294,16 +302,15 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
         {shareStatus && shareStatus !== "分享链接已复制" && <p className="chat-share-status" role="status">{shareStatus}</p>}
         {shareCopyFallback && <div className="chat-share-fallback"><input aria-label="分享链接" readOnly value={shareCopyFallback} onFocus={event => event.target.select()}/>
           <button type="button" onClick={() => void copyShare(shareCopyFallback)}>复制链接</button></div>}
-        {notice && !rename && !remove.length && <p className="chat-sidebar-notice" role="status">{notice}</p>}
+        {(notice || catalog.pinError) && !rename && !remove.length && <p className="chat-sidebar-notice" role="status">{notice || catalog.pinError}</p>}
+        {error && <button type="button" onClick={refetchThreads}>会话列表加载失败，点击重试</button>}
       </div>
 
-      <ScrollArea className="min-h-0 min-w-0 overflow-hidden px-2">
+      <ScrollArea viewportRef={viewport} className="min-h-0 min-w-0 overflow-hidden px-2">
         <div className="grid grid-cols-1 w-full max-w-full min-w-0 gap-0.5 pb-3">
           {isLoading ? (
             <ThreadListHint text="正在加载会话..." />
-          ) : error ? (
-            <ThreadListHint text={`会话列表不可用：${error.message}`} />
-          ) : search && !results.length ? (
+          ) : error && !threads.length ? null : search && !results.length ? (
             <ThreadListHint text="没有匹配的对话" />
           ) : threads.length === 0 ? (
             <ThreadListHint text="还没有会话。发送第一条消息后会自动刷新这里。" />
@@ -323,17 +330,7 @@ export function ThreadListPanel({ user, onLogout, onAdmin, hidden = false, searc
             ))
           )}
 
-          {hasMoreThreads ? (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={isFetchingMoreThreads}
-              onClick={fetchMoreThreads}
-              className="mt-1 h-8 w-full max-w-full text-xs text-muted-foreground"
-            >
-              {isFetchingMoreThreads ? "加载中..." : "加载更多"}
-            </Button>
-          ) : null}
+          {pagination}
         </div>
       </ScrollArea>
 
@@ -433,15 +430,6 @@ function ThreadListHint({ text }: { text: string }) {
       {text}
     </div>
   );
-}
-
-/** 会话目录只响应已接收提交和执行收口，不再订阅另一份完整消息历史。 */
-function useRefreshThreadsAfterRun(refetchThreads: () => void) {
-  useEffect(() => {
-    const refresh = () => refetchThreads();
-    window.addEventListener("thread-catalog-changed", refresh);
-    return () => window.removeEventListener("thread-catalog-changed", refresh);
-  }, [refetchThreads]);
 }
 
 /** 与侧栏会话行同一套标题规则，供主栏 header 复用。 */

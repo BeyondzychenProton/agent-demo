@@ -335,7 +335,9 @@ public final class ChatSessions implements AutoCloseable {
         agent = agentBuilder.build();
         // 工具在 build 前装入 Toolkit，由 Harness 复制进运行时注册表；本轮不在运行中刷新或切换。
         mcpToolNames = mcpTools.stream().map(McpBoundTool::getName).toList();
-        catalog = new ThreadCatalog(this::list, this::log, displayIndex);
+        catalog = new ThreadCatalog(this::activeUserId, this::list, ids -> {
+            if (agentSessions != null) agentSessions.assertAccessible(Long.parseLong(activeUserId()), AGENT, ids);
+        }, id -> agent.sessionLog(identity(id)), displayIndex);
         displayViews = new DisplayViewStore(displayIndex);
         // 启动时恢复已落盘会话。用户工作区按目录逐个用户开启，不能只用种子用户去列。
         if (userLog != null) {
@@ -469,7 +471,11 @@ public final class ChatSessions implements AutoCloseable {
 
     public ThreadCatalog.Page threads(int limit, String cursor) {
         var page = catalog.page(limit, cursor, sidebar());
-        return new ThreadCatalog.Page(page.threads().stream().map(this::withCustomTitle).toList(), page.nextCursor());
+        if (agentSessions == null || page.threads().isEmpty()) return page;
+        var titles = agentSessions.titles(Long.parseLong(activeUserId()), AGENT,
+                page.threads().stream().map(ThreadCatalog.Summary::id).toList());
+        return new ThreadCatalog.Page(page.threads().stream()
+                .map(row -> withCustomTitle(row, titles.get(row.id()))).toList(), page.nextCursor());
     }
 
     public ThreadCatalog.Summary thread(String id) {
@@ -548,7 +554,10 @@ public final class ChatSessions implements AutoCloseable {
 
     private ThreadCatalog.Summary withCustomTitle(ThreadCatalog.Summary summary) {
         if (summary == null || agentSessions == null) return summary;
-        String title = agentSessions.title(Long.parseLong(activeUserId()), AGENT, summary.id());
+        return withCustomTitle(summary, agentSessions.title(Long.parseLong(activeUserId()), AGENT, summary.id()));
+    }
+
+    private static ThreadCatalog.Summary withCustomTitle(ThreadCatalog.Summary summary, String title) {
         if (title == null || title.isBlank()) return summary;
         return new ThreadCatalog.Summary(summary.id(), title, summary.createdAt(), summary.updatedAt(), summary.seq(), true, summary.pinned());
     }
@@ -1060,6 +1069,7 @@ public final class ChatSessions implements AutoCloseable {
     public void close() {
         titleGenerator.close();
         projection.close();
+        catalog.close();
         agent.close();
     }
 }

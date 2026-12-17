@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import com.beyondzy.demo.service.readmodel.ReadModelPersistenceService;
+import com.beyondzy.demo.contract.UserContext;
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.model.ChatResponse;
 import io.agentscope.core.model.GenerateOptions;
@@ -23,6 +24,28 @@ import reactor.core.publisher.Flux;
 /** 会话日志必须落在对应用户的工作区，重启后仍能按同一身份读回。 */
 class UserWorkspaceSessionLogTest {
     @TempDir Path workspace;
+
+    @Test
+    void catalogReadersUseTheRequestWorkspaceEvenForMatchingIds() {
+        try (var sessions = open("7")) {
+            for (String user : List.of("7", "8")) {
+                UserContext.run(user, () -> {
+                    for (int index = 0; index < 8; index++) {
+                        var log = sessions.log("row-" + index);
+                        var writer = log.acquire("owner", Duration.ofMinutes(1));
+                        try {
+                            var event = new SessionEvent(1, "e", 1, Long.parseLong(user) * 100 + index,
+                                    "run/start", "r", "t", true, "{}");
+                            log.commit(writer, "batch", 0, List.of(event));
+                        } finally { log.release(writer); }
+                    }
+                    var page = sessions.threads(4, null);
+                    assertEquals(4, page.threads().size());
+                    assertEquals(Long.parseLong(user) * 100 + 7, page.threads().getFirst().updatedAt());
+                });
+            }
+        }
+    }
 
     @Test
     void journalLivesUnderTheUserWorkspaceAndSurvivesReopen() throws Exception {

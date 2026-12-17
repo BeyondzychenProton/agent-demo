@@ -8,7 +8,7 @@ export function publishThreadTitle(update: ThreadTitleUpdate) {
   window.dispatchEvent(new CustomEvent<ThreadTitleUpdate>(eventName, { detail: update }));
 }
 
-/** 页面和侧栏共享同一事件，各自合并已加载窗口，不触发目录请求。 */
+/** 在共享目录中按版本合并标题，不触发目录请求。 */
 export function useThreadTitles<T extends { id: string; name?: string | null }>(threads: T[]): T[] {
   const [titles, setTitles] = useState<Record<string, ThreadTitleUpdate>>({});
   useEffect(() => {

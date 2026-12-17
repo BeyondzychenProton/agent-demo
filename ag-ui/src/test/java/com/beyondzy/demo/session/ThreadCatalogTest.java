@@ -25,7 +25,7 @@ final class ThreadCatalogTest {
                 new SessionInbox.Command("c2", "submit", "t2", List.of(user("第二条消息")), List.of())));
         var ids = List.of("first", "second", "phantom");
         var logs = Map.of("first", first, "second", second, "phantom", new Log());
-        var catalog = new ThreadCatalog(() -> ids, logs::get, null);
+        var catalog = new ThreadCatalog(() -> "1", () -> ids, ignored -> {}, logs::get, null);
 
         first.events.add(event(1, 1050, "run/start", Map.of()));
         first.events.add(event(2, 1100, "run/end", Map.of("status", "completed")));
@@ -46,7 +46,7 @@ final class ThreadCatalogTest {
         assertEquals(List.of("first"), catalog.page(20, null, hidden).threads().stream().map(ThreadCatalog.Summary::id).toList());
         assertThrows(IllegalArgumentException.class, () -> catalog.page(1, "bad"));
 
-        var reopened = new ThreadCatalog(() -> ids, logs::get, null);
+        var reopened = new ThreadCatalog(() -> "1", () -> ids, ignored -> {}, logs::get, null);
         assertEquals(catalog.get("first"), reopened.get("first"));
         first.events.add(event(3, 3000, "run/end", Map.of("status", "completed")));
         assertEquals("first", reopened.page(1, null).threads().getFirst().id());
@@ -57,8 +57,32 @@ final class ThreadCatalogTest {
     void legacyExecutionFactProvidesTitleWithoutInbox() {
         var log = new Log();
         log.events.add(event(1, 1500, "message/user", Map.of("message", user("旧会话"))));
-        var catalog = new ThreadCatalog(() -> List.of("legacy"), id -> log, null);
+        var catalog = new ThreadCatalog(() -> "1", () -> List.of("legacy"), ignored -> {}, id -> log, null);
         assertEquals("旧会话", catalog.get("legacy").title());
+    }
+
+    @Test
+    void continuationSkipsLogReadsAndSeparatesUsersWithMatchingIdsAndWatermarks() {
+        var userId = new java.util.concurrent.atomic.AtomicReference<>("1");
+        var reads = new ArrayList<String>();
+        var catalog = new ThreadCatalog(userId::get, () -> List.of("a", "b", "c"), ignored -> {}, id -> {
+            reads.add(id);
+            var log = new Log();
+            log.events.add(event(1, 1000, "message/user", Map.of("message", user(userId.get() + id))));
+            return log;
+        }, null);
+        var first = catalog.page(1, null);
+        assertEquals("1c", first.threads().getFirst().title());
+        reads.clear();
+        var next = catalog.page(1, first.nextCursor());
+        assertEquals("1b", next.threads().getFirst().title());
+        assertTrue(reads.isEmpty());
+        userId.set("2");
+        assertEquals("2a", catalog.page(1, next.nextCursor()).threads().getFirst().title());
+        assertFalse(reads.isEmpty());
+        userId.set("1");
+        var hidden = new com.beyondzy.demo.service.session.AgentSessionService.Sidebar(java.util.Set.of(), java.util.Set.of("a"));
+        assertTrue(catalog.page(1, next.nextCursor(), hidden).threads().isEmpty());
     }
 
     private static Msg user(String text) {

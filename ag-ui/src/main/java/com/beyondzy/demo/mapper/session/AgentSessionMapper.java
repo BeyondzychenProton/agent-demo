@@ -35,4 +35,16 @@ public interface AgentSessionMapper {
     /** 查询会话归属用户；不存在时返回 null。 */
     @Select("SELECT user_id FROM agent_session WHERE agent_id = #{agentId} AND session_id = #{sessionId} LIMIT 1")
     Long findUserId(@Param("agentId") String agentId, @Param("sessionId") String sessionId);
+
+    /** 与单会话读取一致，允许未登记的旧日志，发现任何其他归属则拒绝这一批。 */
+    @Select("""
+            <script>
+            SELECT 1 FROM agent_session
+            WHERE agent_id = #{agentId} AND user_id != #{userId} AND session_id IN
+            <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            LIMIT 1
+            </script>
+            """)
+    Integer findOwnershipConflict(@Param("userId") long userId, @Param("agentId") String agentId,
+                                  @Param("ids") List<String> ids);
 }

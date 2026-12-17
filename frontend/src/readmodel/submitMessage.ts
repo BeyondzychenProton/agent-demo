@@ -25,7 +25,6 @@ export async function submitMessage(threadId: string, message: string, options: 
     if (!receipt.commandId || !receipt.turnId) throw new Error("提交回执不完整，请使用同一请求确认结果");
     store.accepted(command.requestId, receipt.commandId, receipt.turnId);
     try { sessionStorage.setItem("session-chat.active-thread", threadId); } catch { /* HTTP 回执已经确认，不因本地存储失败转为不确定。 */ }
-    window.dispatchEvent(new Event("thread-catalog-changed"));
     if (store.state.error) void store.reload(); else void store.refresh();
     return "accepted";
   } catch (error) {

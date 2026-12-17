@@ -5,19 +5,32 @@ import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionInbox;
 import io.agentscope.core.session.SessionLog;
 import com.beyondzy.demo.service.display.DisplayIndexService;
+import com.beyondzy.demo.service.session.AgentSessionService.Sidebar;
+import com.beyondzy.demo.contract.UserContext;
 import com.beyondzy.demo.readmodel.UserMessageOrigin;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.List;
 
 /** 从 SessionLog 和 Inbox 派生会话目录；已完成会话的展示快照仍保存在 MySQL。 */
-public final class ThreadCatalog {
+public final class ThreadCatalog implements AutoCloseable {
+    private static final int READERS = 4;
+    private final ExecutorService readers = Executors.newFixedThreadPool(READERS,
+            Thread.ofPlatform().daemon(true).name("thread-catalog-", 0).factory());
     public record Summary(String id, String title, long createdAt, long updatedAt, long seq, boolean named, boolean pinned) {
         public Summary(String id, String title, long createdAt, long updatedAt, long seq, boolean named) {
             this(id, title, createdAt, updatedAt, seq, named, false);
@@ -30,35 +43,53 @@ public final class ThreadCatalog {
     private record Position(long updatedAt, String id, long expires, boolean pinned) {}
 
     private record Cached(Summary summary, long inboxSeq) {}
+    private record UserThread(String user, String id) {}
+    private record Continuation(String cursor, Sidebar sidebar, List<Summary> rows, int offset) {}
 
+    private final Supplier<String> user;
     private final Supplier<List<String>> ids;
+    private final Consumer<List<String>> checkAccess;
     private final Function<String, SessionLog> logs;
-    private final Map<String, Cached> summaries = new HashMap<>();
+    private final Map<UserThread, Cached> summaries = new ConcurrentHashMap<>();
+    // 每位用户仅保留最近一次分页的排序结果。重启、淘汰或切换实例后仍能按原游标续读。
+    private final Map<String, Continuation> continuations = Collections.synchronizedMap(
+            new LinkedHashMap<>(16, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, Continuation> eldest) {
+                    return size() > 64;
+                }
+            });
     // display_head 没有格式列。进程首次访问按日志重建，以后只增量复用本版确认过的水位。
     private final Map<String, Long> verifiedDisplays = new HashMap<>();
     private final DisplayIndexService displayIndex;
 
-    ThreadCatalog(Supplier<List<String>> ids, Function<String, SessionLog> logs, DisplayIndexService displayIndex) {
+    ThreadCatalog(Supplier<String> user, Supplier<List<String>> ids, Consumer<List<String>> checkAccess,
+                  Function<String, SessionLog> logs, DisplayIndexService displayIndex) {
+        this.user = user;
         this.ids = ids;
+        this.checkAccess = checkAccess;
         this.logs = logs;
         this.displayIndex = displayIndex;
     }
 
-    synchronized Summary get(String id) {
+    Summary get(String id) {
         if (!ids.get().contains(id)) return null;
-        return sync(id, logs.apply(id));
+        checkAccess.accept(List.of(id));
+        return sync(user.get(), id);
+    }
+
+    /** 同一用户同一会话的水位更新串行化，整个目录不持锁做 I/O。 */
+    private Summary sync(String userId, String id) {
+        var cached = summaries.compute(new UserThread(userId, id), (key, old) -> read(id, logs.apply(id), old));
+        return cached == null ? null : cached.summary();
     }
 
     /** 只扫描新增事实；标题取自已提交 Inbox 中的首条用户消息。 */
-    synchronized Summary sync(String id, SessionLog log) {
+    private Cached read(String id, SessionLog log, Cached cached) {
         long head = log.head().seq(), inboxHead = log.inbox().head().seq();
-        Cached cached = summaries.get(id);
         if (cached != null && cached.summary().seq() == head && cached.inboxSeq() == inboxHead)
-            return cached.summary();
-        if (head == 0 && inboxHead == 0) {
-            summaries.remove(id);
-            return null;
-        }
+            return cached;
+        if (head == 0 && inboxHead == 0) return null;
+        if (cached != null && (cached.summary().seq() > head || cached.inboxSeq() > inboxHead)) cached = null;
         Summary old = cached == null ? null : cached.summary();
         long createdAt = old == null ? Long.MAX_VALUE : old.createdAt();
         long updatedAt = old == null ? 0 : old.updatedAt();
@@ -108,18 +139,36 @@ public final class ThreadCatalog {
         }
         if (createdAt == Long.MAX_VALUE) createdAt = System.currentTimeMillis();
         Summary value = new Summary(id, name, createdAt, Math.max(createdAt, updatedAt), head, named);
-        summaries.put(id, new Cached(value, inboxHead));
-        return value;
+        return new Cached(value, inboxHead);
     }
 
-    synchronized Page page(int requestedLimit, String cursor) {
-        return page(requestedLimit, cursor, com.beyondzy.demo.service.session.AgentSessionService.Sidebar.empty());
+    Page page(int requestedLimit, String cursor) {
+        return page(requestedLimit, cursor, Sidebar.empty());
     }
 
-    synchronized Page page(int requestedLimit, String cursor, com.beyondzy.demo.service.session.AgentSessionService.Sidebar sidebar) {
+    Page page(int requestedLimit, String cursor, Sidebar sidebar) {
         int limit = requestedLimit <= 0 ? 20 : Math.min(requestedLimit, 100);
         Position after = decode(cursor);
-        List<Summary> rows = ids.get().stream().filter(id -> !sidebar.hidden().contains(id)).map(id -> sync(id, logs.apply(id)))
+        String userId = user.get();
+        var previous = after == null ? null : continuations.get(userId);
+        boolean resume = previous != null && previous.cursor().equals(cursor) && previous.sidebar().equals(sidebar);
+        List<Summary> rows = resume ? previous.rows() : sortedRows(userId, sidebar, after);
+        int offset = resume ? previous.offset() : 0;
+        int end = Math.min(rows.size(), offset + limit);
+        var result = List.copyOf(rows.subList(offset, end));
+        // 排序快照不能替代访问校验。首次排序已检查所有候选，续页只检查本页。
+        if (resume) checkAccess.accept(result.stream().map(Summary::id).toList());
+        long expires = after == null ? System.currentTimeMillis() + 30 * 60_000L : after.expires();
+        String next = end < rows.size() ? encode(result.getLast(), expires) : null;
+        if (next != null) continuations.put(userId, new Continuation(next, sidebar, rows, end));
+        else if (resume) continuations.remove(userId, previous);
+        return new Page(result, next);
+    }
+
+    private List<Summary> sortedRows(String userId, Sidebar sidebar, Position after) {
+        var visible = ids.get().stream().filter(id -> !sidebar.hidden().contains(id)).toList();
+        checkAccess.accept(visible);
+        return summariesFor(userId, visible).stream()
                 .filter(java.util.Objects::nonNull)
                 .map(value -> new Summary(value.id(), value.title(), value.createdAt(), value.updatedAt(), value.seq(), value.named(), sidebar.pinned().contains(value.id())))
                 .filter(value -> after == null || after.pinned() && !value.pinned()
@@ -127,13 +176,23 @@ public final class ThreadCatalog {
                         || value.updatedAt() == after.updatedAt() && value.id().compareTo(after.id()) < 0))
                 .sorted(Comparator.comparing(Summary::pinned).reversed().thenComparing(Comparator.comparingLong(Summary::updatedAt).reversed())
                         .thenComparing(Summary::id, Comparator.reverseOrder()))
-                .limit(limit + 1L).toList();
-        boolean more = rows.size() > limit;
-        List<Summary> result = more ? rows.subList(0, limit) : rows;
-        long expires = after == null ? System.currentTimeMillis() + 30 * 60_000L : after.expires();
-        String next = more ? encode(result.getLast(), expires) : null;
-        return new Page(List.copyOf(result), next);
+                .toList();
     }
+
+    /** 归属校验在请求线程完成。每次最多提交四组日志读取，所有用户共用四个读取线程。 */
+    private List<Summary> summariesFor(String userId, List<String> visible) {
+        if (visible.size() <= READERS) return visible.stream().map(id -> sync(userId, id)).toList();
+        int size = Math.ceilDiv(visible.size(), READERS);
+        var groups = new ArrayList<CompletableFuture<List<Summary>>>();
+        for (int i = 0; i < visible.size(); i += size) {
+            var batch = visible.subList(i, Math.min(i + size, visible.size()));
+            groups.add(CompletableFuture.supplyAsync(() -> UserContext.call(userId,
+                    () -> batch.stream().map(id -> sync(userId, id)).toList()), readers));
+        }
+        return groups.stream().flatMap(group -> group.join().stream()).toList();
+    }
+
+    @Override public void close() { readers.close(); }
 
     synchronized DisplaySnapshot display(String id, long seq) { return readDisplay(id, seq, false); }
     synchronized DisplaySnapshot previousDisplay(String id, long seq) { return readDisplay(id, seq, true); }

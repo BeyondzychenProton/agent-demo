@@ -61,6 +61,14 @@ class AgentSessionTitleTest {
     private static final class MemoryObjects implements SessionObjectService {
         private final Map<String, AtomicSessionStorage.Value> values = new HashMap<>();
         public AtomicSessionStorage.Value read(long userId, String path) { return values.get(userId + ":" + path); }
+        public Map<String, byte[]> readPayloads(long userId, java.util.List<String> paths) {
+            Map<String, byte[]> result = new HashMap<>();
+            for (String path : paths) {
+                var value = read(userId, path);
+                if (value != null) result.put(path, value.bytes());
+            }
+            return result;
+        }
         public boolean compareAndSet(long userId, String path, long expected, byte[] bytes) {
             String key = userId + ":" + path;
             var current = values.get(key);

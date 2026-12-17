@@ -72,6 +72,13 @@ export function mergeItems(current: ViewItem[], incoming: ViewItem[]): ViewItem[
   return [...map.values()].sort((a, b) => a.orderKey - b.orderKey);
 }
 
+type AcceptedListener = (threadId: string, preview: string) => void;
+const acceptedListeners = new Set<AcceptedListener>();
+export function onThreadAccepted(listener: AcceptedListener) {
+  acceptedListeners.add(listener);
+  return () => { acceptedListeners.delete(listener); };
+}
+
 class ThreadStore {
   state: ThreadState = { items: [], loading: true, hasMore: false, fetching: false, trimmed: false };
   private listeners = new Set<() => void>();
@@ -102,6 +109,7 @@ class ThreadStore {
   }
   snapshot = () => this.state;
   private publish(patch: Partial<ThreadState>) {
+    const previous = this.state.submission;
     this.state = { ...this.state, ...patch };
     const submission = this.state.submission;
     if (submission) {
@@ -117,6 +125,14 @@ class ThreadStore {
         this.state = { ...this.state, submission: confirmed && !failed ? undefined : { ...submission,
           commandId: command.commandId, turnId: command.turnId,
           phase: failed ? "rejected" : "completed", error: failed ? (command.reason ?? "本次处理未完成，请调整消息或重新选择技能后发送") : undefined } };
+      }
+      // HTTP 回执与断线恢复可能先后确认同一轮。只在首次获得 turnId 时更新目录。
+      if (previous?.requestId === submission.requestId && !previous.turnId && stores.get(this.thread) === this
+          && (submission.turnId || (command?.turnId && command.status !== "rejected"))) {
+        // 表单只取动作摘要，避免把提交值或整段长消息带到侧栏。
+        const title = (localSubmissionReceipt(submission.text, submission.uiSubmission)?.action ?? submission.text).trim();
+        const preview = title.length > 24 ? title.slice(0, 24).replace(/[\uD800-\uDBFF]$/, "") + "…" : title;
+        acceptedListeners.forEach(listener => listener(this.thread, preview));
       }
     }
     if (typeof sessionStorage !== "undefined") {

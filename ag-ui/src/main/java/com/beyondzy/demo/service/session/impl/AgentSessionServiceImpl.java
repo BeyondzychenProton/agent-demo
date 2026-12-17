@@ -1,12 +1,15 @@
 package com.beyondzy.demo.service.session.impl;
 
 import com.beyondzy.demo.mapper.session.AgentSessionMapper;
+import com.beyondzy.demo.exception.session.SessionNotFoundException;
 import com.beyondzy.demo.service.session.AgentSessionService;
 import com.beyondzy.demo.service.session.SessionObjectService;
 import com.beyondzy.demo.support.DbTimes;
 import io.agentscope.core.session.SessionKey;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.function.UnaryOperator;
 import io.agentscope.core.util.JsonUtils;
@@ -38,6 +41,28 @@ public class AgentSessionServiceImpl implements AgentSessionService {
     @Override
     public Long findUserId(String agentId, String sessionId) {
         return mapper.findUserId(agentId, sessionId);
+    }
+
+    @Override
+    public void assertAccessible(long userId, String agentId, List<String> sessionIds) {
+        // 首次排序可能覆盖整个用户工作区，分批限制 IN 参数数量。
+        for (int start = 0; start < sessionIds.size(); start += 500) {
+            var batch = sessionIds.subList(start, Math.min(start + 500, sessionIds.size()));
+            if (mapper.findOwnershipConflict(userId, agentId, batch) != null)
+                throw new SessionNotFoundException("会话不存在");
+        }
+    }
+
+    @Override
+    public Map<String, String> titles(long userId, String agentId, List<String> sessionIds) {
+        var paths = sessionIds.stream().map(id -> titlePath(agentId, id)).toList();
+        var payloads = objects.readPayloads(userId, paths);
+        Map<String, String> result = new HashMap<>();
+        for (String id : sessionIds) {
+            byte[] bytes = payloads.get(titlePath(agentId, id));
+            if (bytes != null) result.put(id, new String(bytes, StandardCharsets.UTF_8));
+        }
+        return result;
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.beyondzy.demo.service.session;
 
 import io.agentscope.core.session.SessionKey;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /** 用户会话目录应用服务。目录在 agent_session，名称和侧栏偏好复用 agent_session_object。 */
@@ -29,6 +30,10 @@ public interface AgentSessionService {
 
     /** 查询会话所属用户；不存在返回 null。 */
     Long findUserId(String agentId, String sessionId);
+
+    void assertAccessible(long userId, String agentId, List<String> sessionIds);
+
+    Map<String, String> titles(long userId, String agentId, List<String> sessionIds);
 
     String title(long userId, String agentId, String sessionId);
 

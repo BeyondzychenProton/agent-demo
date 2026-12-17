@@ -1,7 +1,7 @@
 import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
-import { useCopilotChatConfiguration, useThreads } from "@copilotkit/react-core/v2";
+import { useCopilotChatConfiguration } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUp, Check, MessageCirclePlus, Search, PanelLeftOpen, Sparkle, X } from "lucide-react";
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
@@ -10,10 +10,10 @@ import { clearSkillManagementRoute, hasSkillManagementRoute } from "@/components
 import { ApprovalBar } from "@/components/ApprovalBar";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { WindowedTranscript } from "@/components/WindowedTranscript";
-import { THREAD_AGENT_ID } from "@/copilot/constants";
+import { useThreadCatalog } from "@/readmodel/threadCatalog";
 import { useThreadView } from "@/readmodel/threadStore";
 import { submitMessage } from "@/readmodel/submitMessage";
-import { publishThreadTitle, useThreadTitles } from "@/readmodel/threadTitles";
+import { publishThreadTitle } from "@/readmodel/threadTitles";
 import { OpenUiTheme, OpenUiUser } from "@/components/openui/scope";
 import "./h5.css";
 import { ChatComposer, type ChatSkill } from "@/components/chat/ChatComposer";
@@ -47,21 +47,16 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const [savingTitle, setSavingTitle] = useState(false);
   const config = useCopilotChatConfiguration();
   const threadId = config?.threadId;
-  const { threads: catalogThreads, refetchThreads, startNewThread } = useThreads({ agentId: THREAD_AGENT_ID, limit: 20 });
-  const threads = useThreadTitles(catalogThreads);
-  useEffect(() => {
-    const refresh = () => { void refetchThreads(); };
-    window.addEventListener("thread-catalog-changed", refresh);
-    return () => window.removeEventListener("thread-catalog-changed", refresh);
-  }, [refetchThreads]);
+  const catalog = useThreadCatalog(h5);
+  const sidebarScroll = useRef(0);
   const newThread = () => {
     sessionStorage.removeItem("session-chat.active-thread");
-    startNewThread();
+    catalog.startNewThread();
     config?.startNewThread();
     if (h5) setHistoryOpen(false);
     else closeNarrowSidebar();
   };
-  const activeThread = threadId ? threads.find(thread => thread.id === threadId) : undefined;
+  const activeThread = threadId ? catalog.threads.find(thread => thread.id === threadId) : undefined;
   const headerTitle = activeThread
     ? friendlyThreadTitle(activeThread)
     : threadId
@@ -89,7 +84,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
 
   if (h5) return (
     <main className="h5-shell">
-      <ThreadListPanel user={user} onLogout={onLogout} h5 hidden={!historyOpen}
+      <ThreadListPanel catalog={catalog} user={user} onLogout={onLogout} h5 hidden={!historyOpen}
         onCollapse={() => setHistoryOpen(false)} onSelect={() => setHistoryOpen(false)} onNewThread={newThread} />
       <section className="h5-chat" hidden={historyOpen}>
         <header className="h5-header">
@@ -109,7 +104,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   return (
     <main className={`pc-chat-shell ${theme === "dark" ? "dark" : ""} flex h-screen w-screen overflow-hidden bg-background`}>
       <div className="flex h-full w-full min-w-0 max-[760px]:flex-col">
-        <ThreadListPanel user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)}
+        <ThreadListPanel catalog={catalog} scrollPosition={sidebarScroll} user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)}
           searching={searching} onSearch={setSearching} onSelect={closeNarrowSidebar} onNewThread={newThread} />
         {threadId ? (
           <section className="chat-main flex min-h-0 min-w-0 flex-1 flex-col bg-card">

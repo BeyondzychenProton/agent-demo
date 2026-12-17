@@ -6,6 +6,9 @@ import com.beyondzy.demo.service.session.SessionObjectService;
 import com.beyondzy.demo.support.DbTimes;
 import io.agentscope.core.session.AtomicSessionStorage;
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +25,14 @@ public class SessionObjectServiceImpl implements SessionObjectService {
     public AtomicSessionStorage.Value read(long userId, String objectPath) {
         SessionObjectBean object = mapper.findObject(userId, objectPath);
         return object == null ? null : new AtomicSessionStorage.Value(object.getVersion(), object.getPayload());
+    }
+
+    @Override
+    public Map<String, byte[]> readPayloads(long userId, List<String> paths) {
+        if (paths.isEmpty()) return Map.of();
+        Map<String, byte[]> result = new HashMap<>();
+        for (var row : mapper.findObjects(userId, paths)) result.put(row.getObjectPath(), row.getPayload());
+        return result;
     }
 
     @Override

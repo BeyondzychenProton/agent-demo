@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeItems, displayItems, submissionBlocked, getThreadStore, type ViewItem, type ThreadState } from "../src/readmodel/threadStore.ts";
+import { mergeItems, displayItems, submissionBlocked, getThreadStore, onThreadAccepted, type ViewItem, type ThreadState } from "../src/readmodel/threadStore.ts";
 
 function item(id: string, version: number, order: number, text = id): ViewItem {
   return { itemId: id, orderKey: order, contentVersion: version, details: {},
@@ -84,8 +84,25 @@ test("命令完成并收到权威消息后解除锁，网络不明只能重试�
   assert.equal(displayItems(store.state).length, 1);
 });
 
-test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成状态", async () => {
+test("拒绝和网络不确定不更新目录，重试确认后只通知一次且表单不带填写值", t => {
+  const store = getThreadStore("unit-sidebar"); store.state = ready();
+  const updates: string[] = [];
+  t.after(onThreadAccepted((id, preview) => updates.push(id + ":" + preview)));
+  const rejected = store.beginSubmission("未接收")!;
+  store.rejected(rejected.requestId, "未接收");
+  const pending = store.beginSubmission('提交条件\n\n{"form":{"name":"示例"}}', undefined, { format: 1, fields: [] })!;
+  store.uncertain(pending.requestId, "连接中断");
+  assert.deepEqual(updates, []);
+  const retry = store.retrySubmission()!;
+  store.accepted(retry.requestId, "command", "turn");
+  store.accepted(retry.requestId, "command", "turn");
+  assert.deepEqual(updates, ["unit-sidebar:提交条件"]);
+});
+
+test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成状态", async t => {
   const store = getThreadStore("unit-lost-receipt"); store.state = ready();
+  const updates: string[] = [];
+  t.after(onThreadAccepted(id => updates.push(id)));
   const submission = store.beginSubmission("刷新前的消息")!;
   store.uncertain(submission.requestId, "回执已中断");
   const previousFetch = globalThis.fetch;
@@ -94,6 +111,7 @@ test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成�
     status: { ...ready().status, commands: [{ commandId: submission.requestId, turnId: "actual-turn", runId: "run", status: "completed" }] } }));
   try { await store.refresh(); } finally { globalThis.fetch = previousFetch; }
   assert.equal(store.state.submission, undefined); assert.equal(submissionBlocked(store.state), false);
+  assert.deepEqual(updates, [store.thread]);
 });
 
 test("本地长消息只渲染预览且不截断实际提交正文", () => {
