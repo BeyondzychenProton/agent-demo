@@ -12,6 +12,8 @@ import com.beyondzy.demo.mcp.mantianxing.MantianxingMcpClient;
 import com.beyondzy.demo.service.mcp.*;
 import java.time.Duration;
 import com.beyondzy.demo.service.session.AgentSessionService;
+import com.beyondzy.demo.service.chat.ChatFileService;
+import com.beyondzy.demo.service.chat.impl.LocalChatFiles;
 import com.beyondzy.demo.session.ChatSessions;
 import io.agentscope.core.skill.repository.AgentSkillRepository;
 import io.agentscope.extensions.jdbc.dialect.AbstractJdbcDialect;
@@ -38,6 +40,64 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration(proxyBeanMethods = false)
 public class ChatConfiguration {
+
+    /** 在会话管理器初始化后启动，关闭时先停清理。单个会话事实异常时留存原件。 */
+    @Bean(destroyMethod = "shutdownNow")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "chat.files.enabled", havingValue = "true")
+    java.util.concurrent.ScheduledExecutorService chatFileCleanup(ChatSessions sessions, ChatFileService files) {
+        var logger = org.slf4j.LoggerFactory.getLogger(LocalChatFiles.class);
+        var worker = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(
+                Thread.ofPlatform().daemon().name("chat-file-cleanup").factory());
+        worker.scheduleWithFixedDelay(() -> {
+            try {
+                for (var scope : files.scopes()) {
+                    if (Thread.currentThread().isInterrupted()) break;
+                    try {
+                        sessions.cleanupFiles(scope);
+                    } catch (RuntimeException error) {
+                        logger.warn("文件清理跳过异常会话，原因 {}", error.getClass().getSimpleName());
+                    }
+                }
+            } catch (RuntimeException error) {
+                logger.warn("文件目录扫描失败，原因 {}", error.getClass().getSimpleName());
+            }
+        }, 1, 15, java.util.concurrent.TimeUnit.MINUTES);
+        return worker;
+    }
+
+    @Bean
+    ChatFileFormats chatFileFormats(@Value("${chat.files.csv-enabled:false}") boolean csv,
+            @Value("${chat.files.docx-enabled:false}") boolean docx,
+            @Value("${chat.files.pdf-enabled:false}") boolean pdf,
+            @Value("${chat.files.txt-enabled:false}") boolean txt,
+            @Value("${chat.files.md-enabled:false}") boolean md,
+            @Value("${chat.files.html-enabled:false}") boolean html) {
+        var enabled = new java.util.HashSet<String>();
+        enabled.add("xlsx");
+        java.util.Map.of("csv", csv, "docx", docx, "pdf", pdf, "txt", txt, "md", md, "html", html)
+                .forEach((format, on) -> { if (on) enabled.add(format); });
+        return new ChatFileFormats(enabled);
+    }
+
+    @Bean
+    ChatFileService chatFiles(ChatFileFormats formats, ChatFileSettings settings, AgentSessionService directory, UserService users,
+            @Value("${chat.files.max-count:100}") int count,
+            @Value("${chat.files.max-user-bytes:524288000}") long bytes,
+            @Value("${chat.files.reserve-bytes:1073741824}") long reserve,
+            @Value("${chat.files.max-expanded-bytes:104857600}") long expanded,
+            @Value("${chat.files.max-entries:2048}") int entries) {
+        return new LocalChatFiles(settings, directory, users, java.time.Clock.systemUTC(),
+                new LocalChatFiles.Limits(count, bytes, reserve, expanded, entries), formats);
+    }
+
+    @Bean
+    ChatFileSettings chatFileSettings(@Value("${chat.files.enabled:false}") boolean enabled,
+            @Value("${chat.files.download-enabled:false}") boolean download,
+            @Value("${chat.files.root:}") String root, @Value("${chat.files.image:}") String image,
+            @Value("${chat.workspace}") String workspace, DataSource source) throws java.io.IOException {
+        return ChatFileSettings.validate(enabled, download, root, image, workspace,
+                System.getProperty("agentscope.state.home"), source);
+    }
 
     @Bean
     HtmlUiPolicy htmlUiPolicy(@Value("${chat.html-ui.generation-enabled:false}") boolean generation,
@@ -83,7 +143,7 @@ public class ChatConfiguration {
     /** 只读。管理端用自己的 SQL 写技能，这里的 save 不会改行。 */
     @Bean(destroyMethod = "close")
     AgentSkillRepository skillRepository(DataSource dataSource, AbstractJdbcDialect skillDialect,
-            AgentSkillMapper bindings, SkillVersionMapper versions, SkillVersionFileMapper files,
+            AgentSkillMapper bindings, SkillVersionMapper versions , SkillVersionFileMapper files,
             SkillVisibilityService visibility) {
         return new VersionedSkillRepository(new JdbcAgentSkillRepository(dataSource, skillDialect, false),
                 bindings, versions, files, visibility);
@@ -91,6 +151,11 @@ public class ChatConfiguration {
 
     @Bean(destroyMethod = "close")
     ChatSessions sessions(
+            ChatFileSettings files,
+            ChatFileService fileService,
+            @Value("${chat.files.spreadsheet-sha256:}") String spreadsheetHash,
+            @Value("${chat.files.document-sha256:}") String documentHash,
+            @Value("${chat.files.pdf-sha256:}") String pdfHash,
             DisplayIndexService displayIndex,
             ReadModelPersistenceService readModelPersistence,
             AgentSessionService agentSessionService,
@@ -106,6 +171,8 @@ public class ChatConfiguration {
             LangfuseTracing langfuseTracing,
             @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy, HtmlUiPolicy htmlUiPolicy,
             com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
+        var office = files.enabled() ? new OfficeSandboxFactory(files, fileService, agentSessionService, users,
+                java.util.Map.of("spreadsheet", spreadsheetHash, "document", documentHash, "pdf", pdfHash)) : null;
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
         if (key.isBlank()) {
             throw new IllegalArgumentException("未配置 chat.api-key，无法连接模型");
@@ -122,7 +189,8 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy, htmlArtifacts);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy,
+                htmlUiPolicy, htmlArtifacts, fileService, office);
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

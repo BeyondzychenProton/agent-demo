@@ -1,3 +1,4 @@
+import { pendingThreads } from "@/readmodel/threadStore";
 import { useCopilotChatConfiguration, type Thread } from "@copilotkit/react-core/v2";
 import { Check, ChevronLeft, MessageCirclePlus, PanelLeftClose, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -159,6 +160,12 @@ export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdm
   });
 
   const activeThreadId = chatConfig?.threadId;
+  const [pending, setPending] = useState(pendingThreads);
+  useEffect(() => {
+    const update = () => setPending(pendingThreads());
+    window.addEventListener("chat-submission", update);
+    return () => window.removeEventListener("chat-submission", update);
+  }, []);
 
   useEffect(() => {
     if (!chatConfig || restoredThreadRef.current) return;
@@ -308,6 +315,9 @@ export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdm
 
       <ScrollArea viewportRef={viewport} className="min-h-0 min-w-0 overflow-hidden px-2">
         <div className="grid grid-cols-1 w-full max-w-full min-w-0 gap-0.5 pb-3">
+          {pending.filter(id => id !== activeThreadId).map((id, index) =>
+            <button type="button" key={id} className="p-2 text-left text-xs underline"
+              onClick={() => handleSelectThread(id)}>返回待确认对话 {index + 1}</button>)}
           {isLoading ? (
             <ThreadListHint text="正在加载会话..." />
           ) : error && !threads.length ? null : search && !results.length ? (

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { FilePicker, FileDrafts, type Attachments } from "./ChatAttachments";
 import { ArrowUp, X } from "lucide-react";
 import { apiFetch } from "@/auth/api";
 
 export interface ChatSkill { name: string; description: string; contentHash: string }
 
-/** 受控文本输入与单次技能选择，不包含上传或录音入口。 */
-export function ChatComposer({ text, setText, disabled, selected, onSelect, onSend }: {
+/** 受控文本输入与单次技能选择，仅桌面文件模式提供附件。 */
+export function ChatComposer({ text, setText, disabled, selected, onSelect, onSend, attachments }: {
   text: string; setText: (value: string) => void; disabled: boolean;
-  selected?: ChatSkill; onSelect: (skill?: ChatSkill) => void; onSend: () => void;
+  attachments?: Attachments; selected?: ChatSkill; onSelect: (skill?: ChatSkill) => void; onSend: () => void;
 }) {
   const [skills, setSkills] = useState<ChatSkill[]>([]);
   const [error, setError] = useState("");
@@ -46,6 +47,7 @@ export function ChatComposer({ text, setText, disabled, selected, onSelect, onSe
           <strong>{skill.name}</strong><span>{skill.description}</span>
         </button>) : <p role="status">没有匹配的可用技能</p>}
     </div>}
+    {attachments && <FileDrafts draft={attachments} />}
     {selected && <div className="chat-selected-skill"><span>@{selected.name}</span>
       <button type="button" disabled={disabled} aria-label="移除选定技能" onClick={() => onSelect(undefined)}><X size={13}/></button></div>}
     <textarea ref={input} aria-label="消息" rows={2} placeholder="向海豚提问，或按@调用技能" value={text} disabled={disabled}
@@ -61,11 +63,11 @@ export function ChatComposer({ text, setText, disabled, selected, onSelect, onSe
         if (event.key === "Enter" && !event.shiftKey) {
           event.preventDefault();
           if (open && !selected) { if (candidates[index]) choose(candidates[index]); return; }
-          if (!disabled && text.trim()) onSend();
+          if (!disabled && !attachments?.blocked && text.trim()) onSend();
         }
       }}/>
-    <div className="chat-composer-actions"><span/>
-      <button type="button" className="chat-send" aria-label="发送消息" disabled={disabled || !text.trim()} onClick={onSend}><ArrowUp size={19}/></button>
+    <div className="chat-composer-actions">{attachments ? <FilePicker draft={attachments} disabled={disabled} /> : <span/>}
+      <button type="button" className="chat-send" aria-label="发送消息" disabled={disabled || attachments?.blocked || !text.trim()} onClick={onSend}><ArrowUp size={19}/></button>
     </div>
   </div>;
 }

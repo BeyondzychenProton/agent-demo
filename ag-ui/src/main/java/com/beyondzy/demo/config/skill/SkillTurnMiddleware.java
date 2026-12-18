@@ -20,6 +20,7 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
     private final SkillVisibilityService visibility;
     private final VersionedSkillRepository versions;
     private final Function<RuntimeContext, Map<String, Object>> turnMetadata;
+    private final java.util.function.Predicate<io.agentscope.core.skill.AgentSkill> approved;
     private record SelectedInstructions(String content) {}
 
     public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions) {
@@ -28,6 +29,13 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
 
     public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions,
                                Function<RuntimeContext, Map<String, Object>> turnMetadata) {
+        this(agentId, visibility, versions, turnMetadata, skill -> true);
+    }
+
+    public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions,
+                               Function<RuntimeContext, Map<String, Object>> turnMetadata,
+                               java.util.function.Predicate<io.agentscope.core.skill.AgentSkill> approved) {
+        this.approved = approved;
         this.agentId = agentId;
         this.visibility = visibility;
         this.versions = versions;
@@ -51,6 +59,7 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
             var snapshot = frozen instanceof String pins
                     ? versions.restore(agentId, context.getUserId(), pins)
                     : versions.capture(agentId, context.getUserId());
+            snapshot = new VersionedSkillRepository.Snapshot(snapshot.skills().stream().filter(approved).toList());
             context.put(VersionedSkillRepository.Snapshot.class, snapshot);
             names = snapshot.skills().stream().map(io.agentscope.core.skill.AgentSkill::getName).toList();
         } else {

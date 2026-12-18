@@ -95,7 +95,9 @@ test("搜索时只过滤已加载的对话，过期游标由用户点击重新�
 });
 
 test("已有会话被接收后只在非置顶组内前移，保留标题和列表节点", async ({ page }) => {
-  await page.route("**/api/sessions/catalog-8/turns", route => route.fulfill({ json: { commandId: "accepted", turnId: "turn" } }));
+  await page.route("**/api/sessions/catalog-8/turns", route => route.fulfill({
+    json: { commandId: route.request().postDataJSON().request_id, turnId: "turn", status: "queued" },
+  }));
   const { calls, rows } = await openCatalog(page, "catalog-8");
   const before = { ...calls };
   const original = await rows.nth(8).elementHandle();

@@ -57,6 +57,36 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
   return response;
 }
 
+export function uploadForm(path: string, file: File, signal: AbortSignal, progress: (percent: number) => void) {
+  return new Promise<unknown>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", path);
+    xhr.withCredentials = true;
+    xhr.timeout = 60000;
+    xhr.upload.onprogress = event => { if (event.lengthComputable) progress(Math.floor(100 * event.loaded / event.total)); };
+    xhr.responseType = "json";
+    xhr.onload = () => {
+      if (xhr.status === 401) return reject(new AuthExpiredError());
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(xhr.response);
+      const reasons: Record<string, string> = {
+        INVALID_PDF: "PDF 损坏或结构不受支持", ENCRYPTED_PDF: "请先解除 PDF 加密",
+        INVALID_UTF8: "请使用 UTF-8 编码", INVALID_CSV: "请检查 CSV 引号和列数",
+        INVALID_OFFICE_OR_ENCRYPTED: "文档损坏、含宏或已加密", ZIP_LIMIT: "文档展开后超限",
+        FILE_FORMAT_DISABLED: "当前格式未开放", INVALID_TEXT: "文本内容无效", FORMAT_MISMATCH: "格式与内容不符",
+      };
+      const reason = reasons[xhr.response?.error];
+      if (reason) return reject(new Error(reason));
+      reject(new Error(xhr.status === 429 ? "上传繁忙" : xhr.status === 409 ? "存储空间不足或文件数量超限" :
+        xhr.status === 400 || xhr.status === 413 ? "请检查文件格式、内容和大小" : "上传失败"));
+    };
+    xhr.onabort = xhr.onerror = xhr.ontimeout = () => reject(new Error("上传中断"));
+    signal.addEventListener("abort", () => xhr.abort(), { once: true });
+    const body = new FormData();
+    body.append("file", file);
+    xhr.send(body);
+  });
+}
+
 export class AuthExpiredError extends Error {
   constructor() {
     super("登录已失效");

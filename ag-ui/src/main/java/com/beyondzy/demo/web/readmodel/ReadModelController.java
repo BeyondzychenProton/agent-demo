@@ -44,6 +44,11 @@ public final class ReadModelController {
     public Mono<String> view(@PathVariable String id, @RequestParam(defaultValue = "50") int limit,
                              @RequestParam(required = false) String before) {
         return AuthRequests.call(() -> {
+            if (before == null && sessions.newFileThread(id)) return ReadModelStore.json(Map.of(
+                    "unregistered", true, "pending", List.of(),
+                    "page", Map.of("items", List.of(), "hasMore", false),
+                    "status", Map.of("syncState", "ready", "busy", false, "execSeq", 0, "inboxSeq", 0,
+                            "revision", 0, "pendingCount", 0, "commands", List.of())));
             sessions.assertAccessible(id);
             projection.watch(id);
             var page = projection.store().page(id, limit, before);
@@ -63,6 +68,8 @@ public final class ReadModelController {
     public Mono<String> interactions(@PathVariable String id, @RequestParam(defaultValue = "0") long after,
                                      @RequestParam(defaultValue = "20") int limit) {
         return AuthRequests.call(() -> {
+            if (sessions.newFileThread(id)) return ReadModelStore.json(Map.of(
+                    "items", List.of(), "total", 0, "nextCursor", ""));
             sessions.assertAccessible(id);
             projection.watch(id);
             var items = projection.store().pending(id, after, limit);

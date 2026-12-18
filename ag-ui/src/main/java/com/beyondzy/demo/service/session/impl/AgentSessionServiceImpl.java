@@ -28,7 +28,36 @@ public class AgentSessionServiceImpl implements AgentSessionService {
 
     @Override
     public void register(long userId, String agentId, String sessionId) {
+        // 旧库尚无单列唯一键，先拒绝已知的异主登记。并发最终由 V26 仲裁。
+        if (registeredAndVisible(userId, agentId, sessionId)) return;
         mapper.insertIfAbsent(userId, agentId, sessionId, DbTimes.now());
+        // INSERT IGNORE 可能因另一连接先登记而忽略本次写入，必须以实际归属为准。
+        if (!registeredAndVisible(userId, agentId, sessionId))
+            throw new SessionNotFoundException("会话不存在");
+    }
+
+    @Override
+    public boolean registeredAndVisible(long userId, String agentId, String sessionId) {
+        boolean registered = registeredForCleanup(userId, agentId, sessionId);
+        if (sidebar(userId, agentId).hidden().contains(sessionId))
+            throw new SessionNotFoundException("会话不存在");
+        return registered;
+    }
+
+    @Override
+    public boolean registeredForCleanup(long userId, String agentId, String sessionId) {
+        if (userId <= 0 || agentId == null || agentId.isBlank() || agentId.length() > 128
+                || sessionId == null || !sessionId.matches("[A-Za-z0-9_-]{1,80}"))
+            throw new SessionNotFoundException("会话不存在");
+        var rows = mapper.findOwners(sessionId);
+        if (!rows.isEmpty()) {
+            var row = rows.getFirst();
+            // MySQL 排序规则可能忽略大小写，路径和沙箱键必须逐字一致。
+            if (rows.size() != 1 || !Long.valueOf(userId).equals(row.getUserId())
+                    || !agentId.equals(row.getAgentId()) || !sessionId.equals(row.getSessionId()))
+                throw new SessionNotFoundException("会话不存在");
+        }
+        return !rows.isEmpty();
     }
 
     @Override

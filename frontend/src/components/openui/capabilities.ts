@@ -4,7 +4,7 @@ import { clearResultReads } from "./resultReads";
 import { clearArtifactReads } from "../htmlui/artifactReads";
 
 export interface HtmlUiCapabilities { version: string; generationEnabled: boolean; renderEnabled: boolean; policyRevision: string }
-export interface UiCapabilities { htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
+export interface UiCapabilities { files?: { uploadEnabled: boolean; downloadEnabled: boolean; inputFormats: string[]; outputFormats: string[] }; htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
   renderEnabled: boolean; interactionEnabled: boolean; openUrlEnabled: boolean; policyRevision: string }
 const disabled: UiCapabilities = { generationEnabled: false, generationMode: "inline", renderEnabled: false,
   interactionEnabled: false, openUrlEnabled: false, policyRevision: "unavailable" };
@@ -26,7 +26,13 @@ export function UiCapabilitiesProvider({ userId, channel, children }: { userId: 
         const next = await response.json() as UiCapabilities;
         if (!active || seq !== request) return;
         const render = next.renderEnabled === true;
-        const caps = { ...next, renderEnabled: render, interactionEnabled: render && next.interactionEnabled === true, openUrlEnabled: false };
+        const formats = (list: unknown, allowed: string[]) => Array.isArray(list)
+          ? allowed.filter(format => list.includes(format)) : ["xlsx"];
+        const files = channel === "web-pc" ? { uploadEnabled: next.files?.uploadEnabled === true,
+          downloadEnabled: next.files?.downloadEnabled === true,
+          inputFormats: formats(next.files?.inputFormats, ["xlsx", "csv", "docx", "pdf", "txt", "md"]),
+          outputFormats: formats(next.files?.outputFormats, ["xlsx", "csv", "docx", "txt", "md", "html"]) } : undefined;
+        const caps = { ...next, files, renderEnabled: render, interactionEnabled: render && next.interactionEnabled === true, openUrlEnabled: false };
         declaration = { uiVersion: render && next.generationEnabled === true ? next.uiVersion : undefined, uiChannel: channel, htmlUiVersion: next.htmlUi?.generationEnabled === true && next.htmlUi?.renderEnabled === true ? next.htmlUi.version : undefined };
         if (!render) clearResultReads();
         if (next.htmlUi?.renderEnabled !== true) clearArtifactReads();

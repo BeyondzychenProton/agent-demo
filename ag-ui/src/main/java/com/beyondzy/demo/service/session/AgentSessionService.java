@@ -25,6 +25,12 @@ public interface AgentSessionService {
     /** 幂等登记会话到用户目录。 */
     void register(long userId, String agentId, String sessionId);
 
+    /** 仅未登记返回 false。非唯一、归属不符或隐藏均拒绝。 */
+    boolean registeredAndVisible(long userId, String agentId, String sessionId);
+
+    /** 仅给过期回收核对身份，允许隐藏记录；不能用于授权。 */
+    boolean registeredForCleanup(long userId, String agentId, String sessionId);
+
     /** 列出指定用户的全部会话键。 */
     List<SessionKey> list(long userId, String userIdText);
 

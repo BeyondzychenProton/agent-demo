@@ -19,6 +19,7 @@ export interface ProjectionStatus {
   commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
 }
 export interface Submission {
+  attachmentIds?: readonly string[];
   uiSubmission?: SubmissionSpec;
   uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
   selectedSkill?: { name: string; contentHash: string };
@@ -29,8 +30,9 @@ interface Page {
   items: ViewItem[]; snapshotToken: string; nextCursor: string | null;
   hasMore: boolean; eventCursor: string; projectionUpdatedAt: number;
 }
-interface Response { page: Page; status: ProjectionStatus }
+interface Response { unregistered?: boolean; page: Page; status: ProjectionStatus }
 export interface ThreadState {
+  reconnect?: number;
   rewriting?: boolean;
   items: ViewItem[]; status?: ProjectionStatus; loading: boolean; error?: string;
   hasMore: boolean; fetching: boolean; trimmed: boolean;
@@ -92,13 +94,25 @@ class ThreadStore {
   private cursor?: string;
   private readingHistory = false;
   get active() { return this.listeners.size > 0; }
-  dispose() { this.stop(); }
+  private disposed = false;
+  get current() { return !this.disposed && stores.get(this.thread) === this; }
+  dispose() { this.disposed = true; this.stop(); }
   readonly thread: string;
   constructor(thread: string) {
     this.thread = thread;
     if (typeof sessionStorage !== "undefined") {
       try {
-        const saved = sessionStorage.getItem("session-chat.submission." + thread);
+        const previousKey = "session-chat.submission." + thread;
+        let saved = sessionStorage.getItem(submissionKey(thread));
+        // 旧键没有 owner，只有登录门禁确认是原账号且无附件时才迁入。
+        if (!saved && owner && sessionStorage.getItem("session-chat.openui-user") === owner) {
+          const legacy = sessionStorage.getItem(previousKey);
+          if (legacy && !("attachmentIds" in JSON.parse(legacy))) {
+            saved = legacy;
+            sessionStorage.setItem(submissionKey(thread), legacy);
+            sessionStorage.removeItem(previousKey);
+          }
+        }
         if (saved) {
           const submission = JSON.parse(saved) as Submission;
           if (typeof submission.requestId === "string" && typeof submission.text === "string")
@@ -109,19 +123,24 @@ class ThreadStore {
   }
   snapshot = () => this.state;
   private publish(patch: Partial<ThreadState>) {
+    if (this.disposed) return;
     const previous = this.state.submission;
+    if (patch.status && this.state.status && patch.status.revision < this.state.status.revision)
+      patch = { ...patch, status: this.state.status };
     this.state = { ...this.state, ...patch };
     const submission = this.state.submission;
     if (submission) {
       // 框架使用 requestId 作为持久 commandId；刷新中断回执时，也能从服务端事实找回接收结果。
       const command = this.state.status?.commands?.find(command => command.commandId === (submission.commandId ?? submission.requestId));
       if (command && ["queued", "running", "finishing"].includes(command.status)) {
-        this.state = { ...this.state, submission: { ...submission, commandId: command.commandId,
-          turnId: command.turnId, phase: "accepted", error: undefined } };
+        if (!["completed", "rejected"].includes(submission.phase)) {
+          this.state = { ...this.state, submission: { ...submission, commandId: command.commandId,
+            turnId: command.turnId, phase: "accepted", error: undefined } };
+        }
       } else if (command) {
         const confirmed = this.state.items.some(entry => entry.item.kind === "message" && entry.item.role === "user"
           && entry.item.turnId === command.turnId);
-        const failed = command.status === "failed" || command.status === "rejected";
+        const failed = ["failed", "rejected", "cancelled", "interrupted"].includes(command.status);
         this.state = { ...this.state, submission: confirmed && !failed ? undefined : { ...submission,
           commandId: command.commandId, turnId: command.turnId,
           phase: failed ? "rejected" : "completed", error: failed ? (command.reason ?? "本次处理未完成，请调整消息或重新选择技能后发送") : undefined } };
@@ -137,9 +156,10 @@ class ThreadStore {
     }
     if (typeof sessionStorage !== "undefined") {
       try {
-        const key = "session-chat.submission." + this.thread;
+        const key = submissionKey(this.thread);
         if (this.state.submission) sessionStorage.setItem(key, JSON.stringify(this.state.submission));
         else sessionStorage.removeItem(key);
+        if (previous !== this.state.submission) window.dispatchEvent(new Event("chat-submission"));
       } catch { /* 存储配额不足不影响当前页面的提交锁与消息回显。 */ }
     }
     this.listeners.forEach(listener => listener());
@@ -147,28 +167,36 @@ class ThreadStore {
 
   /** 同步取得提交锁，拦截同一帧内的连按；锁直到任务终态，而非 HTTP 回执。 */
   setRewriting = (rewriting: boolean) => this.publish({ rewriting });
-  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec): Submission | undefined {
-    if (submissionBlocked(this.state)) return;
+  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec, attachments?: readonly string[]): Submission | undefined {
+    if (!this.current || submissionBlocked(this.state)) return;
     this.readingHistory = false;
-    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, ...currentUiDeclaration(), phase: "sending" };
+    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, attachmentIds: attachments?.length ? [...attachments] : undefined, ...currentUiDeclaration(), phase: "sending" };
+    try { sessionStorage.setItem("session-chat.active-thread", this.thread); } catch { /* 仅本页 */ }
     this.publish({ submission }); return submission;
   }
   retrySubmission(): Submission | undefined {
     const submission = this.state.submission;
-    if (!submission || submission.phase !== "uncertain") return;
+    if (!this.current || !submission || submission.phase !== "uncertain") return;
     const retry: Submission = { ...submission, phase: "sending", error: undefined };
     this.publish({ submission: retry }); return retry;
   }
   accepted(requestId: string, commandId: string, turnId: string) {
-    if (this.state.submission?.requestId !== requestId) return;
+    if (!this.current || this.state.submission?.requestId !== requestId || this.state.submission.phase !== "sending") return;
     this.publish({ submission: { ...this.state.submission, commandId, turnId, phase: "accepted" } });
   }
+  outcome(requestId: string): "accepted" | "rejected" | "uncertain" | "blocked" {
+    if (!this.current) return "blocked";
+    const state = this.state.submission;
+    if (!state) return "accepted";
+    if (state.requestId !== requestId) return "blocked";
+    return state.phase === "rejected" || state.phase === "uncertain" ? state.phase : "accepted";
+  }
   uncertain(requestId: string, error: string) {
-    if (this.state.submission?.requestId !== requestId) return;
+    if (!this.current || this.state.submission?.requestId !== requestId || this.state.submission.phase !== "sending") return;
     this.publish({ submission: { ...this.state.submission, phase: "uncertain", error } });
   }
   rejected(requestId: string, error: string) {
-    if (this.state.submission?.requestId !== requestId) return;
+    if (!this.current || this.state.submission?.requestId !== requestId || this.state.submission.phase !== "sending") return;
     this.publish({ submission: { ...this.state.submission, phase: "rejected", error } });
   }
   subscribe = (listener: () => void) => {
@@ -204,6 +232,7 @@ class ThreadStore {
       this.readingHistory = false;
       this.next = data.page.nextCursor; this.cursor = data.page.eventCursor;
       this.publish({ items: data.page.items, status: data.status, loading: false, hasMore: data.page.hasMore, trimmed: false });
+      if (data.unregistered) return;
       const source = new EventSource(`/api/v2/threads/${encodeURIComponent(this.thread)}/events?after=${encodeURIComponent(this.cursor)}`);
       this.source = source;
       source.addEventListener("item", event => {
@@ -228,7 +257,7 @@ class ThreadStore {
       source.onerror = () => {
         if (epoch === this.epoch) this.publish({ error: "连接暂时中断，正在按水位续接…" });
       };
-      source.onopen = () => { if (epoch === this.epoch) this.publish({ error: undefined }); };
+      source.onopen = () => { if (epoch === this.epoch) this.publish({ error: undefined, reconnect: (this.state.reconnect ?? 0) + 1 }); };
     } catch (error) {
       if (epoch === this.epoch && !abort.signal.aborted)
         this.publish({ loading: false, error: error instanceof Error ? error.message : "读取失败" });
@@ -243,6 +272,7 @@ class ThreadStore {
       if (!response.ok) throw new Error("当前状态暂不可读，请稍后重新查询");
       const data = await response.json() as Response;
       if (epoch !== this.epoch) return;
+      if (this.active && !this.source && !data.unregistered) return this.reload();
       this.pending.push(...data.page.items); this.flush(); this.publish({ status: data.status, error: undefined });
     } catch (error) {
       if (epoch === this.epoch && !this.abort?.signal.aborted)
@@ -255,6 +285,7 @@ class ThreadStore {
     const epoch = this.epoch; this.publish({ fetching: true });
     try {
       const response = await fetch(`/api/v2/threads/${encodeURIComponent(this.thread)}/view?before=${encodeURIComponent(this.next)}`, { signal: this.abort?.signal, credentials: "include" });
+      if (epoch !== this.epoch) return;
       if (response.status === 410) { await this.reload(); return; }
       if (!response.ok) throw new Error("更早历史加载失败");
       const data = await response.json() as Response;
@@ -273,8 +304,33 @@ class ThreadStore {
 }
 
 const stores = new Map<string, ThreadStore>();
+let owner = "";
+export function setThreadOwner(user?: number) {
+  const next = String(user ?? "");
+  if (owner && owner !== next) clearThreadStores();
+  owner = next;
+}
+function submissionKey(thread: string) { return "session-chat.submission." + owner + "." + thread; }
+export function pendingThreads(): string[] {
+  const ids = new Set<string>();
+  const prefix = submissionKey("");
+  try {
+    for (const key of Object.keys(sessionStorage)) {
+      if (!key.startsWith(prefix)) continue;
+      const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as Submission | null;
+      if (saved && ["uncertain", "sending"].includes(saved.phase)) ids.add(key.slice(prefix.length));
+    }
+  } catch { /* 可从内存返回 */ }
+  for (const [id, store] of stores) {
+    if (["sending", "uncertain"].includes(store.state.submission?.phase ?? "")) ids.add(id);
+    else ids.delete(id);
+  }
+  return [...ids];
+}
 export function clearThreadStores() {
   stores.forEach(store => store.dispose()); stores.clear();
+  try { if (owner || sessionStorage.getItem("session-chat.openui-user")) sessionStorage.removeItem("session-chat.active-thread"); } catch { /* 仅本页 */ }
+  owner = "";
   try { for (const key of Object.keys(sessionStorage)) if (key.startsWith("session-chat.submission.")) sessionStorage.removeItem(key); } catch { /* Optional storage. */ }
 }
 export function getThreadStore(thread: string) {

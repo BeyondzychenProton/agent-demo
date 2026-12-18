@@ -24,6 +24,7 @@ public final class OpenUiCapabilitiesController {
             String user = UserContext.require();
             var caps = new java.util.LinkedHashMap<String,Object>(sessions.openUiPolicy().capabilities(user, channel));
             caps.put("htmlUi", sessions.htmlUiPolicy().capabilities(user, channel));
+            if ("web-pc".equals(channel)) caps.put("files", sessions.fileCapabilities());
             return Map.copyOf(caps);
         });
     }

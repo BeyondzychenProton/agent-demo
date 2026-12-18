@@ -1,7 +1,8 @@
-import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
+import { useChatAttachments } from "@/components/chat/ChatAttachments";
+import { UiCapabilitiesContext, UiCapabilitiesProvider } from "@/components/openui/capabilities";
 import { useCopilotChatConfiguration } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useContext, useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUp, Check, MessageCirclePlus, Search, PanelLeftOpen, Sparkle, X } from "lucide-react";
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
@@ -158,7 +159,7 @@ function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) 
   const [text, setText] = useState("");
   return <>
     <div className={h5 ? "h5-transcript" : "chat-transcript flex min-h-0 min-w-0 flex-1 flex-col"}>
-      <WindowedTranscript threadId={threadId} emptyState={h5 ? (
+      <WindowedTranscript pcFiles={!h5} threadId={threadId} emptyState={h5 ? (
         <div className="h5-welcome">
           <Sparkle aria-hidden size={36} />
           <h2>你好，我是海卓大脑</h2>
@@ -185,6 +186,9 @@ function ChatInput({ threadId, text, setText, h5 }: {
 }) {
   const view = useThreadView(threadId);
   const submission = view.submission;
+  const caps = useContext(UiCapabilitiesContext).files;
+  const upload = caps?.uploadEnabled === true && !h5;
+  const draft = useChatAttachments(threadId, upload, caps?.inputFormats);
   const [selectedSkill, setSelectedSkill] = useState<ChatSkill>();
   useEffect(() => {
     if (submission?.phase === "rejected" && !text) {
@@ -193,7 +197,9 @@ function ChatInput({ threadId, text, setText, h5 }: {
     }
   }, [submission?.requestId, submission?.phase]);
   const send = async (message: string, retry = false) => {
-    await submitMessage(threadId, message, { retry, selectedSkill, onStarted: () => { setText(""); setSelectedSkill(undefined); } });
+    if (!retry && draft.blocked) return;
+    await submitMessage(threadId, message, { retry, selectedSkill, attachmentIds: upload ? draft.ids : undefined,
+      onStarted: () => { if (!retry) { draft.clear(); setText(""); setSelectedSkill(undefined); } } });
   };
   const notice = submission?.phase === "uncertain" || submission?.phase === "rejected" ? submission.error
     : "";
@@ -201,9 +207,10 @@ function ChatInput({ threadId, text, setText, h5 }: {
     <div data-copilotkit className="w-full min-w-0 pt-1">
       {notice && <p role="status" className="mb-2 text-xs text-muted-foreground">{notice}</p>}
       {submission?.phase === "uncertain" && (
-        <button onClick={() => void send(submission.text, true)} className="mb-2 text-xs underline">
+        <><button type="button" onClick={() => void view.refresh()} className="mb-2 mr-3 text-xs underline">核对原请求</button>
+        <button disabled={view.loading} onClick={() => void send(submission.text, true)} className="mb-2 text-xs underline">
           重试同一请求
-        </button>
+        </button></>
       )}
       {h5 ? (
         <form className="h5-composer" onSubmit={event => { event.preventDefault(); void send(text); }}>
@@ -213,7 +220,7 @@ function ChatInput({ threadId, text, setText, h5 }: {
             <ArrowUp size={20} aria-hidden />
           </button>
         </form>
-      ) : <ChatComposer text={text} setText={setText} disabled={view.submissionBlocked}
+      ) : <ChatComposer attachments={upload ? draft : undefined} text={text} setText={setText} disabled={view.submissionBlocked}
         selected={selectedSkill} onSelect={setSelectedSkill} onSend={() => void send(text)} />}
     </div>
   );

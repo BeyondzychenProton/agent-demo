@@ -48,7 +48,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <AuthGate demoLogin={demoLogin}>
       {(user, onLogout) => (
-        <CopilotKit
+        <CopilotKit key={user.userId}
           runtimeUrl="/agui/run"
           useSingleEndpoint={false}
           agent={CHAT_AGENT_ID}

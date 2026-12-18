@@ -33,6 +33,11 @@ import com.beyondzy.demo.readmodel.ThreadViewAssembler;
 import com.beyondzy.demo.tools.ClockTools;
 import com.beyondzy.demo.tools.CurrentUserTool;
 import com.beyondzy.demo.service.user.UserService;
+import com.beyondzy.demo.service.chat.ChatFileService;
+import com.beyondzy.demo.config.chat.OfficeSandboxFactory;
+import com.beyondzy.demo.config.chat.FileTurnMiddleware;
+import com.beyondzy.demo.service.chat.impl.LocalArtifactDeliveryTarget;
+import com.beyondzy.demo.service.chat.ChatFileService.Scope;
 import com.beyondzy.demo.config.skill.SkillJdbc;
 import com.beyondzy.demo.config.skill.VersionedSkillRepository;
 import com.beyondzy.demo.config.skill.SkillTurnMiddleware;
@@ -46,6 +51,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -66,6 +72,10 @@ public final class ChatSessions implements AutoCloseable {
     private final UserWorkspaceLog userLog;
     private final String defaultUserId;
     private final AgentSessionService agentSessions;
+    private final UserService users;
+    private final ChatFileService files;
+    private final OfficeSandboxFactory office;
+    private final boolean rollback;
     private final ThreadTitleGenerator titleGenerator;
     private final ThreadCatalog catalog;
     private final DisplayViewStore displayViews;
@@ -128,6 +138,14 @@ public final class ChatSessions implements AutoCloseable {
     private final com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy;
     private final com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy;
     public com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy() { return htmlUiPolicy; }
+    public Map<String, Object> fileCapabilities() {
+        if (office != null && !files.formats().equals(com.beyondzy.demo.config.chat.ChatFileFormats.XLSX))
+            return Map.of("uploadEnabled", files.enabled(), "downloadEnabled", files.downloadEnabled(),
+                    "inputFormats", files.formats().allowed(false), "outputFormats", files.formats().allowed(true));
+        return Map.of("uploadEnabled", office != null && files.enabled(),
+                "downloadEnabled", files != null && files.downloadEnabled());
+    }
+
     public com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy() { return openUiPolicy; }
 
     public ChatSessions(Path workspace, Model model) {
@@ -232,6 +250,31 @@ public final class ChatSessions implements AutoCloseable {
             UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
             com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
             com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence, agentSessionService,
+                mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, pollMillis, openUiPolicy,
+                htmlUiPolicy, htmlArtifacts, null);
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
+            com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts, ChatFileService files) {
+        this(workspace, model, sessionLogStore, userId, displayIndex, readModelPersistence, agentSessionService,
+                mcpServers, skillRepository, users, tracingMiddlewares, skillVisibility, pollMillis, openUiPolicy,
+                htmlUiPolicy, htmlArtifacts, files, null);
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
+            com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts, ChatFileService files, OfficeSandboxFactory office) {
+        this.office = office;
+        this.rollback = office == null && java.nio.file.Files.exists(workspace.resolve(".chat-files-instance"));
+        this.files = files;
         this.htmlUiPolicy = htmlUiPolicy;
         this.openUiPolicy = openUiPolicy;
         if (readModelPersistence == null)
@@ -241,6 +284,7 @@ public final class ChatSessions implements AutoCloseable {
         chatSkills = skillRepository instanceof VersionedSkillRepository v ? v : null;
         this.defaultUserId = userId;
         this.agentSessions = agentSessionService;
+        this.users = users;
         titleGenerator = new ThreadTitleGenerator(model, agentSessionService);
         // 未指定外部日志后端时，使用官方 WorkspaceSessionLogStore，并按用户分桶。
         if (sessionLogStore == null) {
@@ -251,15 +295,20 @@ public final class ChatSessions implements AutoCloseable {
             store = sessionLogStore;
         }
         // 时钟用于将会议中的相对日期转换为绝对时间。
-        Toolkit toolkit = new Toolkit();
+        Toolkit toolkit = office == null ? new Toolkit() :
+                new Toolkit(io.agentscope.core.tool.ToolkitConfig.builder().parallel(false).build());
         toolkit.registerTool(new ClockTools());
         toolkit.registerTool(new com.beyondzy.demo.tools.UserChoiceTools());
         if (users != null) toolkit.registerAgentTool(new CurrentUserTool(users));
+        if (office != null) {
+            toolkit.registerTool(new LocalArtifactDeliveryTarget(office, files));
+        }
         List<McpServer> servers = mcpServers == null ? List.of() : mcpServers;
         List<McpBoundTool> mcpTools = new ArrayList<>();
         for (McpServer server : servers) {
             try {
-                mcpTools.addAll(McpToolMount.install(toolkit, server));
+                mcpTools.addAll(McpToolMount.install(toolkit, server,
+                        office == null ? java.util.Set.of() : FileTurnMiddleware.TOOLS));
             } catch (RuntimeException error) {
                 logger.warn("MCP 服务 {} 工具发现失败，会话继续可用：{}", server.id(), error.toString());
             }
@@ -285,8 +334,8 @@ public final class ChatSessions implements AutoCloseable {
                                 titleGenerator.afterTurn(context.getUserId(), AGENT, context.getSessionId(),
                                         (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY),
                                         () -> UserContext.call(context.getUserId(), () -> log(context.getSessionId())))))
-                        .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
-                                chatSkills, this::turnSkillMetadata))
+                        .middleware(new SkillTurnMiddleware(AGENT, office == null ? skillVisibility : null,
+                                chatSkills, this::turnSkillMetadata, skill -> office == null || office.approved(skill)))
                         .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::uiCatalogFacts))
                         .middleware(new com.beyondzy.demo.config.chat.HtmlUiTurnMiddleware(htmlUiPolicy, this::turnUiMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
@@ -295,11 +344,8 @@ public final class ChatSessions implements AutoCloseable {
                         .sessionLogStore(store)
                         .toolkit(toolkit)
                         // MCP 的审批策略由工具权限检查动态读取；这里仅设置本地工具规则。
-                        .permissionContext(approvalPermissions())
-                        // 关掉 shell，技能里的 scripts 只存储不执行。动态技能保持开启，上传后的下一次调用会重新读取。
+                        .permissionContext(office == null ? approvalPermissions() : approvalPermissions(true))
                         // 默认工作区技能仍然关闭，避免扫进工作目录里未登记的技能。
-                        .disableShellTool()
-                        .disableFilesystemTools()
                         .disableWebTools()
                         .disableSubagents()
                         .disableDynamicSubagents()
@@ -315,8 +361,20 @@ public final class ChatSessions implements AutoCloseable {
             agentBuilder.skillRepository(skillRepository).skillFilter(SkillFilter.none());
         }
         // 与日志后端共用同一份按用户分桶的 Filesystem，避免日志和工作区文件各写一处。
-        if (userLog != null) {
-            agentBuilder.abstractFilesystem(userLog.filesystem());
+        if (office == null) {
+            agentBuilder.disableShellTool().disableFilesystemTools();
+            if (userLog != null) agentBuilder.abstractFilesystem(userLog.filesystem());
+        } else {
+            // SDK 内部消息总线使用空 RuntimeContext，不得进入沙箱文件系统的共享回退路径。
+            var bus = new io.agentscope.harness.agent.filesystem.local.LocalFilesystem(
+                    workspace.resolve(".office-bus").toAbsolutePath());
+            agentBuilder.filesystem(office.spec()).maxIters(16).enableAgentTracingLog(false)
+                    .messageBus(new io.agentscope.harness.agent.bus.WorkspaceMessageBus(bus, "messages"))
+                    .asyncToolRegistry(new io.agentscope.harness.agent.bus.WorkspaceAsyncToolRegistry(bus, "async-tools"))
+                    .instruction("office_files", FileTurnMiddleware.RULES + files.formats().instructions())
+                    .compaction(io.agentscope.harness.agent.memory.compaction.CompactionConfig.builder()
+                            .flushBeforeCompact(false).build())
+                    .middleware(new FileTurnMiddleware(office, this::publishInputs));
         }
         // 先挂 OtelTracingMiddleware，再挂补属性的 middleware。列表前者在洋葱外层，后者才能写到已打开的 span。
         if (tracingMiddlewares != null) {
@@ -340,10 +398,12 @@ public final class ChatSessions implements AutoCloseable {
         }, id -> agent.sessionLog(identity(id)), displayIndex);
         displayViews = new DisplayViewStore(displayIndex);
         // 启动时恢复已落盘会话。用户工作区按目录逐个用户开启，不能只用种子用户去列。
-        if (userLog != null) {
+        if (rollback) {
+            logger.info("文件实例回退，跳过未完成任务自动调度");
+        } else if (userLog != null) {
             userLog.userIds().forEach(this::startStored);
         } else {
-            list().forEach(id -> session(id).start());
+            list().forEach(id -> startOne(activeUserId(), new SessionKey(activeUserId(), AGENT, id)));
         }
         projection = new ProjectionService(this::log, readModelPersistence, pollMillis);
     }
@@ -352,6 +412,10 @@ public final class ChatSessions implements AutoCloseable {
      * 本地工具规则。MCP 审批由管理员配置，不能固化到会话 checkpoint。
      */
     private static PermissionContextState approvalPermissions() {
+        return approvalPermissions(false);
+    }
+
+    private static PermissionContextState approvalPermissions(boolean office) {
         var rules = PermissionContextState.builder()
                 .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.NAME, new PermissionRule(
                         com.beyondzy.demo.tools.UserChoiceTools.NAME, null, PermissionBehavior.ALLOW, "用户业务选择"))
@@ -361,6 +425,8 @@ public final class ChatSessions implements AutoCloseable {
                         "get_current_user", null, PermissionBehavior.ALLOW, "读取当前登录用户"))
                 .addAllowRule("get_current_time", new PermissionRule(
                         "get_current_time", null, PermissionBehavior.ALLOW, "读取当前时间"));
+        if (office) for (String name : FileTurnMiddleware.TOOLS)
+            rules.addAllowRule(name, new PermissionRule(name, null, PermissionBehavior.ALLOW, "受控办公沙箱"));
         return rules.build();
     }
 
@@ -413,7 +479,18 @@ public final class ChatSessions implements AutoCloseable {
     /**
      * 若会话已登记到其他用户则拒绝；未登记的新会话允许当前用户首次写入时认领。
      */
+    /** 首次提交前只返回空态，既不登记也不探测日志、投影或 SDK 句柄。 */
+    public boolean newFileThread(String sessionId) {
+        if (office == null) return false;
+        SessionAccess.requireActiveUser(users, SessionAccess.requireUserId(activeUserId()));
+        return agentSessions.findUserId(AGENT, id(sessionId)) == null;
+    }
+
     public void assertAccessible(String sessionId) {
+        if (office != null) {
+            SessionAccess.requireRegistered(agentSessions, AGENT, id(sessionId), activeUserId());
+            return;
+        }
         SessionAccess.assertOwnedOrNew(agentSessions, AGENT, id(sessionId), activeUserId());
     }
 
@@ -422,11 +499,29 @@ public final class ChatSessions implements AutoCloseable {
         return agent.sessionLog(identity(session));
     }
 
+    /** AG-UI 新会话尚无归属，不为获取提交前水位而打开未知日志。 */
+    public long beforeSubmitSeq(String session) {
+        if (office != null && !agentSessions.registeredAndVisible(
+                SessionAccess.requireUserId(UserContext.require()), AGENT, id(session))) return 0;
+        return log(session).head().seq();
+    }
+
     AgentSession session(String id) {
         String checked = id(id);
         assertAccessible(checked);
-        upgradeApproval(identity(checked));
-        return agent.session(identity(checked));
+        var context = office == null ? identity(checked) : office.bind(activeUserId(), checked);
+        if (office == null && !rollback) upgradeApproval(context);
+        return agent.session(context);
+    }
+
+    private AgentSession executionSession(String id) {
+        var handle = session(id);
+        // submit/respond 内部也会调用 start。回退后即使本轮无附件，也不能顺带唤醒旧任务。
+        if (rollback && (!handle.pending().isEmpty() || handle.tasks().stream().anyMatch(t ->
+                !Set.of("completed", "failed", "cancelled", "rejected").contains(t.status()))))
+            throw new IllegalStateException("文件任务尚未收口，已暂停自动恢复");
+        if (office != null) upgradeApproval(office.bind(activeUserId(), id));
+        return handle;
     }
 
     private synchronized void upgradeApproval(RuntimeContext context) {
@@ -438,22 +533,30 @@ public final class ChatSessions implements AutoCloseable {
 
     /** 提交时登记归属。日志本身在用户工作区，这张表只保留所有权与标题。 */
     private void claim(String sessionId) {
-        if (agentSessions == null) return;
-        String user = activeUserId();
-        if (user == null || user.isBlank() || !user.chars().allMatch(Character::isDigit)) return;
-        long parsed = Long.parseLong(user);
-        if (parsed <= 0) return;
-        agentSessions.register(parsed, AGENT, sessionId);
+        // 仅独立测试构造器允许没有持久目录。线上请求必须绑定真实用户。
+        if (agentSessions == null && users == null) return;
+        if (agentSessions == null) throw new SessionNotFoundException("会话不存在");
+        long owner = SessionAccess.requireUserId(users == null ? activeUserId() : UserContext.require());
+        if (users != null) SessionAccess.requireActiveUser(users, owner);
+        agentSessions.register(owner, AGENT, sessionId);
+        if (users != null) SessionAccess.requireActiveUser(users, owner);
     }
 
     private void startStored(String userId) {
         store.list(RuntimeContext.builder().userId(userId).build()).stream()
                 .filter(key -> AGENT.equals(key.agentId()))
-                .forEach(key -> {
-                    var context = storedContext(userId, key);
-                    upgradeApproval(context);
-                    agent.session(context).start();
-                });
+                .forEach(key -> startOne(userId, key));
+    }
+
+    private void startOne(String userId, SessionKey key) {
+        try {
+            var context = office == null ? storedContext(userId, key) : office.bind(userId, id(key.sessionId()));
+            upgradeApproval(context);
+            agent.session(context).start();
+        } catch (RuntimeException failure) {
+            if (office == null) throw failure;
+            logger.warn("文件会话恢复被阻止，原因 {}", failure.getClass().getSimpleName());
+        }
     }
 
     private static RuntimeContext storedContext(String userId, SessionKey key) {
@@ -667,11 +770,11 @@ public final class ChatSessions implements AutoCloseable {
 
     /** 审批入口只负责接入：持久接收由 HitlService 转交框架，工具仍由 Harness 调度。 */
     public HitlService.AnswerReceipt answer(String id, String requestId, String decision, String reason) {
-        return hitl.answer(session(id(id)), requestId, decision, reason);
+        return hitl.answer(executionSession(id(id)), requestId, decision, reason);
     }
 
     public HitlService.AnswerReceipt answerAction(String id, String requestId, String decision, String reason, String action) {
-        return hitl.answerAction(session(id(id)), requestId, decision, reason, action);
+        return hitl.answerAction(executionSession(id(id)), requestId, decision, reason, action);
     }
 
     private List<io.agentscope.core.session.SessionEvent> uiCatalogFacts(RuntimeContext context) {
@@ -694,7 +797,7 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     public HitlService.AnswerReceipt choose(String id, String requestId, String optionId) {
-        return hitl.choose(session(id), requestId, optionId);
+        return hitl.choose(executionSession(id), requestId, optionId);
     }
     /** 等待阶段取消；仅作用于指定 turn，不删除会话历史。 */
     public Map<String, String> cancelPending(String id, String turnId) {
@@ -890,27 +993,53 @@ public final class ChatSessions implements AutoCloseable {
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
             com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
             com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
+        return submit(session, requestId, text, selected, uiVersion, uiChannel, uiSubmission, htmlUiVersion, null);
+    }
+
+    public synchronized AgentSession.Task submit(String session, String requestId, String text,
+            com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+            com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion,
+            List<String> attachmentIds) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
-        assertAccessible(checked);
+        if (attachmentIds != null && attachmentIds.stream().anyMatch(java.util.Objects::isNull))
+            throw new IllegalArgumentException("INVALID_ATTACHMENTS");
+        List<String> ids = attachmentIds == null ? List.of() : List.copyOf(attachmentIds);
+        boolean fileMode = files != null && files.enabled();
+        if (!ids.isEmpty() && !fileMode) throw new IllegalArgumentException("FILES_DISABLED");
+        if (!fileMode) assertAccessible(checked);
         if (rewriting.contains(activeUserId() + ":" + checked)) throw new IllegalStateException("正在重写回答，请稍候");
-        claim(checked);
+        Scope scope = null;
+        if (fileMode) {
+            scope = new Scope(SessionAccess.requireUserId(UserContext.require()), checked);
+            SessionAccess.requireActiveUser(users, scope.user());
+            boolean registered = agentSessions.registeredAndVisible(scope.user(), AGENT, checked);
+            // 未登记前不得查日志。校验暂存后登记，随后在同一提交锁内回查原键和占用。
+            if (!registered) {
+                if (!ids.isEmpty()) files.validateBatch(scope, ids, Set.of());
+                claim(checked);
+            }
+        } else {
+            claim(checked);
+        }
         // 轮次内容身份随官方 Inbox 的接收命令持久化，重启或审批恢复无需重新选择版本。
         // 同 requestId 必须复用原快照，否则一次管理员更新会破坏框架的输入幂等校验。
         Map<String, Object> metadata = new LinkedHashMap<>();
         SessionInbox.Command accepted = null;
-        var inbox = log(checked).inbox();
+        var sessionLog = log(checked);
+        var inbox = sessionLog.inbox();
         for (var event : inbox.scan(0, inbox.head().seq())) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
             if (request.equals(command.id())) { accepted = command; break; }
         }
         if (accepted != null) {
+            if (!FileInbox.input(accepted).equals(ids)) throw new IllegalStateException("ATTACHMENT_MISMATCH");
             accepted.messages().stream().map(Msg::getMetadata)
                     .findFirst().ifPresent(metadata::putAll);
         } else if (chatSkills != null) {
-            var snapshot = chatSkills.capture(AGENT, activeUserId());
+            var snapshot = visibleSkills();
             if (selected != null && snapshot.skills().stream().noneMatch(skill -> skill.getName().equals(selected.name())
                     && VersionedSkillRepository.fingerprint(skill).equals(selected.contentHash())))
                 throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
@@ -919,6 +1048,10 @@ public final class ChatSessions implements AutoCloseable {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
         if (accepted == null) {
+            if (!ids.isEmpty()) {
+                files.validateBatch(scope, ids, FileInbox.occupied(sessionLog));
+                metadata.put(FileInbox.KEY, Map.of("attachment_ids", ids));
+            }
             metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
             metadata.putAll(htmlUiPolicy.metadata(activeUserId(), htmlUiVersion, uiChannel));
         }
@@ -927,29 +1060,65 @@ public final class ChatSessions implements AutoCloseable {
             var receipt = com.beyondzy.demo.contract.UiSubmissionReceipt.create(uiSubmission, text);
             if (receipt != null) metadata.put(com.beyondzy.demo.contract.UiSubmissionReceipt.METADATA_KEY, receipt);
         }
-        if (selected != null) {
+        if (selected != null && (accepted == null || ids.isEmpty())) {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());
         }
-        if (metadata.isEmpty()) return session(checked).submit(request, text);
+        if (fileMode) {
+            SessionAccess.requireRegistered(agentSessions, AGENT, checked, activeUserId());
+            SessionAccess.requireActiveUser(users, scope.user());
+        }
+        if (metadata.isEmpty()) return executionSession(checked).submit(request, text);
         var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
                 .content(io.agentscope.core.message.TextBlock.builder().text(text).build()).metadata(metadata).build();
-        return session(checked).submit(request, List.of(message));
+        return executionSession(checked).submit(request, List.of(message));
+    }
+
+    /** 首次推理或执行工具时传入本次调用的轮次和租约，不依赖 HTTP 线程或 latest()。 */
+    public List<ChatFileService.Input> publishInputs(ChatFileService.Run run, String turn) {
+        Scope scope = run.scope();
+        SessionAccess.requireRegistered(agentSessions, AGENT, scope.session(), Long.toString(scope.user()));
+        var original = FileInbox.read(fileLog(scope)).original(turn);
+        return files.publishInputs(run, turn, original);
+    }
+
+    private SessionLog fileLog(Scope scope) {
+        String user = Long.toString(scope.user());
+        var key = new SessionKey(user, AGENT, scope.session());
+        return store.open(key, storedContext(user, key));
+    }
+
+    /** 与提交共用锁，避免暂存通过检查后、Inbox 接收前被清理。 */
+    public synchronized void cleanupFiles(Scope scope) {
+        if (files == null || !files.enabled()) return;
+        if (office != null) office.requireVacant(scope);
+        boolean registered = agentSessions.registeredForCleanup(scope.user(), AGENT, scope.session());
+        files.cleanup(scope, registered ? FileInbox.occupied(fileLog(scope)) : Set.of());
+    }
+
+    private VersionedSkillRepository.Snapshot visibleSkills() {
+        var captured = chatSkills.capture(AGENT, activeUserId());
+        return office == null ? captured : new VersionedSkillRepository.Snapshot(
+                captured.skills().stream().filter(office::approved).toList());
     }
 
     public List<SkillOption> skillOptions() {
-        return chatSkills == null ? List.of() : chatSkills.capture(AGENT, activeUserId()).skills().stream()
+        return chatSkills == null ? List.of() : visibleSkills().skills().stream()
                 .map(s -> new SkillOption(s.getName(), s.getDescription(), VersionedSkillRepository.fingerprint(s))).toList();
     }
 
     private Map<String, Object> turnSkillMetadata(RuntimeContext context) {
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
-        var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
-        if (turn == null) return Map.of();
+        String turnId = (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY);
+        if (turnId == null && office == null) {
+            var latest = io.agentscope.core.session.SessionTurns.read(log).latest();
+            if (latest != null) turnId = latest.turnId();
+        }
+        if (turnId == null) return Map.of();
         for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
-            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId())) {
+            if (command.kind().equals("submit") && command.turnId().equals(turnId)) {
                 var metadata = command.messages().stream().map(Msg::getMetadata)
                         .filter(m -> m.containsKey(VersionedSkillRepository.TURN_PINS)).findFirst();
                 // 旧日志没有足够信息证明使用的是哪份内容，不静默切到最新绑定继续写操作。
@@ -962,12 +1131,16 @@ public final class ChatSessions implements AutoCloseable {
     /** 恢复同轮执行时读取已接收输入中的 UI 目录，不改用当前页面或升级后的目录。 */
     private Map<String, Object> turnUiMetadata(RuntimeContext context) {
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
-        var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
-        if (turn == null) return Map.of();
+        String turnId = (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY);
+        if (turnId == null && office == null) {
+            var latest = io.agentscope.core.session.SessionTurns.read(log).latest();
+            if (latest != null) turnId = latest.turnId();
+        }
+        if (turnId == null) return Map.of();
         for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
-            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId()))
+            if (command.kind().equals("submit") && command.turnId().equals(turnId))
                 return command.messages().stream().map(Msg::getMetadata).findFirst().orElse(Map.of());
         }
         return Map.of();

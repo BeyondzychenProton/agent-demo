@@ -1,0 +1,14 @@
+# Copy to ag-ui/.agentscope/files-local.args and replace all placeholders.
+-Dserver.address=127.0.0.1
+-Dchat.files.enabled=true
+-Dchat.files.download-enabled=true
+"-Dchat.workspace=<absolute-workspace-path>"
+"-Dchat.files.root=<absolute-file-root>"
+"-Dagentscope.state.home=<absolute-state-root>"
+-Dchat.files.image=chat-office@sha256:<verified-digest>
+-Dchat.files.csv-enabled=true
+-Dchat.files.docx-enabled=true
+-Dchat.files.pdf-enabled=true
+-Dchat.files.txt-enabled=true
+-Dchat.files.md-enabled=true
+-Dchat.files.html-enabled=true

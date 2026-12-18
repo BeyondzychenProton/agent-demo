@@ -87,7 +87,12 @@ public final class ThreadViewAssembler {
         Object result = ContentValues.parseJson(resultText);
         boolean artifact = HtmlArtifactExposure.internal(name) || HtmlArtifactExposure.unknown(name);
         boolean internal = OpenUiCatalogExposure.internal(name) || artifact;
-        if (internal) { arguments = Map.of(); result = artifact ? HtmlArtifactExposure.summary(result) : OpenUiCatalogExposure.summary(result); resultText = ReadModelStore.json(result); }
+        if (internal) {
+            arguments = Map.of();
+            result = HtmlArtifactExposure.office(name) ? HtmlArtifactExposure.officeNotice()
+                    : artifact ? HtmlArtifactExposure.summary(result) : OpenUiCatalogExposure.summary(result);
+            resultText = ReadModelStore.json(result);
+        }
         String status = ContentValues.cardStatus(item.status());
 
         // 这里只建立执行事实中的基础占位，不开放按钮；HitlService 再合并 Inbox 接收状态。

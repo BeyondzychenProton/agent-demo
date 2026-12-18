@@ -4,7 +4,7 @@ import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.util.JsonUtils;
 import java.util.*;
 
-/** HTML 工具的展示出口边界；只操作副本，原始日志和恢复检查点保持不变。 */
+/** 文件及 HTML 工具的展示出口边界；只操作副本，原始日志和恢复检查点保持不变。 */
 public final class HtmlArtifactExposure {
     public static final String TOOL_NAME = "save_html_artifact";
     private record Call(String turn, String id) {}
@@ -12,7 +12,12 @@ public final class HtmlArtifactExposure {
     private String currentId = "";
     private String currentTurn = "";
     private String currentModel = "";
-    public static boolean internal(String name) { return TOOL_NAME.equals(name); }
+    public static boolean internal(String name) {
+        return TOOL_NAME.equals(name) || office(name);
+    }
+    static boolean office(String name) {
+        return name != null && com.beyondzy.demo.config.chat.FileTurnMiddleware.TOOLS.contains(name);
+    }
     public static boolean unknown(String name) { return name == null || name.isBlank() || "unknown".equals(name) || name.startsWith("__"); }
     public static Map<String, Object> summary() { return Map.of("notice", "可视化产物仅通过授权接口读取"); }
 
@@ -49,6 +54,11 @@ public final class HtmlArtifactExposure {
         if (!turn.equals(currentTurn) || (!model.isBlank() && !model.equals(currentModel))) currentId = "";
         currentTurn = turn;
         if (!model.isBlank()) currentModel = model;
+        if ("tool/dispatch".equals(event.type())) {
+            String id = Objects.toString(event.data().get("toolCallId"), "");
+            String name = Objects.toString(event.data().get("name"), "");
+            if (!id.isBlank() && !unknown(name)) names.put(new Call(turn, id), name);
+        }
         collect(tree, turn);
         return new SessionEvent(event.schemaVersion(), event.eventId(), event.seq(), event.occurredAt(),
                 event.type(), event.executionRunId(), event.turnId(), event.required(), ReadModelStore.json(clean(tree, turn, false)));
@@ -82,9 +92,11 @@ public final class HtmlArtifactExposure {
             if (id.isBlank()) id = currentId; else currentId = id;
         }
         boolean use = "tool_use".equals(type);
+        boolean fileTool = office(Objects.toString(map.get("name"), "")) || office(names.get(new Call(actual, id)));
         boolean selected = forced || internal(Objects.toString(map.get("name"), "")) || internal(names.get(new Call(actual, id)));
         if (map.get("call") instanceof Map<?, ?> call) {
             String name = Objects.toString(call.get("name"), "");
+            fileTool |= office(name);
             selected |= internal(name) || ("tool".equals(type) && unknown(name));
         }
         if ("tool-card".equals(type) && unknown(Objects.toString(map.get("name"), ""))) selected = true;
@@ -92,11 +104,18 @@ public final class HtmlArtifactExposure {
         var result = new LinkedHashMap<String, Object>();
         for (var entry : map.entrySet()) {
             String key = String.valueOf(entry.getKey()); Object field = entry.getValue();
+            if ("chat_files_v1".equals(key)) continue;
+            if ("metadata".equals(key) && field instanceof Map<?, ?> metadata && metadata.containsKey("chat_files_v1")) {
+                var safe = new LinkedHashMap<>(metadata);
+                safe.remove("chat_files_v1");
+                field = safe;
+            }
             if ((selected || unknownUse) && Set.of("input", "arguments", "payload", "metadata").contains(key)) field = Map.of();
             else if ((selected || unknownUse) && key.equals("content") && (use || field instanceof String)) field = "{}";
             else if (selected && Set.of("text", "textContent", "exception", "failure").contains(key)) field = null;
-            else if (selected && key.equals("output")) field = List.of(Map.of("type", "text", "text", ReadModelStore.json(outputSummary(field))));
+            else if (selected && key.equals("output")) field = List.of(Map.of("type", "text", "text", ReadModelStore.json(fileTool ? officeNotice() : outputSummary(field))));
             else if (selected && Set.of("error", "progress", "reason").contains(key)) field = null;
+            else if (fileTool && Set.of("result", "chunk").contains(key) && !isBlock(field)) field = officeNotice();
             else if (selected && key.equals("result") && !isBlock(field)) field = summary(field);
             else if (selected && key.equals("hitl")) field = null;
             else if (key.equals("result") && !isBlock(field)) { /* 普通业务结果保持原样。 */ }
@@ -105,6 +124,8 @@ public final class HtmlArtifactExposure {
         }
         return result;
     }
+
+    static Map<String, Object> officeNotice() { return Map.of("notice", "文件操作详情已隐藏"); }
 
     private static boolean isBlock(Object value) { return value instanceof Map<?, ?> map && map.containsKey("type"); }
 }

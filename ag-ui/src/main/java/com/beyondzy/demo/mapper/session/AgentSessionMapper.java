@@ -22,7 +22,7 @@ public interface AgentSessionMapper {
     /** 按创建时间倒序列出指定用户的会话。 */
     @Select("SELECT id, user_id, agent_id, session_id, gmt_create, gmt_modified FROM agent_session "
             + "WHERE user_id = #{userId} ORDER BY gmt_create DESC")
-    @Results({
+    @Results(id = "agentSessionRow", value = {
             @Result(column = "id", property = "id"),
             @Result(column = "user_id", property = "userId"),
             @Result(column = "agent_id", property = "agentId"),
@@ -31,6 +31,12 @@ public interface AgentSessionMapper {
             @Result(column = "gmt_modified", property = "gmtModified")
     })
     List<AgentSessionBean> findByUserId(@Param("userId") long userId);
+
+    /** 旧联合键允许多个归属，只取两条即可识别冲突，不能按用户或 Agent 预过滤。 */
+    @Select("SELECT id, user_id, agent_id, session_id, gmt_create, gmt_modified FROM agent_session "
+            + "WHERE session_id = #{sessionId} LIMIT 2")
+    @org.apache.ibatis.annotations.ResultMap("agentSessionRow")
+    List<AgentSessionBean> findOwners(@Param("sessionId") String sessionId);
 
     /** 查询会话归属用户；不存在时返回 null。 */
     @Select("SELECT user_id FROM agent_session WHERE agent_id = #{agentId} AND session_id = #{sessionId} LIMIT 1")

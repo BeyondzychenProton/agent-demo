@@ -4,7 +4,7 @@ test("提交已接收但展示流延迟时立即显示消息并禁止再次提�
   const thread = "submit-delay-" + Date.now();
   await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
   await page.route(`**/api/sessions/${thread}/turns`, route => route.fulfill({
-    contentType: "application/json", body: JSON.stringify({ commandId: "accepted-command", turnId: "turn", runId: null, status: "queued" }),
+    contentType: "application/json", body: JSON.stringify({ commandId: route.request().postDataJSON().request_id, turnId: "turn", runId: null, status: "queued" }),
   }));
   await page.goto("/");
   const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
@@ -39,14 +39,39 @@ test("网络结果不明时保留消息和锁且只重试同一请求", async ({
   await page.route(`**/api/sessions/${thread}/turns`, route => {
     bodies.push(route.request().postDataJSON());
     return bodies.length === 1 ? route.abort("failed") : route.fulfill({ contentType: "application/json",
-      body: JSON.stringify({ commandId: "retried", turnId: "same-turn", runId: null, status: "queued" }) });
+      body: JSON.stringify({ commandId: route.request().postDataJSON().request_id, turnId: "same-turn", runId: null, status: "queued" }) });
   });
   await page.goto("/"); const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
   await input.fill("网络异常测试消息"); await input.press("Enter");
   await expect(page.getByLabel("会话消息").getByText("网络异常测试消息", { exact: true })).toBeVisible();
   await expect(input).toBeDisabled(); await page.getByRole("button", { name: "重试同一请求" }).click();
   await expect.poll(() => bodies.length).toBe(2); expect(bodies[1]).toEqual(bodies[0]);
+  await expect(page.getByRole("button", { name: "重试同一请求" })).toHaveCount(0);
   await expect(input).toBeDisabled();
+});
+
+test("回执缺状态或命令编号不匹配时保持待确认，直至原请求得到有效回执", async ({ page }) => {
+  const ids: string[] = [];
+  await page.route("**/api/sessions/*/turns", route => {
+    const id = route.request().postDataJSON().request_id;
+    ids.push(id);
+    return route.fulfill({ json: { commandId: ids.length === 2 ? "unrelated" : id,
+      turnId: "turn", status: ids.length === 1 ? undefined : "queued" } });
+  });
+  await page.goto("/");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
+  await input.fill("核对提交回执");
+  await input.press("Enter");
+  const retry = page.getByRole("button", { name: "重试同一请求" });
+  for (let n = 1; n <= 2; n++) {
+    await expect.poll(() => ids.length).toBe(n);
+    await expect(retry).toBeVisible();
+    await expect(input).toBeDisabled();
+    await retry.click();
+  }
+  await expect.poll(() => ids.length).toBe(3);
+  await expect(retry).toHaveCount(0);
+  expect(new Set(ids).size).toBe(1);
 });
 
 test("阅读旧历史时主动发送也能立即看到自己的消息", async ({ page }) => {

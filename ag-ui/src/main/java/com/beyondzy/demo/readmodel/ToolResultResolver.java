@@ -16,6 +16,7 @@ public final class ToolResultResolver {
         var source = store.raw(thread, sourceId);
         Long answerOrder = store.order(thread, answerId), sourceOrder = store.order(thread, sourceId);
         if (source == null || !"tool".equals(source.kind()) || source.call() == null || source.result() == null
+                || HtmlArtifactExposure.office(source.call().getName())
                 || OpenUiCatalogExposure.internal(source.call().getName()) || !callId.equals(source.call().getId()) || !answer.turnId().equals(source.turnId())
                 || answerOrder == null || sourceOrder == null || sourceOrder >= answerOrder)
             throw new ReadModelStore.Gone("原始工具结果暂不可读");

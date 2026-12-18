@@ -1,5 +1,7 @@
 # 海卓大脑后端镜像
 
+文件处理试用请单独核对 [V26 迁移、环境隔离和镜像自检](office-image/README.md)。仅适用于独立单机试用。
+
 在本目录执行 `docker build -t haizhuo-ai-be .`（Java 21）。在原单仓库中从 ag-ui 目录构建。
 
 Demo 配置集中在 src/main/resources/application.properties，随 JAR 打包。容器监听 8087。修改配置后重新构建镜像，再更新 Kubernetes 工作负载。请限制仓库和镜像访问范围，因为配置包含凭据。

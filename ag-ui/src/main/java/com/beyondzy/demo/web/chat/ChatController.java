@@ -84,7 +84,8 @@ public class ChatController {
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
-        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(), body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version()));
+        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(),
+                body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version(), body.attachment_ids()));
     }
 
     @GetMapping("/chat/skills")

@@ -1,3 +1,4 @@
+import { artifactRows, useArtifacts } from "@/readmodel/chatFiles";
 import { UserMessageActions } from "./chat/UserMessageActions";
 import { UiCapabilitiesContext } from "./openui/capabilities";
 import { clearResultReads } from "./openui/resultReads";
@@ -23,8 +24,8 @@ const OpenUIReply = lazy(() => import("@/components/openui/OpenUIReply").then(mo
 const ProcessDisclosures = createContext(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
 
 /** 两个展示面消费同一个状态仓库；只挂载视口附近的动态高度消息行。 */
-export function WindowedTranscript({ threadId, diagnostic = false, emptyState }: {
-  threadId: string; diagnostic?: boolean; emptyState?: ReactNode;
+export function WindowedTranscript({ pcFiles = false, threadId, diagnostic = false, emptyState }: {
+  pcFiles?: boolean; threadId: string; diagnostic?: boolean; emptyState?: ReactNode;
 }) {
   const view = useThreadView(threadId);
   useEffect(() => () => { clearResultReads(threadId); clearArtifactReads(threadId); }, [threadId]);
@@ -38,6 +39,11 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     () => groupTranscriptRows(view.items, view.status?.activeRun ?? null),
     [view.items, view.status?.activeRun],
   );
+  const downloads = useContext(UiCapabilitiesContext).files?.downloadEnabled === true && pcFiles;
+  const artifacts = useArtifacts(threadId, downloads,
+    [view.reconnect, view.status?.activeRun, view.status?.busy, view.submission?.phase,
+      view.status?.commands?.map(c => c.commandId + c.status).join(",")].join("|"));
+  const links = useMemo(() => artifactRows(rows, artifacts.files), [rows, artifacts.files]);
   const virtual = useVirtualizer({
     count: rows.length, getScrollElement: () => scroll.current, estimateSize: () => 140,
     overscan: 4, getItemKey: index => rowKey(rows[index]!),
@@ -100,6 +106,8 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     {diagnostic && <p className="break-all font-mono text-[10px] text-muted-foreground">
       执行水位 {view.status?.execSeq ?? 0} / 输入水位 {view.status?.inboxSeq ?? 0} / 展示版本 {view.status?.revision ?? 0}
     </p>}
+    {artifacts.error && <p role="status" className="text-xs text-muted-foreground">{artifacts.error}
+      <button type="button" className="ml-2 underline" onClick={artifacts.retry}>刷新文件列表</button></p>}
     {view.loading && <p role="status" className="px-1 text-sm text-muted-foreground">正在加载会话…</p>}
     {view.error && <p role="status" className="px-1 text-xs text-amber-700">{view.error} <button onClick={() => void view.reload()} className="underline">重新加载</button></p>}
     <div ref={scroll} style={{ overflowAnchor: "none" }} className="chat-message-scroll min-h-0 flex-1 overflow-auto" onWheel={() => {
@@ -120,6 +128,17 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
           style={{ position: "absolute", top: 0, left: 0, width: "100%", transform: `translateY(${row.start}px)` }}>
           <div className="pb-5">
             <TranscriptRowView row={rows[row.index]!} threadId={threadId} onChanged={view.refresh} />
+            {links.get(row.index)?.map(file => {
+              const expires = Date.parse(file.expires_at);
+              const expired = !(expires > Date.now());
+              return <button key={file.file_id} type="button" disabled={expired}
+                className="my-2 flex w-full min-w-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-60"
+                onClick={() => void artifacts.download(file)}>
+                <strong className="min-w-0 flex-1 truncate" title={file.name}>{file.name}</strong>
+                <span className="text-xs text-muted-foreground">{Math.ceil(file.size / 1024)} KiB · {expired ? "已过期" : new Date(expires).toLocaleDateString() + " 到期"}</span>
+                {!expired && <span>下载</span>}
+              </button>;
+            })}
           </div>
         </div>)}
       </div>

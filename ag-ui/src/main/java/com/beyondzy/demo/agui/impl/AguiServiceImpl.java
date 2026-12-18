@@ -301,7 +301,7 @@ public final class AguiServiceImpl implements AguiService {
 
         return blocking(userId, () -> {
                     // 提交前确定水位，否则快速完成的 chunk/run-end 可能被跳过。
-                    long beforeSubmit = sessions.log(finalThread).head().seq();
+                    long beforeSubmit = sessions.beforeSubmitSeq(finalThread);
                     AgentSession.Task task = sessions.submit(finalThread, finalRun, userText);
                     return new Submitted(task, beforeSubmit);
                 })

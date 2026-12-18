@@ -25,9 +25,14 @@ public final class McpToolMount {
     private McpToolMount() {}
 
     public static List<McpBoundTool> install(Toolkit toolkit, McpServer server) {
+        return install(toolkit, server, Set.of());
+    }
+
+    /** SDK 在构建 Agent 时才补装文件工具，预留其名称，避免 MCP 使用本地工具权限。 */
+    public static List<McpBoundTool> install(Toolkit toolkit, McpServer server, Set<String> reserved) {
         if (toolkit == null) throw new IllegalArgumentException("toolkit 不能为空");
         if (server == null) throw new IllegalArgumentException("MCP 服务不能为空");
-        List<McpBoundTool> tools = install(toolkit, server.id(), server.toolsForMount(), server);
+        List<McpBoundTool> tools = install(toolkit, server.id(), server.toolsForMount(), server, reserved);
         server.mounted(tools);
         return tools;
     }
@@ -36,7 +41,7 @@ public final class McpToolMount {
             Toolkit toolkit,
             String serverId,
             List<McpToolDefinition> definitions,
-            McpServer server) {
+            McpServer server, Set<String> reserved) {
         List<McpToolDefinition> usable = new ArrayList<>();
         for (McpToolDefinition definition : definitions == null ? List.<McpToolDefinition>of() : definitions) {
             if (definition == null || definition.name() == null || definition.name().isBlank()) {
@@ -53,7 +58,7 @@ public final class McpToolMount {
         List<String> names = assign(serverId, usable);
         List<McpBoundTool> mounted = new ArrayList<>();
         for (int i = 0; i < usable.size(); i++) {
-            String registered = avoidCollision(toolkit, names.get(i), serverId, usable.get(i).name());
+            String registered = avoidCollision(toolkit, names.get(i), serverId, usable.get(i).name(), reserved);
             McpBoundTool tool = new McpBoundTool(server, registered, usable.get(i));
             toolkit.registerAgentTool(tool);
             mounted.add(tool);
@@ -61,8 +66,9 @@ public final class McpToolMount {
         return List.copyOf(mounted);
     }
 
-    private static String avoidCollision(Toolkit toolkit, String registered, String serverId, String sourceName) {
-        if (toolkit.getTool(registered) == null) return registered;
+    private static String avoidCollision(Toolkit toolkit, String registered, String serverId, String sourceName,
+                                         Set<String> reserved) {
+        if (!reserved.contains(registered) && toolkit.getTool(registered) == null) return registered;
         String suffix = "_mcp";
         String stem = registered;
         if (stem.length() + suffix.length() > MAX_LENGTH) {
