@@ -102,7 +102,7 @@ test("海豚品牌、右键菜单、置顶重命名与多选删除持久生效�
 
 test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", async ({ page, request }) => {
   const id = `layout-sidebar-${Date.now()}`;
-  const title = "整理下周项目例会的会议议程和需要提前准备的材料";
+  const title = `整理下周项目例会的会议议程和需要提前准备的材料 ${id}`;
   await createThread(request, id, title);
   await page.addInitScript(thread => sessionStorage.setItem("session-chat.active-thread", thread), id);
   await page.setViewportSize({ width: 1600, height: 900 });
@@ -113,10 +113,11 @@ test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", as
   const checkColumn = async () => {
     const main = (await page.locator(".chat-main").boundingBox())!;
     const box = (await composer.boundingBox())!;
-    expect(box.width).toBeLessThanOrEqual(800);
+    expect(box.width).toBe(Math.min(823, main.width - (main.width <= 760 ? 24 : 48)));
     expect(Math.abs(box.x + box.width / 2 - main.x - main.width / 2)).toBeLessThan(1);
     const column = (await page.locator(".chat-message-column").boundingBox())!;
-    expect(column.width).toBeLessThanOrEqual(Math.min(752, box.width));
+    if (main.width >= 900) expect(column.width).toBe(797);
+    expect(column.width).toBeLessThanOrEqual(Math.min(797, box.width));
     expect(Math.abs(column.x + column.width / 2 - box.x - box.width / 2)).toBeLessThan(1);
     const scroll = (await page.getByLabel("会话消息").boundingBox())!;
     expect(scroll.x + scroll.width).toBe(main.x + main.width);
@@ -132,7 +133,7 @@ test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", as
   await page.getByRole("button", { name: "搜索对话", exact: true }).click();
   const search = page.getByRole("searchbox");
   await expect(search).toBeFocused();
-  await search.fill("会议议程");
+  await search.fill(`会议议程和需要提前准备的材料 ${id}`);
   await expect(sidebar.locator(".chat-thread-title")).toHaveText([title]);
   await search.fill("不存在的会话标题123");
   await expect(sidebar.getByText("没有匹配的对话")).toBeVisible();

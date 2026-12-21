@@ -42,6 +42,9 @@ test("后端增量分类归入过程，执行中无操作栏，完成与刷新�
   await expect(page.getByText(preamble, { exact: true })).toHaveCount(0);
   await expect(page.getByLabel("回答操作", { exact: true })).toHaveCount(1);
   const process = page.locator("[data-step-process]");
+  const header = process.locator(".dsh-turn-process");
+  await expect(header).toHaveAttribute("aria-expanded", "false");
+  await header.click();
   await process.getByRole("button", { name: "已调用工具", exact: true }).click();
   await expect(process.getByText(preamble, { exact: true })).toBeVisible();
   await expect(process.getByLabel("回答操作", { exact: true })).toHaveCount(0);
@@ -69,6 +72,7 @@ test("真实日志经过工具调用后明确区分说明与最终回答，刷�
   const preamble = messages[0].messageId;
   expect((await page.request.get(`/api/threads/${thread}/answers/${preamble}/variants/original`)).status()).toBe(400);
   expect((await page.request.put(`/api/threads/${thread}/answers/${preamble}/feedback`, { data: { version_key: "original", rating: "up", reason: "", expected_revision: 0 } })).status()).toBe(400);
+  await page.locator(".dsh-turn-process").click();
   await page.locator("[data-step-process]").getByRole("button", { name: "已调用工具", exact: true }).click();
   await expect(page.locator("[data-step-process]").getByText("我先看下预约流程和当前时间。", { exact: true })).toBeVisible();
   await expect(page.locator("[data-step-process]").getByLabel("回答操作", { exact: true })).toHaveCount(0);
@@ -78,6 +82,7 @@ test("真实日志经过工具调用后明确区分说明与最终回答，刷�
 });
 
 for (const sample of [
+  { name: "执行中默认折叠过程说明", purpose: "commentary", completion: "completed", actions: 0, process: 1, live: true },
   { name: "分页中单独一条过程说明", purpose: "commentary", completion: "completed", actions: 0, process: 1 },
   { name: "已经落定但未确认用途的消息", purpose: "unconfirmed", completion: "completed", actions: 0, process: 0 },
   { name: "不完整的最终输出", purpose: "final", completion: "incomplete", actions: 0, process: 0 },
@@ -91,13 +96,20 @@ for (const sample of [
         kind: "message", messageId: "single", turnId: "turn", runId: "run", role: "assistant", text: "测试消息", partial: false,
         purpose: sample.purpose, completion: sample.completion,
       } }], snapshotToken: "snapshot", nextCursor: null, hasMore: false, eventCursor: "0", projectionUpdatedAt: 1 },
-      status: { syncState: "ready", activeRun: null, execSeq: 1, inboxSeq: 0, revision: 1, pendingCount: 0 },
+      status: { syncState: "ready", activeRun: "live" in sample ? "run" : null, execSeq: 1, inboxSeq: 0, revision: 1, pendingCount: 0 },
     } }));
     await page.route(`**/api/v2/threads/${thread}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
     await page.goto("/");
     await expect(page.getByPlaceholder("向海豚提问，或按@调用技能")).toBeVisible();
     await expect(page.getByLabel("回答操作", { exact: true })).toHaveCount(sample.actions);
     await expect(page.locator("[data-step-process]")).toHaveCount(sample.process);
+    if ("live" in sample) {
+      const toggle = page.locator("[data-live] [data-process-activity]");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText("测试消息")).toBeHidden();
+      await toggle.click();
+      await expect(page.getByText("测试消息")).toBeVisible();
+    }
     if (!sample.process) await expect(page.getByText("测试消息", { exact: true })).toBeVisible();
     if (sample.completion === "incomplete") await expect(page.getByText("本次输出未完成。", { exact: true })).toBeVisible();
   });

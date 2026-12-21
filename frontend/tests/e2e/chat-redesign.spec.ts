@@ -95,7 +95,7 @@ test("桌面布局同轴、导航固定宽度、窄屏无横向溢出", async ({
     const scroll = (await page.getByLabel("会话消息").boundingBox())!;
     expect(scroll.x + scroll.width).toBe(width);
     expect(Math.round(composer!.x + composer!.width / 2)).toBe((width + 268) / 2);
-    expect(Math.round(composer!.width)).toBe(Math.min(776, width - 268 - 48));
+    expect(Math.round(composer!.width)).toBe(Math.min(823, width - 268 - 48));
     const footer = await page.locator(".chat-footer").boundingBox();
     expect(Math.abs(transcript!.y + transcript!.height - footer!.y)).toBeLessThan(2);
     expect(Math.abs(footer!.y + footer!.height - 1000)).toBeLessThan(2);
@@ -103,7 +103,7 @@ test("桌面布局同轴、导航固定宽度、窄屏无横向溢出", async ({
   await page.screenshot({ path: "test-results/chat-redesign-desktop.png", fullPage: true });
   await page.getByRole("button", { name: "隐藏会话列表", exact: true }).click();
   expect((await page.getByLabel("会话消息").boundingBox())!.width).toBe(1920);
-  expect(Math.round((await page.locator(".chat-composer").boundingBox())!.width)).toBe(776);
+  expect(Math.round((await page.locator(".chat-composer").boundingBox())!.width)).toBe(823);
   await page.getByRole("button", { name: "显示会话列表", exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -39,7 +39,7 @@ type ProcessTitleActivity =
 
 /**
  * Harness ChatGroupSeat process container.
- * Live (`!closed`): shimmer activity title + expanded members.
+ * Live (`!closed`): shimmer activity title + collapsed members by default.
  * Closed: TurnProcess “已完成，用时 …” + foldable activity summary.
  */
 export function ProcessGroup({
@@ -61,8 +61,8 @@ export function ProcessGroup({
   stopped?: boolean;
   children: ReactNode;
 }) {
-  const [turnOpen, setTurnOpen] = useState(saved?.turnOpen ?? true);
-  const [groupOpen, setGroupOpen] = useState(saved && saved.closed === closed ? saved.groupOpen : !closed);
+  const [turnOpen, setTurnOpen] = useState(saved?.turnOpen ?? false);
+  const [groupOpen, setGroupOpen] = useState(saved && saved.closed === closed ? saved.groupOpen : false);
   const previousClosed = useRef(closed);
   const bodyId = useId();
 
