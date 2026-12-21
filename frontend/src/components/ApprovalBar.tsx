@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, CheckCircle2, LoaderCircle, ShieldCheck, X } from "lucide-react";
 
 import { apiFetch } from "@/auth/api";
@@ -93,6 +93,19 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
 
   useEffect(() => { if (finished) setOpen(false); }, [finished]);
 
+  const dismissResult = useCallback(() => {
+    setEntry(null);
+    setBusy(false);
+    submitting.current = false;
+  }, []);
+
+  const choiceSelected = finished && isChoice && !failed && !stopped && !rejected;
+  useEffect(() => {
+    if (!choiceSelected) return;
+    const timer = window.setTimeout(dismissResult, 5000);
+    return () => window.clearTimeout(timer);
+  }, [choiceSelected, entry?.itemId, dismissResult]);
+
   if (!pendingCount && !entry) return null;
 
   const act = async (decision: "approve" | "reject", action?: "approve" | "modify" | "abandon", retrying = false) => {
@@ -132,7 +145,7 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
       </button>
       {pendingCount > 1 && <span className="chat-approval-queue">还有 {pendingCount - 1} 项</span>}
       <button type="button" className="chat-approval-icon-button" aria-label={open ? "收起审批卡片" : "展开审批卡片"} onClick={() => setOpen(value => !value)}>{open ? <ChevronDown size={17} /> : <ChevronUp size={17} />}</button>
-      {finished && <button type="button" className="chat-approval-icon-button" aria-label="收起审批结果" onClick={() => { setEntry(null); setBusy(false); submitting.current = false; }}><X size={17} /></button>}
+      {finished && <button type="button" className="chat-approval-icon-button" aria-label="收起审批结果" onClick={dismissResult}><X size={17} /></button>}
     </header>
     {open && <div className="chat-approval-body">
       {error && <p role="alert" className="chat-approval-notice">{error}</p>}

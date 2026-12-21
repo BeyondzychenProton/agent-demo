@@ -53,7 +53,11 @@ test("业务选择通过真实挂起接口恢复，普通聊天继续可用", as
   await page.screenshot({ path: "test-results/chat-redesign-confirmation.png", fullPage: true });
   await dialog.getByLabel("A会议室", { exact: true }).check();
   await dialog.getByRole("button", { name: "确认选择", exact: true }).click();
-  await expect(dialog).toContainText("已选择", { timeout: 30000 }); await expect(input).toBeEnabled({ timeout: 30000 });
+  await expect(dialog).toContainText("已选择", { timeout: 30000 });
+  const selectedAt = Date.now();
+  await expect(dialog).toBeHidden({ timeout: 6500 });
+  expect(Date.now() - selectedAt).toBeGreaterThanOrEqual(4500);
+  await expect(input).toBeEnabled({ timeout: 30000 });
 });
 
 test("反馈持久化、重写版本切换，继续发送回到原版", async ({ page }) => {
