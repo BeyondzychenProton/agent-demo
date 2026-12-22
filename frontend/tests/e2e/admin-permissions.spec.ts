@@ -70,7 +70,7 @@ test("部门树只统计启用成员，列表状态筛选和刷新保持可用",
   await organization.getByRole("button", { name: "收起总公司" }).click();
   await expect(organization.getByRole("button", { name: /研发部/ })).toHaveCount(0);
 });
-test("配置权限必填原因并通过真实保存接口提交个人授权与角色状态", async ({ page }) => {
+test("配置权限可留空变更原因并提交个人授权与角色状态", async ({ page }) => {
   const data = await mount(page);
   let saved: Record<string, unknown> | null = null;
   await page.route("**/api/admin/permissions/users/11", async route => {
@@ -80,18 +80,36 @@ test("配置权限必填原因并通过真实保存接口提交个人授权与�
   });
   await page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "配置权限" }).click();
   const drawer = page.getByRole("dialog", { name: "配置权限" });
-  await expect(drawer.getByRole("button", { name: "保存权限" })).toBeDisabled();
+  await expect(drawer.getByRole("button", { name: "保存权限" })).toBeEnabled();
+  await expect(drawer.getByText("变更原因（选填）")).toBeVisible();
   await expect(drawer.getByText("研发工程师、项目负责人")).toBeVisible();
   await expect(drawer.getByLabel("业务数据范围")).toBeDisabled();
   await drawer.getByLabel("会议预订授权方式").selectOption("GRANT");
-  await drawer.getByLabel("变更原因", { exact: true }).fill("为项目开通会议能力");
   await drawer.getByRole("button", { name: "保存权限" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
-  expect(saved).toEqual({ expectedRevision: "1", role: "1", status: "0", overrides: { "1": "GRANT", "2": "INHERIT" }, reason: "为项目开通会议能力" });
+  expect(saved).toEqual({ expectedRevision: "1", role: "1", status: "0", overrides: { "1": "GRANT", "2": "INHERIT" }, reason: "" });
   await page.reload();
   await page.getByRole("button", { name: "账户菜单" }).click(); await page.getByRole("menuitem", { name: "管理界面" }).click();
   await expect(page.getByRole("row", { name: /张三/ }).getByRole("button", { name: "1 项" })).toBeVisible();
+});
+test("撤销部门授权可留空变更原因", async ({ page }) => {
+  const data = fixture();
+  data.rules = [{ id: "1", skillId: "1", departmentIds: ["200"], reason: "原授权", covered: 2, effective: 1 }];
+  await mount(page, data);
+  await page.route("**/api/admin/permissions/rules/1/revoke", async route => {
+    expect(route.request().postDataJSON()).toEqual({ expectedRevision: "1", reason: "" });
+    data.rules = [];
+    data.revision = "2";
+    await route.fulfill({ status: 200, body: "" });
+  });
+  await page.getByRole("tab", { name: "部门授权", exact: true }).click();
+  await page.getByRole("button", { name: "撤销", exact: true }).click();
+  const drawer = page.getByRole("dialog", { name: "撤销部门授权" });
+  await expect(drawer.getByRole("button", { name: "确认撤销" })).toBeEnabled();
+  await expect(drawer.getByText("变更原因（选填）")).toBeVisible();
+  await drawer.getByRole("button", { name: "确认撤销" }).click();
+  await expect(page.getByText("部门授权已撤销")).toBeVisible();
 });
 test("过期配置保存失败时保留输入，不伪造成功提示或关闭抽屉", async ({ page }) => {
   await mount(page);

@@ -214,12 +214,14 @@ class PermissionMySqlIntegrationTest {
             for (var future : futures) if (future.get(10, TimeUnit.SECONDS)) successes++;
             assertEquals(1, successes);
         }
-        h.saveUser(2, "1", "0", Map.of());
+        h.tx(() -> h.admin.saveUser(1, 2, new SaveUser(h.revision(), "1", "0", Map.of(), null)));
+        assertEquals("", h.admin.history(1, "USER", 1, 1).items().getFirst().reason());
         assertNotNull(h.admin.snapshot(2));
         h.saveUser(2, "0", "0", Map.of());
         assertEquals(
                 403, assertThrows(PermissionException.class, () -> h.admin.snapshot(2)).status());
-        h.tx(() -> h.admin.revoke(1, ruleId, h.revision(), "回收部门授权"));
+        h.tx(() -> h.admin.revoke(1, ruleId, h.revision(), "  "));
+        assertEquals("", h.admin.history(1, "DEPARTMENT", 1, 1).items().getFirst().reason());
         assertTrue(h.visibility.namesFor("session-chat", "2").isEmpty());
         assertFalse(guard.allowed("mantianxing", "room.query", "2"));
         h.saveUser(2, "0", "0", Map.of("1", "GRANT"));

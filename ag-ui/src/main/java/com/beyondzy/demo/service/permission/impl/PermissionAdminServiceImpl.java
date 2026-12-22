@@ -194,7 +194,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
                                 .contains(Objects.toString(request.status(), "")),
                 400,
                 "角色或账号状态无效");
-        String reason = reason(request.reason(), true);
+        String reason = normalizeReason(request.reason());
         var account = users.findPermissionAccount(userId);
         require(account != null, 404, "用户不存在");
         require(
@@ -267,7 +267,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
         row.setId(ruleId);
         row.setSkillId(skill.getId());
         row.setDepartmentIdsJson(write(request.departmentIds()));
-        row.setReason(reason(request.reason(), false));
+        row.setReason(normalizeReason(request.reason()));
         require(
                 (ruleId == null ? rules.insert(row) : rules.updateById(row)) == 1,
                 409,
@@ -296,7 +296,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
                 PermissionChangeType.DEPARTMENT.name(),
                 "撤销部门授权",
                 skill == null ? "已移除Skill" : skill.getName(),
-                reason(reason, true),
+                normalizeReason(reason),
                 ruleState(row),
                 null);
         require(state.advance() == 1, 409, "配置版本已变化，请刷新后重试");
@@ -340,7 +340,7 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
                         409,
                         "所选部门已有该Skill授权");
             }
-        reason(request.reason(), false);
+        normalizeReason(request.reason());
         return skill;
     }
 
@@ -580,12 +580,9 @@ public class PermissionAdminServiceImpl implements PermissionAdminService {
         }
     }
 
-    private static String reason(String raw, boolean required) {
+    private static String normalizeReason(String raw) {
         String value = raw == null ? "" : raw.strip();
-        require(
-                (!required || !value.isBlank()) && value.codePointCount(0, value.length()) <= 500,
-                400,
-                "请填写500字符以内的变更原因");
+        require(value.codePointCount(0, value.length()) <= 500, 400, "变更原因不能超过500个字符");
         return value;
     }
 
