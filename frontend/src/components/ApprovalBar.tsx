@@ -29,6 +29,8 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
   const view = useThreadView(threadId);
   const pendingCount = view.status?.pendingCount ?? 0;
   const [entry, setEntry] = useState<ViewItem | null>(null);
+  const [acceptedId, setAcceptedId] = useState<string | null>(null);
+  const [dismissedId, setDismissedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(true);
   const [chosen, setChosen] = useState("");
@@ -93,20 +95,21 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
 
   useEffect(() => { if (finished) setOpen(false); }, [finished]);
 
+  const itemId = entry?.itemId;
   const dismissResult = useCallback(() => {
-    setEntry(null);
-    setBusy(false);
-    submitting.current = false;
-  }, []);
+    if (itemId) setDismissedId(itemId);
+  }, [itemId]);
 
-  const choiceSelected = finished && isChoice && !failed && !stopped && !rejected;
+  // 回执只启动隐藏计时，后续工具结果不重置计时，也不影响下一张卡片。
+  const hidden = dismissedId === itemId;
+  const autoDismiss = !hidden && (acceptedId === itemId || finished);
   useEffect(() => {
-    if (!choiceSelected) return;
+    if (!autoDismiss) return;
     const timer = window.setTimeout(dismissResult, 5000);
     return () => window.clearTimeout(timer);
-  }, [choiceSelected, entry?.itemId, dismissResult]);
+  }, [autoDismiss, dismissResult]);
 
-  if (!pendingCount && !entry) return null;
+  if (hidden || (!pendingCount && !entry)) return null;
 
   const act = async (decision: "approve" | "reject", action?: "approve" | "modify" | "abandon", retrying = false) => {
     if (!card?.hitl?.canRespond || finished || (submitting.current && !retrying)) return;
@@ -125,7 +128,10 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
         setNotice(response.status === 409 ? "状态已变化，请核对当前结果" : "暂时无法确认提交结果，请核对后再操作");
         if (response.status >= 500) setRetry({ decision, reason, option, action: selectedAction });
         if (response.status === 400) { submitting.current = false; setBusy(false); }
-      } else setNotice("");
+      } else {
+        if (itemId && shownId.current === itemId) setAcceptedId(itemId);
+        setNotice("");
+      }
       await getThreadStore(threadId).refresh();
       await reload();
     } catch {
