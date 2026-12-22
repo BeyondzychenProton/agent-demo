@@ -8,6 +8,7 @@ import { MeetingForm, MeetingResult } from "./legacyMeeting";
 import { ScopeContext } from "./scope";
 import { resourceComponents } from "./policy";
 import { DatePickerValidation } from "./DatePickerValidation";
+import { ChoiceWithOther, type ChoiceProps } from "./ChoiceWithOther";
 import { isWaitingComponent, omitWaitingStatus } from "@/components/chat/waitingStatus";
 
 // Resource props may be consumed directly by a parent, without renderNode. Strip them there too.
@@ -63,7 +64,10 @@ export const library = combined.extend({ components: { override: Object.values(c
     if (definition.name === "EditableTable") return <pre>{JSON.stringify(shown.rows ?? shown).slice(0, 32000)}</pre>;
     const sanitized = safeProps(renderProps.props) as ComponentRenderProps["props"];
     const original = <Original {...renderProps} props={sanitized} renderNode={value => renderStable(value, renderProps.renderNode)} />;
-    const content = definition.name === "DatePicker" ? <DatePickerValidation>{original}</DatePickerValidation> : original;
+    const customChoice = (definition.name === "RadioGroup" || definition.name === "CheckBoxGroup") && shown.allowOther === true;
+    const content = customChoice
+      ? <ChoiceWithOther multiple={definition.name === "CheckBoxGroup"} props={sanitized as ChoiceProps} />
+      : definition.name === "DatePicker" ? <DatePickerValidation>{original}</DatePickerValidation> : original;
     const limitInput = (event: FormEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) return;
