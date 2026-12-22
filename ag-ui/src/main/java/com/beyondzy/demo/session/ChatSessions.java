@@ -436,7 +436,7 @@ public final class ChatSessions implements AutoCloseable {
         approvalUpgraded.add(key);
     }
 
-    /** 提交时登记归属。日志本身在用户工作区，这张表只保留所有权与标题。 */
+    /** 提交时登记归属。消息接收后才更新目录时间并对列表可见。 */
     private void claim(String sessionId) {
         if (agentSessions == null) return;
         String user = activeUserId();
@@ -470,19 +470,18 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     public ThreadCatalog.Page threads(int limit, String cursor) {
-        var page = catalog.page(limit, cursor, sidebar());
-        if (agentSessions == null || page.threads().isEmpty()) return page;
-        var titles = agentSessions.titles(Long.parseLong(activeUserId()), AGENT,
-                page.threads().stream().map(ThreadCatalog.Summary::id).toList());
-        return new ThreadCatalog.Page(page.threads().stream()
-                .map(row -> withCustomTitle(row, titles.get(row.id()))).toList(), page.nextCursor());
+        if (agentSessions == null) return catalog.page(limit, cursor);
+        return ThreadCatalog.directory(agentSessions, Long.parseLong(activeUserId()), AGENT, limit, cursor);
     }
 
     public ThreadCatalog.Summary thread(String id) {
-        var preferences = sidebar();
-        if (preferences.hidden().contains(id)) return null;
-        var summary = withCustomTitle(catalog.get(id));
-        return summary == null ? null : new ThreadCatalog.Summary(summary.id(), summary.title(), summary.createdAt(), summary.updatedAt(), summary.seq(), summary.named(), preferences.pinned().contains(id));
+        if (agentSessions == null) return catalog.get(id);
+        assertAccessible(id);
+        var row = agentSessions.row(Long.parseLong(activeUserId()), AGENT, id);
+        if (row != null && row.isHidden()) return null;
+        if (row != null && row.getLastMessageTime() != null) return ThreadCatalog.summary(row);
+        // 仅单会话读取兼容未回填的旧日志，不因查询自动认领。
+        return withCustomTitle(catalog.get(id));
     }
 
     private AgentSessionService.Sidebar sidebar() {
@@ -545,7 +544,7 @@ public final class ChatSessions implements AutoCloseable {
         if (title == null || title.isBlank() || title.strip().length() > 100)
             throw new IllegalArgumentException("会话名称必须为 1 到 100 个字符");
         assertAccessible(checkedId);
-        var summary = catalog.get(checkedId);
+        var summary = thread(checkedId);
         if (summary == null || agentSessions == null)
             throw new SessionNotFoundException("会话不存在");
         agentSessions.rename(Long.parseLong(activeUserId()), AGENT, checkedId, title.strip());
@@ -890,6 +889,15 @@ public final class ChatSessions implements AutoCloseable {
     public synchronized AgentSession.Task submit(String session, String requestId, String text,
             com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
             com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
+        return submitWithActivity(session, requestId, text, selected, uiVersion, uiChannel, uiSubmission, htmlUiVersion).task();
+    }
+
+    public record Submission(AgentSession.Task task, long lastMessageTime) {}
+
+    /** 将本次确认的服务端时间随 HTTP 回执返回，重试不得用浏览器当前时间重新排序。 */
+    public synchronized Submission submitWithActivity(String session, String requestId, String text,
+            com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+            com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
@@ -901,10 +909,13 @@ public final class ChatSessions implements AutoCloseable {
         Map<String, Object> metadata = new LinkedHashMap<>();
         SessionInbox.Command accepted = null;
         var inbox = log(checked).inbox();
-        for (var event : inbox.scan(0, inbox.head().seq())) {
+        long before = inbox.head().seq();
+        var activity = new SessionActivity();
+        for (var event : inbox.scan(0, before)) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
-            if (request.equals(command.id())) { accepted = command; break; }
+            activity.observe(command, event.occurredAt());
+            if (request.equals(command.id())) accepted = command;
         }
         if (accepted != null) {
             accepted.messages().stream().map(Msg::getMetadata)
@@ -931,10 +942,23 @@ public final class ChatSessions implements AutoCloseable {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());
         }
-        if (metadata.isEmpty()) return session(checked).submit(request, text);
-        var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
-                .content(io.agentscope.core.message.TextBlock.builder().text(text).build()).metadata(metadata).build();
-        return session(checked).submit(request, List.of(message));
+        AgentSession.Task task;
+        if (metadata.isEmpty()) {
+            task = session(checked).submit(request, text);
+        } else {
+            var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
+                    .content(io.agentscope.core.message.TextBlock.builder().text(text).build()).metadata(metadata).build();
+            task = session(checked).submit(request, List.of(message));
+        }
+        // Inbox 已接收，目录失败不能让客户端误判发送失败。下次提交重算，离线工具也可补偿。
+        try {
+            for (var event : inbox.scan(before, inbox.head().seq())) activity.observe(event);
+            if (activity.last > 0 && agentSessions != null)
+                agentSessions.accepted(Long.parseLong(activeUserId()), AGENT, checked, activity.preview, activity.last);
+        } catch (RuntimeException error) {
+            logger.warn("会话目录更新失败，需要补偿：{}", error.getClass().getSimpleName());
+        }
+        return new Submission(task, activity.last);
     }
 
     public List<SkillOption> skillOptions() {

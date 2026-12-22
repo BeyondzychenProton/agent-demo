@@ -2,10 +2,10 @@ package com.beyondzy.demo.service.session;
 
 import io.agentscope.core.session.SessionKey;
 import java.util.List;
-import java.util.Map;
+import com.beyondzy.demo.domain.session.AgentSessionBean;
 import java.util.Set;
 
-/** 用户会话目录应用服务。目录在 agent_session，名称和侧栏偏好复用 agent_session_object。 */
+/** 用户会话目录应用服务。目录、标题与偏好统一存入 agent_session。 */
 public interface AgentSessionService {
     /** 用户侧栏偏好独立于执行日志，删除仅隐藏目录条目。 */
     record Sidebar(Set<String> pinned, Set<String> hidden) {
@@ -33,7 +33,9 @@ public interface AgentSessionService {
 
     void assertAccessible(long userId, String agentId, List<String> sessionIds);
 
-    Map<String, String> titles(long userId, String agentId, List<String> sessionIds);
+    List<AgentSessionBean> page(long userId, String agentId, boolean pinned, Long time, String id, int size);
+    AgentSessionBean row(long userId, String agentId, String sessionId);
+    void accepted(long userId, String agentId, String sessionId, String preview, long time);
 
     String title(long userId, String agentId, String sessionId);
 

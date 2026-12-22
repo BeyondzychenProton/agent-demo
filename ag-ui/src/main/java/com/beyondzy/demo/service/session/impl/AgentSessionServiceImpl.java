@@ -1,29 +1,22 @@
 package com.beyondzy.demo.service.session.impl;
 
+import com.beyondzy.demo.domain.session.AgentSessionBean;
 import com.beyondzy.demo.mapper.session.AgentSessionMapper;
 import com.beyondzy.demo.exception.session.SessionNotFoundException;
 import com.beyondzy.demo.service.session.AgentSessionService;
-import com.beyondzy.demo.service.session.SessionObjectService;
 import com.beyondzy.demo.support.DbTimes;
 import io.agentscope.core.session.SessionKey;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.Map;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.function.UnaryOperator;
-import io.agentscope.core.util.JsonUtils;
 import org.springframework.stereotype.Service;
 
 /** 用户会话目录服务实现。 */
 @Service
 public class AgentSessionServiceImpl implements AgentSessionService {
     private final AgentSessionMapper mapper;
-    private final SessionObjectService objects;
 
-    public AgentSessionServiceImpl(AgentSessionMapper mapper, SessionObjectService objects) {
+    public AgentSessionServiceImpl(AgentSessionMapper mapper) {
         this.mapper = mapper;
-        this.objects = objects;
     }
 
     @Override
@@ -54,95 +47,71 @@ public class AgentSessionServiceImpl implements AgentSessionService {
     }
 
     @Override
-    public Map<String, String> titles(long userId, String agentId, List<String> sessionIds) {
-        var paths = sessionIds.stream().map(id -> titlePath(agentId, id)).toList();
-        var payloads = objects.readPayloads(userId, paths);
-        Map<String, String> result = new HashMap<>();
-        for (String id : sessionIds) {
-            byte[] bytes = payloads.get(titlePath(agentId, id));
-            if (bytes != null) result.put(id, new String(bytes, StandardCharsets.UTF_8));
-        }
-        return result;
+    public List<AgentSessionBean> page(long userId, String agentId, boolean pinned, Long time, String id, int size) {
+        var rows = mapper.page(userId, agentId, pinned ? 1 : 0, time == null ? null : DbTimes.ofEpochMilli(time), id, size);
+        if (rows.stream().anyMatch(AgentSessionBean::isOwnershipConflict))
+            throw new SessionNotFoundException("会话不存在");
+        return rows;
+    }
+
+    @Override
+    public AgentSessionBean row(long userId, String agentId, String sessionId) {
+        return mapper.row(userId, agentId, sessionId);
+    }
+
+    @Override
+    public void accepted(long userId, String agentId, String sessionId, String preview, long time) {
+        mapper.accepted(userId, agentId, sessionId, preview, DbTimes.ofEpochMilli(time), DbTimes.now());
     }
 
     @Override
     public Sidebar sidebar(long userId, String agentId) {
-        return decodeSidebar(objects.read(userId, "thread-sidebar/" + agentId));
+        var pinned = new HashSet<String>();
+        var hidden = new HashSet<String>();
+        for (var row : mapper.preferences(userId, agentId)) {
+            if (row.isHidden()) hidden.add(row.getSessionId());
+            else if (row.isPinned()) pinned.add(row.getSessionId());
+        }
+        return new Sidebar(pinned, hidden);
     }
 
     @Override
     public void pin(long userId, String agentId, String sessionId, boolean pinned) {
-        changeSidebar(userId, agentId, old -> {
-            if (old.hidden().contains(sessionId)) throw new IllegalArgumentException("会话已从列表移除");
-            var ids = new HashSet<>(old.pinned());
-            if (pinned) ids.add(sessionId); else ids.remove(sessionId);
-            return new Sidebar(ids, old.hidden());
-        });
+        if (mapper.pin(userId, agentId, sessionId, pinned ? 1 : 0, DbTimes.now()) == 0)
+            throw new IllegalArgumentException("会话已从列表移除");
     }
 
     @Override
     public void hide(long userId, String agentId, String sessionId) {
-        changeSidebar(userId, agentId, old -> {
-            var pinned = new HashSet<>(old.pinned()); pinned.remove(sessionId);
-            var hidden = new HashSet<>(old.hidden()); hidden.add(sessionId);
-            return new Sidebar(pinned, hidden);
-        });
-    }
-
-    /** 沿用已有用户对象存储与 CAS，不新增业务表或改动会话执行事实。 */
-    private void changeSidebar(long userId, String agentId, UnaryOperator<Sidebar> change) {
-        String path = "thread-sidebar/" + agentId;
-        for (int attempt = 0; attempt < 16; attempt++) {
-            var current = objects.read(userId, path);
-            var old = decodeSidebar(current);
-            var updated = change.apply(old);
-            if (old.equals(updated)) return;
-            byte[] bytes = JsonUtils.getJsonCodec().toJson(updated).getBytes(StandardCharsets.UTF_8);
-            if (objects.compareAndSet(userId, path, current == null ? 0 : current.version(), bytes)) return;
-        }
-        throw new IllegalStateException("会话列表更新冲突，请重试");
-    }
-
-    private static Sidebar decodeSidebar(io.agentscope.core.session.AtomicSessionStorage.Value value) {
-        return value == null ? Sidebar.empty() : JsonUtils.getJsonCodec().fromJson(new String(value.bytes(), StandardCharsets.UTF_8), Sidebar.class);
+        mapper.hide(userId, agentId, sessionId, DbTimes.now());
     }
 
     @Override
     public String title(long userId, String agentId, String sessionId) {
-        var value = titleState(userId, agentId, sessionId);
-        return value == null ? null : value.name();
+        var state = titleState(userId, agentId, sessionId);
+        return state == null ? null : state.name();
     }
 
+    /** 默认预览不触发改名事件，也不阻止自动生成。 */
     @Override
     public Title titleState(long userId, String agentId, String sessionId) {
-        var value = objects.read(userId, titlePath(agentId, sessionId));
-        return value == null ? null : new Title(new String(value.bytes(), StandardCharsets.UTF_8), value.version());
+        var row = mapper.row(userId, agentId, sessionId);
+        return row == null || row.getTitleSource() == 0 ? null : new Title(row.getTitle(), row.getTitleVersion());
     }
 
     @Override
     public void rename(long userId, String agentId, String sessionId, String title) {
-        String path = titlePath(agentId, sessionId);
-        byte[] bytes = title.getBytes(StandardCharsets.UTF_8);
-        for (int attempt = 0; attempt < 16; attempt++) {
-            var current = objects.read(userId, path);
-            if (objects.compareAndSet(userId, path, current == null ? 0 : current.version(), bytes)) return;
-        }
-        throw new IllegalStateException("会话名称更新冲突，请重试");
-    }
-
-    private static String titlePath(String agentId, String sessionId) {
-        return "thread-titles/" + agentId + "/" + sessionId;
+        if (mapper.name(userId, agentId, sessionId, title, 2, DbTimes.now()) == 0)
+            throw new SessionNotFoundException("会话不存在");
     }
 
     @Override
     public boolean claimTitleGeneration(long userId, String agentId, String sessionId) {
-        return objects.compareAndSet(userId, "thread-title-attempts/" + agentId + "/" + sessionId,
-                0, new byte[] {1});
+        return mapper.claim(userId, agentId, sessionId, DbTimes.now()) == 1;
     }
 
     @Override
     public boolean nameIfAbsent(long userId, String agentId, String sessionId, String title) {
-        return objects.compareAndSet(userId, titlePath(agentId, sessionId), 0,
-                title.getBytes(StandardCharsets.UTF_8));
+        return mapper.name(userId, agentId, sessionId, title, 1, DbTimes.now()) == 1;
     }
 }

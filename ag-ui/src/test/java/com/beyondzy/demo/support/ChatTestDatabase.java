@@ -75,6 +75,10 @@ public final class ChatTestDatabase implements AutoCloseable {
                     .replaceAll("(?i)UNIQUE KEY \\w+\\s*\\(", "UNIQUE (").replaceAll(",\\s*KEY \\w+ \\([^)]*\\)", "");
             for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V27__agent_session_catalog.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8);
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
         try (var input = getClass().getResourceAsStream("/db/mysql/V4__session_read_models.sql")) {
             String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
                     .replaceAll("(?m)^--[^\\r\\n]*", "")
@@ -109,15 +113,13 @@ public final class ChatTestDatabase implements AutoCloseable {
         configuration.addMapper(com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper.class);
         configuration.addMapper(com.beyondzy.demo.mapper.chat.ChatShareMapper.class);
         configuration.addMapper(com.beyondzy.demo.mapper.session.AgentSessionMapper.class);
-        configuration.addMapper(com.beyondzy.demo.mapper.session.SessionObjectMapper.class);
         var session = new SqlSessionTemplate(new com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder().build(configuration));
         answerVersions = session.getMapper(com.beyondzy.demo.mapper.chat.ChatAnswerVariantMapper.class);
         answerFeedback = session.getMapper(com.beyondzy.demo.mapper.chat.ChatAnswerFeedbackMapper.class);
         shares = session.getMapper(com.beyondzy.demo.mapper.chat.ChatShareMapper.class);
         var tx = new DataSourceTransactionManager(source);
         agentSessions = new com.beyondzy.demo.service.session.impl.AgentSessionServiceImpl(
-                session.getMapper(com.beyondzy.demo.mapper.session.AgentSessionMapper.class),
-                new com.beyondzy.demo.service.session.impl.SessionObjectServiceImpl(session.getMapper(com.beyondzy.demo.mapper.session.SessionObjectMapper.class)));
+                session.getMapper(com.beyondzy.demo.mapper.session.AgentSessionMapper.class));
         display = proxy(new DisplayIndexServiceImpl(session.getMapper(DisplayMapper.class)), tx);
         readModels = proxy(new ReadModelPersistenceServiceImpl(session.getMapper(ReadModelMapper.class)), tx);
     }

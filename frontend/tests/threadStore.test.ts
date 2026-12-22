@@ -87,16 +87,16 @@ test("命令完成并收到权威消息后解除锁，网络不明只能重试�
 test("拒绝和网络不确定不更新目录，重试确认后只通知一次且表单不带填写值", t => {
   const store = getThreadStore("unit-sidebar"); store.state = ready();
   const updates: string[] = [];
-  t.after(onThreadAccepted((id, preview) => updates.push(id + ":" + preview)));
+  t.after(onThreadAccepted((id, preview, time) => updates.push(id + ":" + preview + ":" + time)));
   const rejected = store.beginSubmission("未接收")!;
   store.rejected(rejected.requestId, "未接收");
   const pending = store.beginSubmission('提交条件\n\n{"form":{"name":"示例"}}', undefined, { format: 1, fields: [] })!;
   store.uncertain(pending.requestId, "连接中断");
   assert.deepEqual(updates, []);
   const retry = store.retrySubmission()!;
-  store.accepted(retry.requestId, "command", "turn");
-  store.accepted(retry.requestId, "command", "turn");
-  assert.deepEqual(updates, ["unit-sidebar:提交条件"]);
+  store.accepted(retry.requestId, "command", "turn", 1234);
+  store.accepted(retry.requestId, "command", "turn", 5678);
+  assert.deepEqual(updates, ["unit-sidebar:提交条件:1234"]);
 });
 
 test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成状态", async t => {

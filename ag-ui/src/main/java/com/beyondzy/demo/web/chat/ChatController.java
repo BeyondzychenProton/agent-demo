@@ -84,8 +84,17 @@ public class ChatController {
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
-        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(), body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version()));
+        return json(() -> {
+            var submission = sessions.submitWithActivity(id, body.request_id(), body.message(), body.selected_skill(),
+                    body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version());
+            var task = submission.task();
+            return new TurnReceipt(task.commandId(), task.turnId(), task.runId(), task.status(), task.error(),
+                    submission.lastMessageTime());
+        });
     }
+
+    public record TurnReceipt(String commandId, String turnId, String runId, String status, String error,
+                              long lastMessageTime) {}
 
     @GetMapping("/chat/skills")
     @Operation(summary = "当前用户可选择的聊天技能")

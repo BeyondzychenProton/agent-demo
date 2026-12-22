@@ -16,14 +16,14 @@ export interface ProjectionStatus {
   syncState: string; activeRun: string | null; execSeq: number; inboxSeq: number;
   revision: number; pendingCount: number;
   busy?: boolean;
-  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
+  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string; acceptedAt?: number }[];
 }
 export interface Submission {
   uiSubmission?: SubmissionSpec;
   uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
   selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
-  commandId?: string; turnId?: string; error?: string;
+  commandId?: string; turnId?: string; error?: string; lastMessageTime?: number;
 }
 interface Page {
   items: ViewItem[]; snapshotToken: string; nextCursor: string | null;
@@ -72,7 +72,7 @@ export function mergeItems(current: ViewItem[], incoming: ViewItem[]): ViewItem[
   return [...map.values()].sort((a, b) => a.orderKey - b.orderKey);
 }
 
-type AcceptedListener = (threadId: string, preview: string) => void;
+type AcceptedListener = (threadId: string, preview: string, time?: number) => void;
 const acceptedListeners = new Set<AcceptedListener>();
 export function onThreadAccepted(listener: AcceptedListener) {
   acceptedListeners.add(listener);
@@ -132,7 +132,7 @@ class ThreadStore {
         // 表单只取动作摘要，避免把提交值或整段长消息带到侧栏。
         const title = (localSubmissionReceipt(submission.text, submission.uiSubmission)?.action ?? submission.text).trim();
         const preview = title.length > 24 ? title.slice(0, 24).replace(/[\uD800-\uDBFF]$/, "") + "…" : title;
-        acceptedListeners.forEach(listener => listener(this.thread, preview));
+        acceptedListeners.forEach(listener => listener(this.thread, preview, submission.lastMessageTime ?? command?.acceptedAt));
       }
     }
     if (typeof sessionStorage !== "undefined") {
@@ -159,9 +159,9 @@ class ThreadStore {
     const retry: Submission = { ...submission, phase: "sending", error: undefined };
     this.publish({ submission: retry }); return retry;
   }
-  accepted(requestId: string, commandId: string, turnId: string) {
+  accepted(requestId: string, commandId: string, turnId: string, lastMessageTime?: number) {
     if (this.state.submission?.requestId !== requestId) return;
-    this.publish({ submission: { ...this.state.submission, commandId, turnId, phase: "accepted" } });
+    this.publish({ submission: { ...this.state.submission, commandId, turnId, lastMessageTime, phase: "accepted" } });
   }
   uncertain(requestId: string, error: string) {
     if (this.state.submission?.requestId !== requestId) return;
