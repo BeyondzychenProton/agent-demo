@@ -32,11 +32,15 @@ class ChatInteractionDesignTest {
             String user = messages.stream().filter(m -> m.getRole() == MsgRole.USER).reduce((a,b) -> b).map(Msg::getTextContent).orElse("");
             boolean answered = messages.stream().flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream())
                     .anyMatch(result -> "choice".equals(result.getId()));
-            if (user.contains("选择") && !answered) return Flux.just(ChatResponse.builder().id("choose")
-                    .content(List.of(ToolUseBlock.builder().id("choice").name("request_user_choice")
-                            .input(Map.of("question", "请选择会议室", "options", List.of(Map.of("id", "a", "label", "A会议室"), Map.of("id", "b", "label", "B会议室"))))
-                            .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "请选择会议室", "options", List.of(Map.of("id", "a", "label", "A会议室"), Map.of("id", "b", "label", "B会议室"))))).build()))
-                    .finishReason("tool_calls").build());
+            if (user.contains("选择") && !answered) {
+                var choice = Map.<String, Object>of("question", "请选择会议室", "options", List.of(
+                        Map.of("id", "a", "label", "A会议室"), Map.of("id", "b", "label", "B会议室"),
+                        Map.of("id", "other", "label", "手动填写会议室")));
+                return Flux.just(ChatResponse.builder().id("choose")
+                        .content(List.of(ToolUseBlock.builder().id("choice").name("request_user_choice")
+                                .input(choice).content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(choice)).build()))
+                        .finishReason("tool_calls").build());
+            }
             String text = user.contains("预订") ? "请补充会议时长" : "A会议室，明天15点，结果待核验。";
             return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString())
                     .content(List.of(TextBlock.builder().text(text).build())).finishReason("stop").build());
@@ -78,10 +82,18 @@ class ChatInteractionDesignTest {
             try (var sessions = db.sessions(workspace, new Script())) {
                 sessions.submit("choose", "choose-request", "选择会议室");
                 turn = waiting(sessions, "choose").turnId();
+                sessions.projection().sync("choose");
             }
+            // 模拟升级前已经挂起的选择，原会话没有新事件也应恢复自填标记。
+            db.jdbc.update("UPDATE rm_head SET checkpoint = REPLACE(checkpoint, ?, ?)",
+                    "\"format\":" + com.beyondzy.demo.readmodel.ChatItems.CHECKPOINT_FORMAT, "\"format\":8");
+            db.jdbc.update("UPDATE rm_item SET payload = REPLACE(payload, 'requiresInput', 'legacyFlag')");
             try (var sessions = db.sessions(workspace, new Script())) {
                 var pending = waiting(sessions, "choose");
                 assertEquals(turn, pending.turnId());
+                sessions.projection().sync("choose");
+                var card = sessions.projection().store().pending("choose").getFirst();
+                assertTrue(com.beyondzy.demo.readmodel.ReadModelStore.json(card.item()).contains("\"requiresInput\":true"));
                 assertThrows(IllegalArgumentException.class, () -> sessions.choose("choose", "choice", "invented"));
                 assertThrows(IllegalArgumentException.class, () -> sessions.answer("choose", "choice", "approve", ""));
                 var receipt = sessions.choose("choose", "choice", "a");
@@ -90,6 +102,34 @@ class ChatInteractionDesignTest {
                 settled(sessions, "choose", receipt.commandId());
                 assertTrue(sessions.snapshot("choose").pending().isEmpty());
                 assertEquals(receipt.commandId(), sessions.choose("choose", "choice", "a").commandId());
+            }
+        }
+    }
+
+    @Test void otherChoiceRestoresTextAndOnlyAcceptsIdenticalRetries() throws Exception {
+        try (var db = new ChatTestDatabase()) {
+            String command;
+            try (var sessions = db.sessions(workspace, new Script())) {
+                sessions.submit("custom", "ask", "选择会议室");
+                waiting(sessions, "custom");
+                for (String invalid : List.of(" ", "字".repeat(1001))) {
+                    assertThrows(IllegalArgumentException.class, () -> sessions.choose("custom", "choice", "other", invalid));
+                }
+                for (String preset : List.of("a", "__decline")) {
+                    assertThrows(IllegalArgumentException.class, () -> sessions.choose("custom", "choice", preset, "附加文本"));
+                }
+                command = sessions.choose("custom", "choice", "other", " 三楼小会议室 ").commandId();
+                settled(sessions, "custom", command);
+                var answer = sessions.snapshot("custom").messages().stream()
+                        .flatMap(m -> m.getContentBlocks(ToolResultBlock.class).stream())
+                        .filter(block -> "choice".equals(block.getId())).flatMap(block -> block.getOutput().stream())
+                        .filter(TextBlock.class::isInstance).map(TextBlock.class::cast).findFirst().orElseThrow();
+                assertEquals(Map.of("optionId", "other", "label", "手动填写会议室", "otherText", "三楼小会议室", "declined", false),
+                        io.agentscope.core.util.JsonUtils.getJsonCodec().fromJson(answer.getText(), Map.class));
+            }
+            try (var sessions = db.sessions(workspace, new Script())) {
+                assertEquals(command, sessions.choose("custom", "choice", "other", "三楼小会议室").commandId());
+                assertThrows(IllegalStateException.class, () -> sessions.choose("custom", "choice", "other", "四楼会议室"));
             }
         }
     }

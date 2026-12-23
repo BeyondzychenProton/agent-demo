@@ -119,9 +119,43 @@ nav.chat-shortcuts { padding: 2px; border: 1px solid var(--border); border-radiu
 .chat-confirmation:focus { outline: none; }
 .chat-confirmation .dsh-approval-strip { padding-right: 40px; background: var(--chat-selected, #f0f4ff); color: var(--chat-link, #4968f4); }
 .chat-dialog-close { position: absolute; top: 5px; right: 10px; font-size: 24px; color: var(--muted-foreground, #718098); }
-.chat-choice-options { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; }
-.chat-choice-options label { display: flex; align-items: center; gap: 8px; border: 1px solid var(--border, #e1e7f0); padding: 12px; border-radius: 8px; }
-.chat-choice-options label:has(input:checked) { border-color: var(--chat-link, #4968f4); background: var(--chat-selected, #f3f5ff); }
+/* 业务选择与写操作审批共用外层卡片，只有选择题使用紧凑的编号列表。 */
+.chat-choice { --choice-inset: 12px; border-radius: 18px; }
+.chat-choice .chat-approval-header { padding: 14px calc(var(--choice-inset) + 8px) 10px; }
+.chat-choice .chat-approval-heading strong { flex-shrink: 1; font-size: 16px; overflow-wrap: anywhere; }
+.chat-choice .chat-approval-icon-button { width: 32px; height: 32px; flex-shrink: 0; }
+.chat-choice .chat-approval-body { padding: 0 var(--choice-inset) 16px; }
+.chat-choice .chat-approval-question { margin: 0 8px 12px; font-size: 13px; color: var(--chat-text-secondary, var(--muted-foreground)); overflow-wrap: anywhere; white-space: pre-line; }
+.chat-choice-options { display: flex; flex-direction: column; gap: 2px; }
+.chat-choice-option {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px;
+  border: 1px solid transparent; border-radius: 10px; font-size: 14px; line-height: 24px;
+  overflow-wrap: anywhere; cursor: pointer; transition: background-color .12s, border-color .12s;
+}
+.chat-choice-marker {
+  flex: 0 0 20px; height: 20px; margin-top: 2px; display: grid; place-items: center; border-radius: 5px;
+  background: color-mix(in srgb, var(--foreground) 9%, var(--chat-surface, white));
+  color: var(--chat-text-secondary, var(--muted-foreground)); font-size: 12px; font-weight: 500;
+}
+.chat-choice-check { margin: 4px 0 0 auto; flex-shrink: 0; }
+.chat-choice-custom { cursor: text; }
+.chat-choice-custom textarea {
+  flex: 1; min-width: 0; min-height: 24px; max-height: 120px; field-sizing: content; resize: none;
+  padding: 0; border: 0; outline: none; background: transparent; font: inherit; caret-color: var(--chat-link, var(--primary));
+}
+.chat-choice-custom textarea::placeholder { color: var(--muted-foreground); }
+.chat-choice-option:has(:disabled) { cursor: default; }
+@media (hover: hover) {
+  .chat-choice-option:hover:not(:has(:disabled)), .chat-choice .chat-approval-actions button:not(.chat-approval-primary):enabled:hover { background: var(--chat-hover, var(--accent)); }
+}
+.chat-choice-option[data-selected="true"], .chat-choice-options:not(:has([data-selected="true"])) .chat-choice-custom:focus-within {
+  background: var(--chat-hover, var(--accent)); border-color: var(--border);
+}
+.chat-choice-option:has(input:focus-visible), .chat-choice-options:has([data-selected="true"]) .chat-choice-custom[data-selected="false"]:focus-within { outline: 1px solid var(--chat-link, var(--primary)); }
+.chat-choice .chat-approval-actions { justify-content: flex-end; padding-inline: 8px; }
+.chat-choice .chat-approval-actions button { padding: 6px 15px; border-radius: 9px; border: 1px solid var(--border); }
+.chat-choice .chat-approval-actions .chat-approval-primary { margin-left: 0; border-color: transparent; }
+@media (max-width: 420px) { .chat-choice { --choice-inset: 7px; } }
 .chat-message-actions { display: flex; align-items: center; gap: 4px; margin-top: 10px; color: var(--muted-foreground, #7b8799); }
 .chat-message-actions button { display: inline-flex; justify-content: center; align-items: center; min-width: 28px; height: 28px; border-radius: 5px; }
 .chat-message-actions button:hover { background: var(--chat-hover, #eaf0fa); color: var(--chat-link, #4968f4); }

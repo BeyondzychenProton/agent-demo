@@ -200,13 +200,13 @@ public class ChatController {
         }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));
     }
 
-    /** 取消逻辑任务而非关闭页面；只支持等待阶段，重复取消返回已记录的结果。 */
+    /** 原始选项和用户补充内容一起答复当前业务选择。 */
     @PostMapping("/threads/{id}/interactions/{requestId}/choice")
     @Operation(summary = "提交业务选项答复")
     public Mono<ResponseEntity<String>> choice(@PathVariable String id, @PathVariable String requestId,
             @RequestBody com.beyondzy.demo.web.chat.req.ChoiceAnswerRequest body) {
         return AuthRequests.call(() -> {
-            var receipt = sessions.choose(id, requestId, body.option_id());
+            var receipt = sessions.choose(id, requestId, body.option_id(), body.other_text());
             return ResponseEntity.status(receipt.created() ? 202 : 200).body(JsonUtils.getJsonCodec().toJson(receipt));
         }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));
     }

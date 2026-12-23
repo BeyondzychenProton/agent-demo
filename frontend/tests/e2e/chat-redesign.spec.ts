@@ -51,16 +51,110 @@ test("业务选择通过真实挂起接口恢复，普通聊天继续可用", as
   await expect(dialog.getByText("选择会议室", { exact: true })).toBeVisible({ timeout: 30000 });
   await expect(page.locator("[data-copilotkit]").getByRole("status")).toHaveCount(0);
   await page.screenshot({ path: "test-results/chat-redesign-confirmation.png", fullPage: true });
-  await dialog.getByLabel("A会议室", { exact: true }).check();
+  const other = dialog.getByRole("textbox", { name: "选其他会议室" });
+  await expect(other).toHaveAttribute("placeholder", "其他会议室，请直接输入…");
+  await other.fill("临时会议室");
+  await dialog.getByText("A会议室", { exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "A会议室" })).toBeChecked();
+  await expect(other).toHaveValue("");
+  await dialog.screenshot({ path: "test-results/choice-preset-light.png" });
   const acceptedAt = page.waitForResponse(response =>
     response.request().method() === "POST" && response.url().endsWith("/choice") && response.ok()
-  ).then(() => Date.now());
+  ).then(response => {
+    expect(response.request().postDataJSON()).toEqual({ option_id: "room-a" });
+    return Date.now();
+  });
   await dialog.getByRole("button", { name: "确认选择", exact: true }).click();
   const selectedAt = await acceptedAt;
   await expect(dialog).toContainText("已选择", { timeout: 30000 });
   await expect(dialog).toBeHidden({ timeout: 6500 });
   expect(Date.now() - selectedAt).toBeGreaterThanOrEqual(4500);
   await expect(input).toBeEnabled({ timeout: 30000 });
+});
+
+test("业务选择点其他后直接输入，确认后提交原选项和手填内容", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("haizhuo.user-theme", "dark"));
+  await start(page, "choice-other");
+  const composer = page.getByPlaceholder(placeholder);
+  await composer.fill("请选择方案");
+  await composer.press("Enter");
+  const panel = page.getByRole("region", { name: "审批", exact: true });
+  const other = panel.getByRole("textbox");
+  const confirm = panel.getByRole("button", { name: "确认选择" });
+  const preset = panel.getByRole("radio", { name: "B会议室" });
+  await panel.getByText("B会议室", { exact: true }).click();
+  await other.click();
+  await expect(other).toBeFocused();
+  await expect(preset).toBeChecked();
+  await other.fill("  ");
+  await expect(preset).not.toBeChecked();
+  await expect(confirm).toBeDisabled();
+  await other.fill("  三楼小会议室  ");
+  await panel.getByRole("button", { name: "收起审批卡片" }).click();
+  await panel.getByRole("button", { name: "展开审批卡片" }).click();
+  await expect(other).toHaveValue("  三楼小会议室  ");
+  await panel.screenshot({ path: "test-results/choice-other-dark.png" });
+  const accepted = page.waitForResponse(response => response.url().endsWith("/choice"));
+  await confirm.click();
+  const response = await accepted;
+  expect(response.status()).toBe(202);
+  expect(response.request().postDataJSON()).toEqual({ option_id: "room-c", other_text: "三楼小会议室" });
+  await expect(composer).toBeEnabled({ timeout: 30000 });
+});
+
+test("业务选择分开显示问题和补充说明，提交异常保留自填内容", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("haizhuo.user-theme", "dark"));
+  const question = "大概什么时候开会？";
+  const detail = "（现在是周三 14:33）另外还想约谁？可回复“仅我自己”或直接告诉我参会人姓名。";
+  const item = { itemId: "time", orderKey: 1, contentVersion: 1, details: {}, item: {
+    kind: "tool-card", toolCallId: "time", turnId: "turn", runId: "run", name: "request_user_choice", status: "suspended",
+    hitl: { requestId: "time", canRespond: true, interactionStatus: "pending", askPrompt: question + detail,
+      payload: { interactionType: "choice", options: [
+        { id: "today", label: "今天 15:00" }, { id: "tomorrow", label: "明天 10:00" },
+        { id: "other", label: "选其他时间", requiresInput: true },
+      ] } },
+  } };
+  await page.route("**/api/v2/threads/*/view**", route => route.fulfill({ json: {
+    page: { items: [item], eventCursor: "0", hasMore: false }, status: { syncState: "ready", pendingCount: 1, revision: 1 },
+  } }));
+  await page.route("**/api/v2/threads/*/interactions**", route => route.fulfill({ json: { items: [item] } }));
+  await page.route("**/api/threads/*/interactions/time/choice", route => route.fulfill({ status: 503, json: {} }));
+  await start(page, "choice-time");
+  const panel = page.getByRole("region", { name: "审批", exact: true });
+  await expect(panel.getByRole("button", { name: question, exact: true })).toBeVisible();
+  await expect(panel.getByText(detail, { exact: true })).toBeVisible();
+  const other = panel.getByPlaceholder("其他时间，请直接输入…");
+  await other.click();
+  await panel.screenshot({ path: "test-results/choice-time-empty.png" });
+  await other.fill("周四下午三点，仅我自己");
+  await panel.screenshot({ path: "test-results/choice-time-filled.png" });
+  await panel.getByRole("button", { name: "确认选择" }).click();
+  await expect(panel.getByRole("button", { name: "核对当前状态" })).toBeVisible();
+  await expect(other).toHaveValue("周四下午三点，仅我自己");
+  await expect(other).toBeDisabled();
+});
+
+test("H5 业务选择在窄屏可输入，点都不合适不提交草稿", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.goto("/?view=h5");
+  const composer = page.getByRole("textbox", { name: "消息", exact: true });
+  await composer.fill("请选择方案");
+  await page.getByRole("button", { name: "发送消息" }).click();
+  const panel = page.getByRole("region", { name: "审批", exact: true });
+  await panel.locator(".chat-choice-custom").click({ position: { x: 16, y: 20 } });
+  const other = panel.getByRole("textbox");
+  await expect(other).toBeFocused();
+  await other.fill("三楼小会议室");
+  await expect(other).toBeInViewport();
+  await expect(panel.getByRole("button", { name: "确认选择" })).toBeInViewport({ ratio: 1 });
+  expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await panel.screenshot({ path: "test-results/choice-other-narrow.png" });
+  const accepted = page.waitForResponse(response => response.url().endsWith("/choice"));
+  await panel.getByRole("button", { name: "都不合适" }).click();
+  const response = await accepted;
+  expect(response.status()).toBe(202);
+  expect(response.request().postDataJSON()).toEqual({ option_id: "__decline" });
+  await expect(composer).toBeEnabled({ timeout: 30000 });
 });
 
 test("反馈持久化、重写版本切换，继续发送回到原版", async ({ page }) => {

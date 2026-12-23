@@ -693,7 +693,11 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     public HitlService.AnswerReceipt choose(String id, String requestId, String optionId) {
-        return hitl.choose(session(id), requestId, optionId);
+        return choose(id, requestId, optionId, null);
+    }
+
+    public HitlService.AnswerReceipt choose(String id, String requestId, String optionId, String otherText) {
+        return hitl.choose(session(id), requestId, optionId, otherText);
     }
     /** 等待阶段取消；仅作用于指定 turn，不删除会话历史。 */
     public Map<String, String> cancelPending(String id, String turnId) {

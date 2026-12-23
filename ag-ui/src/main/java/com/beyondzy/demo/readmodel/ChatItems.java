@@ -32,7 +32,8 @@ import java.util.Set;
  * 按 toolCallId 聚合成卡片、run/end 时收口中间态。支持全量重放和持久化增量投影。
  */
 public final class ChatItems {
-    public static final int CHECKPOINT_FORMAT = 8;
+    // 旧投影中的待选卡片缺少 requiresInput，首次读取时从原始请求重新生成。
+    public static final int CHECKPOINT_FORMAT = 9;
     private final UserMessageOrigin origin = new UserMessageOrigin();
 
     /** 只有明确完整的 turn/output 可以成为可复制、评价和重写的源回答。 */

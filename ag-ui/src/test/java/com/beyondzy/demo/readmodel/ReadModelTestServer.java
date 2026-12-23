@@ -105,12 +105,15 @@ public final class ReadModelTestServer {
                         .id("test-write").name("write_note").input(Map.of("path", "notes/联调.md", "content", "联调记录"))
                         .content("{\"path\":\"notes/联调.md\",\"content\":\"联调记录\"}").build())).finishReason("tool_calls").build());
             if (text.contains("选择方案") && messages.stream().noneMatch(message -> message.getContentBlocks(ToolResultBlock.class).stream()
-                    .anyMatch(result -> "choose-room".equals(result.getId()))))
+                    .anyMatch(result -> "choose-room".equals(result.getId())))) {
+                var choice = Map.<String, Object>of("question", "选择会议室", "options", List.of(
+                        Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"),
+                        Map.of("id", "room-c", "label", "选其他会议室")));
                 return Flux.just(ChatResponse.builder().id("choice-response").content(List.of(ToolUseBlock.builder()
-                        .id("choose-room").name("request_user_choice").input(Map.of("question", "选择会议室", "options",
-                                List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"))))
-                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室")))))
+                        .id("choose-room").name("request_user_choice").input(choice)
+                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(choice))
                         .build())).finishReason("tool_calls").build());
+            }
             // 压缩后上下文条数会回退。一次回答的分片共享 ID，不同回答不能覆盖历史条目。
             String replyId = "reply-" + UUID.randomUUID();
             return Flux.range(0, 5).delayElements(Duration.ofMillis(text.contains("慢速验证") ? 600 : 100)).map(index -> ChatResponse.builder()
