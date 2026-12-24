@@ -128,7 +128,8 @@ class PermissionMySqlIntegrationTest {
 
         var guard =
                 new PermissionToolAccessServiceImpl(
-                        h.mapper(PermissionStateMapper.class), h.visibility);
+                        h.mapper(PermissionStateMapper.class), h.visibility, h.mapper(UserMapper.class));
+        assertTrue(guard.allowed("ragflow", "ragflow_retrieval", "4"), "无 Skill 的有效账号可检索");
         assertTrue(guard.allowed("mantianxing", "room.query", "2"));
         assertFalse(guard.allowed("another-provider", "room.query", "2"));
         assertFalse(guard.allowed("mantianxing", "unknown", "2"));
@@ -150,6 +151,7 @@ class PermissionMySqlIntegrationTest {
         h.jdbc.update("UPDATE ai_agent_skill SET version_id=5 WHERE skill_id=5");
         h.saveUser(2, "0", "1", Map.of());
         assertFalse(guard.allowed("mantianxing", "room.query", "2"), "执行前重验账号状态");
+        assertFalse(guard.allowed("ragflow", "ragflow_retrieval", "2"), "停用账号不可检索");
         h.saveUser(2, "0", "0", Map.of());
 
         // 固定版本的可见范围比运行行更窄时，工具准入也不能放行。
