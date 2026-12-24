@@ -54,6 +54,12 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public String departmentName(UserBean user) {
+        Long sourceId = user.getMantianxingUserId();
+        return sourceId == null ? null : mapper.findDepartmentName(sourceId);
+    }
+
+    @Override
     public UserBean findById(long id) {
         UserBean user = mapper.selectById(id);
         user = initializePasswordChange(user);

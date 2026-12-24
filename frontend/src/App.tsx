@@ -2,7 +2,7 @@ import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
 import { useCopilotChatConfiguration } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, Check, MessageCirclePlus, Search, PanelLeftOpen, Sparkle, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, MessageCirclePlus, Search, Menu, Sparkle, X } from "lucide-react";
 import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
@@ -80,7 +80,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
     finally { setSavingTitle(false); }
   };
 
-  if (adminOpen && user.admin) return <AdminPage user={user} onBack={() => { clearSkillManagementRoute(); setAdminOpen(false); }} />;
+  if (adminOpen && user.admin) return <AdminPage user={user} onLogout={onLogout} onBack={() => { clearSkillManagementRoute(); setAdminOpen(false); }} />;
 
   if (h5) return (
     <main className="h5-shell">
@@ -109,10 +109,11 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
         {threadId ? (
           <section className="chat-main flex min-h-0 min-w-0 flex-1 flex-col bg-card">
             <header className="relative flex shrink-0 items-center">
+              {!sidebarHidden && <button type="button" className="chat-sidebar-toggle" aria-label="隐藏会话列表" title="隐藏会话列表" onClick={() => { setSearching(false); setSidebarHidden(true); }}><Menu size={20} /></button>}
               {sidebarHidden && <>
                 <span className="chat-brand-logo"><img src="/brand/dolphin-source.png" alt="海豚 Logo" /></span>
                 <nav className="chat-shortcuts" aria-label="会话快捷操作">
-                  <button type="button" aria-label="显示会话列表" title="显示会话列表" onClick={() => setSidebarHidden(false)}><PanelLeftOpen size={18} /></button>
+                  <button type="button" aria-label="显示会话列表" title="显示会话列表" onClick={() => setSidebarHidden(false)}><Menu size={18} /></button>
                   <button type="button" aria-label="搜索对话" title="搜索对话" onClick={() => { setSearching(true); setSidebarHidden(false); }}><Search size={18} /></button>
                   <button type="button" aria-label="新建对话" title="新建对话" onClick={newThread}><MessageCirclePlus size={18} /></button>
                 </nav>
@@ -130,7 +131,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
                 <button type="button" aria-label="修改会话名称" title="修改会话名称"
                   onClick={() => { setTitleDraft(headerTitle); setTitleError(""); setEditingTitle(true); }}
                   className="group flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground">
-                  <span className="truncate text-base">{headerTitle}</span>
+                  <span className="truncate text-[17px] font-semibold">{headerTitle}</span>
                 </button>
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}
@@ -142,7 +143,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
             {sidebarHidden && <button type="button" onClick={() => setSidebarHidden(false)}
               aria-label="显示会话列表" title="显示会话列表"
               className="absolute top-2 left-3 flex size-8 items-center justify-center rounded-full hover:bg-accent">
-              <PanelLeftOpen className="size-4" />
+              <Menu className="size-4" />
             </button>}
             正在初始化会话…
           </div>

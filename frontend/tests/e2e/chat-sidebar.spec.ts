@@ -125,8 +125,11 @@ test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", as
   await expect(page.getByLabel("会话消息").getByText(title, { exact: true })).toBeVisible();
   await expect(sidebar.locator(".chat-thread-row.is-active .chat-thread-more")).toBeInViewport({ ratio: 1 });
   await checkColumn();
+  await expect(sidebar.locator(".chat-new-thread svg")).toHaveCount(0);
+  await expect(sidebar.locator(".chat-new-thread")).toHaveCSS("border-radius", "6px");
+  await expect(sidebar.locator(".chat-recent-label button")).toBeVisible();
   await page.screenshot({ path: "test-results/chat-expanded.png" });
-  await sidebar.getByRole("button", { name: "隐藏会话列表", exact: true }).click();
+  await page.locator(".chat-main > header").getByRole("button", { name: "隐藏会话列表", exact: true }).click();
   await expect(sidebar).toBeHidden();
   await checkColumn();
   await page.screenshot({ path: "test-results/chat-collapsed.png" });
@@ -139,7 +142,7 @@ test("聊天阅读列随侧栏居中，折叠工具栏支持搜索与新建", as
   await expect(sidebar.getByText("没有匹配的对话")).toBeVisible();
   await search.press("Escape");
   await expect(search).toBeHidden();
-  await sidebar.getByRole("button", { name: "隐藏会话列表", exact: true }).click();
+  await page.locator(".chat-main > header").getByRole("button", { name: "隐藏会话列表", exact: true }).click();
   await page.setViewportSize({ width: 375, height: 740 });
   expect(await page.locator(".chat-main > header").evaluate(header => header.scrollWidth <= header.clientWidth)).toBe(true);
   await page.getByRole("button", { name: "显示会话列表", exact: true }).click();
