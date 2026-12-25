@@ -16,20 +16,27 @@ public class AuthServiceImpl implements AuthService {
     private final UserService users;
     private final AuthSessionService sessions;
 
-    public AuthServiceImpl(UserService users, AuthSessionService sessions) {
+    private final LoginAttempts attempts;
+
+    public AuthServiceImpl(UserService users, AuthSessionService sessions, LoginAttempts attempts) {
+        this.attempts = attempts;
         this.users = users;
         this.sessions = sessions;
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    // 仅预期的登录拒绝需要提交计数，系统异常仍回滚。
+    @Transactional(rollbackFor = Exception.class, noRollbackFor = LoginAttempts.Rejected.class)
     public LoginResult login(String phone, String password, boolean rememberMe) {
         if (phone == null || phone.isBlank() || password == null || password.isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "手机号和密码不能为空");
-        UserBean user = users.findByPhone(phone.strip());
-        if (user == null || !users.matchesPassword(user, password))
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "手机号或密码错误");
-        return new LoginResult(user, sessions.create(user.getId(), rememberMe));
+        String normalized = phone.strip();
+        UserBean user = users.findByPhone(normalized);
+        var attempt = attempts.begin(user == null ? normalized : user.getPhone());
+        if (user == null || !users.matchesPassword(user, password)) throw attempts.failed(attempt);
+        var session = sessions.create(user.getId(), rememberMe);
+        attempts.succeeded(attempt);
+        return new LoginResult(user, session);
     }
 
     @Override

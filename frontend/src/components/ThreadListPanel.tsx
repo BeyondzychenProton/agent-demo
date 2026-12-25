@@ -1,5 +1,5 @@
 import { useCopilotChatConfiguration, type Thread } from "@copilotkit/react-core/v2";
-import { Check, ChevronLeft, MessageCirclePlus, PanelLeftClose, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
+import { Check, ChevronLeft, Menu, MessageSquare, MoreHorizontal, PencilLine, Pin, ListChecks, Share2, Search, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
@@ -8,20 +8,12 @@ import { apiFetch } from "@/auth/api";
 import { publishThreadTitle } from "@/readmodel/threadTitles";
 import type { ThreadCatalog } from "@/readmodel/threadCatalog";
 import { ChangePasswordButton } from "@/auth/ChangePasswordButton";
-import { AccountMenu } from "@/components/AccountMenu";
+import { AccountMenu, accountLabel } from "@/components/AccountMenu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 
 const ACTIVE_THREAD_KEY = "session-chat.active-thread";
 type SidebarThread = Thread & { pinned: boolean };
-
-/** 优先展示可读姓名（中文或纯 ASCII）；乱码名回退手机号。 */
-function accountLabel(user: AuthUser) {
-  const name = user.name?.trim();
-  if (!name) return user.phone;
-  if (/[\u4e00-\u9fff]/.test(name) || /^[A-Za-z0-9 _.-]+$/.test(name)) return name;
-  return user.phone;
-}
 
 export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdmin, hidden = false, searching, onSearch, onCollapse, onSelect, onNewThread, h5 = false }: {
   catalog: ThreadCatalog; scrollPosition?: RefObject<number>;
@@ -30,6 +22,7 @@ export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdm
   onSelect?: () => void; onNewThread?: () => void; h5?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  useEffect(() => { if (hidden && !h5) setQuery(""); }, [hidden, h5]);
   const chatConfig = useCopilotChatConfiguration();
   const restoredThreadRef = useRef(false);
   const {
@@ -279,22 +272,22 @@ export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdm
       <div className="chat-brand">
         <span className="chat-brand-logo"><img src="/brand/dolphin-source.png" alt="海豚 Logo" /></span>
         <div><h2>海豚</h2><p>SHSETS AI WORKBENCH</p></div>
-        {onSearch && <div className="chat-shortcuts">
-          <button type="button" title="搜索对话" aria-expanded={searching} onClick={() => searching ? closeSearch() : onSearch(true)}><Search size={18} /></button>
-          <button type="button" title="隐藏会话列表" onClick={() => { closeSearch(); onCollapse?.(); }}><PanelLeftClose size={18} /></button>
-        </div>}
+        {onCollapse && <button className="chat-narrow-close" type="button" title="隐藏会话列表" onClick={() => { closeSearch(); onCollapse(); }}><Menu size={20} /></button>}
       </div>
 
       <div className="chat-sidebar-actions">
         <button type="button" className="chat-new-thread flex w-full items-center gap-2" onClick={handleNewThread}>
-          <MessageCirclePlus size={17} />新建对话
+          新建对话
         </button>
         {searching && !hidden ? <div className="chat-history-search">
           <input autoFocus type="search" aria-label="搜索已加载的对话" placeholder="搜索已加载的对话"
             value={query} onChange={event => setQuery(event.target.value)}
             onKeyDown={event => { if (event.key === "Escape") closeSearch(); }} />
           <button type="button" title="关闭搜索" onClick={closeSearch}><X size={16} /></button>
-        </div> : <p className="chat-recent-label">最近对话</p>}
+        </div> : <div className="chat-recent-label">
+          <span>最近对话</span>
+          {onSearch && <button type="button" title="搜索对话" aria-label="搜索对话" onClick={() => onSearch(true)}><Search size={16} /></button>}
+        </div>}
         {selected && <div className="chat-selection-bar" role="region" aria-label="会话多选操作"><span aria-live="polite">已选{selected.size}项</span>
           <button type="button" disabled={!selected.size || busy} title={selected.size ? "删除勾选的对话" : "请先勾选需要删除的对话"}
             onClick={() => { setNotice(""); setRemove(threads.filter(thread => selected.has(thread.id))); }}>批量删除</button>
@@ -334,18 +327,7 @@ export function ThreadListPanel({ catalog, scrollPosition, user, onLogout, onAdm
         </div>
       </ScrollArea>
 
-      {user && onLogout ? (
-        <div className="flex items-center gap-2 border-t border-border/70 px-3 py-3">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-            {accountLabel(user).slice(0, 1)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">{accountLabel(user)}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{user.phone}</p>
-          </div>
-          <AccountMenu onAdmin={user.admin ? onAdmin : undefined} onLogout={onLogout} />
-        </div>
-      ) : null}
+      {user && onLogout && <AccountMenu user={user} onAdmin={user.admin ? onAdmin : undefined} onLogout={onLogout} />}
       {shareStatus === "分享链接已复制" && createPortal(<div className="chat-share-toast" role="status" aria-live="polite"><span className="chat-share-success-icon"><Check size={15} strokeWidth={3} aria-hidden/></span>对话链接已复制</div>, document.body)}
       {menu && createPortal(<div ref={menuElement} className="chat-thread-menu" role="menu" aria-label="对话操作"
         style={{ left: menu.x, top: menu.y }} onKeyDown={event => {

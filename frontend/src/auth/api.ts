@@ -1,6 +1,7 @@
 export type AuthUser = {
   userId: number;
   name: string;
+  departmentName?: string;
   phone: string;
   admin?: boolean;
   mustChangePassword?: boolean;
@@ -37,10 +38,9 @@ export async function login(phone: string, password: string, captchaId: string, 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ phone, password, captchaId, captchaCode, rememberMe }),
   });
-  if (response.status === 401) throw new Error("手机号或密码错误");
   if (!response.ok) {
     const body = await parseJson<{ error?: string }>(response);
-    throw new Error(body.error || "登录失败");
+    throw new Error(body.error || (response.status === 401 ? "手机号或密码错误" : "登录失败"));
   }
   return parseJson<AuthUser>(response);
 }

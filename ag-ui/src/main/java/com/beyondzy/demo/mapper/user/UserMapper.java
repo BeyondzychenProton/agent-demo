@@ -21,6 +21,14 @@ public interface UserMapper extends BaseMapper<UserBean> {
             """)
     UserBean findToolAccount(@Param("id") long id);
 
+    @Select("""
+            SELECT d.name
+            FROM app_directory_user u
+            JOIN app_directory_department d ON d.source_id = u.department_id AND d.is_deleted = 0
+            WHERE u.source_id = #{sourceId} AND u.is_deleted = 0
+            """)
+    String findDepartmentName(@Param("sourceId") long sourceId);
+
     /** 权限管理只取账号状态和来源标识，不加载手机号和密码哈希。 */
     default List<UserBean> permissionAccounts() {
         return selectList(permissionProjection());

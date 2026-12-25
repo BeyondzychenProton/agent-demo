@@ -69,7 +69,7 @@ public class AuthController {
                     return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore()).body(AuthUserResponse.of(
                             result.user(),
                             result.session().row().getExpiresAt(),
-                            result.session().rawToken(), result.user().isAdministrator()));
+                            result.session().rawToken(), users.departmentName(result.user())));
                 });
     }
 
@@ -93,7 +93,7 @@ public class AuthController {
         return CurrentUser.require()
                 .flatMap(principal -> Mono.fromCallable(() -> {
                     var user = auth.requireUser(principal.userId());
-                    return AuthUserResponse.of(user, null, null, user.isAdministrator());
+                    return AuthUserResponse.of(user, null, null, users.departmentName(user));
                 }).subscribeOn(Schedulers.boundedElastic()));
     }
 
