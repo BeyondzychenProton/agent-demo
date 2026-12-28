@@ -22,7 +22,8 @@ import reactor.netty.http.client.HttpClient;
 final class RagflowTransport {
     private static final String PROTOCOL = "2025-03-26";
     private static final String SESSION = "Mcp-Session-Id";
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper()
+            .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
     private static final ParameterizedTypeReference<ServerSentEvent<String>> EVENT =
             new ParameterizedTypeReference<>() {};
     private final WebClient http;

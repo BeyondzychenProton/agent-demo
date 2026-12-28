@@ -103,6 +103,44 @@ class LangfuseSpanEnricherTest {
     }
 
     @Test
+    void recordsRetrievalInputExcerptAndAnswerInInternalTraces() {
+        var ctx = RuntimeContext.builder().userId("7").sessionId("test").runId("run").build();
+        String tool = "ragflow_retrieval_mcp";
+        var question = Msg.builder().role(MsgRole.USER).textContent("TEST_QUESTION").build();
+        var use = new ToolUseBlock("kb", tool, Map.of("question", "TEST_QUESTION", "skillId", "quote_jdbc_agentscope_skills"));
+        var history = Msg.builder().role(MsgRole.TOOL).content(new ToolResultBlock("kb", tool,
+                TextBlock.builder().text("TEST_EXCERPT").build())).build();
+        tracing.onAgent(agent, ctx, new AgentInput(List.of(question)), input ->
+                enricher.onAgent(agent, ctx, input, ignored -> Flux.concat(
+                        tracing.onModelCall(agent, ctx, new ModelCallInput(List.of(question), List.of(), null, null),
+                                model -> enricher.onModelCall(agent, ctx, model, i -> Flux.just(
+                                        new io.agentscope.core.event.ToolCallDeltaEvent("r", "kb", tool, "TEST_ARGUMENT")))),
+                        tracing.onActing(agent, ctx, new ActingInput(List.of(use)),
+                                acting -> enricher.onActing(agent, ctx, acting, i -> Flux.just(
+                                        new ToolResultTextDeltaEvent("r", "kb", tool, "TEST_EXCERPT")))),
+                        tracing.onModelCall(agent, ctx, new ModelCallInput(List.of(question, history), List.of(), null, null),
+                                model -> enricher.onModelCall(agent, ctx, model, i -> Flux.just(
+                                        new TextBlockDeltaEvent("r", "b", "TEST_REPLY")))),
+                        Flux.just(new AgentResultEvent(Msg.builder().role(MsgRole.ASSISTANT)
+                                .textContent("TEST_REPLY").build()))))).blockLast();
+        assertEquals(4, exporter.getFinishedSpanItems().size());
+        String input = "langfuse.observation.input";
+        String output = "langfuse.observation.output";
+        assertTrue(attribute("execute_tool " + tool, input).contains("TEST_QUESTION"));
+        assertTrue(attribute("execute_tool " + tool, input).contains("quote_jdbc_agentscope_skills"));
+        assertTrue(attribute("execute_tool " + tool, output).contains("TEST_EXCERPT"));
+        assertTrue(attribute("invoke_agent Session Chat", input).contains("TEST_QUESTION"));
+        assertTrue(attribute("invoke_agent Session Chat", output).contains("TEST_REPLY"));
+        var generations = exporter.getFinishedSpanItems().stream()
+                .filter(span -> "chat unknown".equals(span.getName())).toList();
+        assertTrue(generations.stream().anyMatch(span -> span.getAttributes()
+                .get(AttributeKey.stringKey(output)).contains("TEST_ARGUMENT")));
+        assertTrue(generations.stream().anyMatch(span -> span.getAttributes()
+                .get(AttributeKey.stringKey(input)).contains("TEST_EXCERPT")
+                && span.getAttributes().get(AttributeKey.stringKey(output)).contains("TEST_REPLY")));
+    }
+
+    @Test
     void writesFullPromptToolResultAndIdentity() {
         RuntimeContext ctx = RuntimeContext.builder()
                 .userId("user-7")

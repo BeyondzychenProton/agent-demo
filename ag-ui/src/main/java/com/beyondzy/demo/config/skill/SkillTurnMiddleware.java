@@ -4,6 +4,11 @@ import com.beyondzy.demo.service.skill.SkillVisibilityService;
 import io.agentscope.core.agent.Agent;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.event.AgentEvent;
+import io.agentscope.core.event.ToolResultEndEvent;
+import io.agentscope.core.middleware.ActingInput;
+import io.agentscope.core.session.SessionEvent;
+import io.agentscope.core.session.SessionRecorder;
+import io.agentscope.harness.agent.skill.runtime.SkillCatalog;
 import io.agentscope.core.middleware.AgentInput;
 import io.agentscope.core.middleware.MiddlewareBase;
 import io.agentscope.core.skill.SkillFilter;
@@ -20,6 +25,8 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
     private final SkillVisibilityService visibility;
     private final VersionedSkillRepository versions;
     private final Function<RuntimeContext, Map<String, Object>> turnMetadata;
+    private final String retrievalTool;
+    private final Function<RuntimeContext, List<SessionEvent>> turnFacts;
     private record SelectedInstructions(String content) {}
 
     public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions) {
@@ -28,13 +35,21 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
 
     public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions,
                                Function<RuntimeContext, Map<String, Object>> turnMetadata) {
+        this(agentId, visibility, versions, turnMetadata, null, context -> List.of());
+    }
+
+    public SkillTurnMiddleware(String agentId, SkillVisibilityService visibility, VersionedSkillRepository versions,
+            Function<RuntimeContext, Map<String, Object>> turnMetadata, String retrievalTool,
+            Function<RuntimeContext, List<SessionEvent>> turnFacts) {
+        this.retrievalTool = retrievalTool;
+        this.turnFacts = turnFacts;
         this.agentId = agentId;
         this.visibility = visibility;
         this.versions = versions;
         this.turnMetadata = turnMetadata;
     }
 
-    @Override public Set<ExtensionPoint> activePoints() { return Set.of(ExtensionPoint.ON_AGENT, ExtensionPoint.ON_SYSTEM_PROMPT); }
+    @Override public Set<ExtensionPoint> activePoints() { return Set.of(ExtensionPoint.ON_AGENT, ExtensionPoint.ON_ACTING, ExtensionPoint.ON_SYSTEM_PROMPT); }
 
     /** 快照只装入本次执行的上下文，不修改被框架缓存的会话身份。 */
     public void prepare(RuntimeContext context) {
@@ -62,26 +77,45 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
     @Override public Flux<AgentEvent> onAgent(Agent agent, RuntimeContext context, AgentInput input,
                                             Function<AgentInput, Flux<AgentEvent>> next) {
         return Flux.defer(() -> {
-            Map<String, Object> selected = input.msgs().stream()
+            boolean continuation = input.msgs().isEmpty() || input.msgs().stream().anyMatch(message ->
+                    message.getMetadata().containsKey(Msg.METADATA_CONFIRM_RESULTS)
+                            || !message.getContentBlocks(io.agentscope.core.message.ToolResultBlock.class).isEmpty());
+            Map<String, Object> selected = continuation ? turnMetadata.apply(context) : input.msgs().stream()
                     .map(Msg::getMetadata).filter(metadata -> metadata.containsKey("selected_skill_name")
                             || metadata.containsKey(VersionedSkillRepository.TURN_PINS))
-                    .findFirst().orElseGet(() -> {
-                        boolean continuation = input.msgs().isEmpty() || input.msgs().stream().anyMatch(message ->
-                                message.getMetadata().containsKey(Msg.METADATA_CONFIRM_RESULTS)
-                                        || !message.getContentBlocks(io.agentscope.core.message.ToolResultBlock.class).isEmpty());
-                        return continuation ? turnMetadata.apply(context) : Map.of();
-                    });
+                    .findFirst().orElse(Map.of());
             prepare(context, selected);
-            if (!selected.containsKey("selected_skill_name")) return next.apply(input);
-            String name = String.valueOf(selected.get("selected_skill_name"));
+            String name = (String) selected.get("selected_skill_name");
             var snapshot = context.get(VersionedSkillRepository.Snapshot.class);
-            var skill = snapshot == null ? null : snapshot.skills().stream().filter(s -> s.getName().equals(name)).findFirst().orElse(null);
-            if (skill == null || !VersionedSkillRepository.fingerprint(skill).equals(selected.get("selected_skill_hash")))
+            var skill = snapshot == null || name == null ? null : snapshot.skills().stream()
+                    .filter(s -> s.getName().equals(name)).findFirst().orElse(null);
+            if (name != null && (skill == null || !VersionedSkillRepository.fingerprint(skill).equals(selected.get("selected_skill_hash"))))
                 return Flux.error(new IllegalStateException("本轮选定技能不可用或当前授权已变化，请重新发起请求"));
+            SkillTurn turn = null;
+            // SDK 先分配轮次 ID，再进入 onAgent，随后才创建当前执行的日志记录器。
+            if (retrievalTool != null && snapshot != null && context.get(SessionRecorder.TURN_ID_KEY) != null
+                    && selected.get(VersionedSkillRepository.TURN_PINS) instanceof String
+                    && retrievalTool.equals(selected.getOrDefault(SkillTurn.TOOL_NAME, retrievalTool))) {
+                turn = new SkillTurn(context, retrievalTool, name);
+                if (continuation) turn.restore(turnFacts.apply(context));
+                context.put(SkillTurn.class, turn);
+            }
+            if (skill == null) return next.apply(input);
             context.put(SkillFilter.class, SkillFilter.only(name));
             context.put(SelectedInstructions.class, new SelectedInstructions(
-                    "仅当前请求明确使用技能「" + name + "」，遵循以下技能内容；不作为后续新请求的默认技能，工具仍受当前权限限制：\n" + skill.getSkillContent()));
+                    "仅当前请求明确使用技能「" + name + "」，遵循以下技能内容；不作为后续新请求的默认技能，工具仍受当前权限限制：\n"
+                            + (turn == null ? skill.getSkillContent() : turn.instructions(skill))));
             return next.apply(input);
+        });
+    }
+
+    @Override public Flux<AgentEvent> onActing(Agent agent, RuntimeContext context, ActingInput input,
+            Function<ActingInput, Flux<AgentEvent>> next) {
+        var turn = context.get(SkillTurn.class);
+        if (turn == null) return next.apply(input);
+        turn.begin(input.toolCalls(), context.get(SkillCatalog.class));
+        return next.apply(input).doOnNext(event -> {
+            if (event instanceof ToolResultEndEvent result) turn.complete(result);
         });
     }
 

@@ -9,15 +9,17 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 final class RagflowRetrievalResultMapper {
-    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY);
     private static final int MAX_CHARS = 8000;
     private static final int MAX_CHUNK_CHARS = 2000;
 
     private RagflowRetrievalResultMapper() {}
 
-    static RagflowRetrievalResult map(JsonNode result, int pageSize) {
+    static RagflowRetrievalResult map(JsonNode result, int pageSize, Set<String> allowed) {
         if (result.path("isError").asBoolean(false)) throw toolError();
         JsonNode payload = result.path("structuredContent");
         if (payload.isMissingNode() || payload.isNull()) {
@@ -37,6 +39,15 @@ final class RagflowRetrievalResultMapper {
         JsonNode chunks = data.path("chunks");
         if (!chunks.isArray()) throw malformed();
         JsonNode source = data.path("source");
+        // 先核完所有命中，再裁剪。隐藏在展示上限之后的越界条目同样使整批失效。
+        for (JsonNode chunk : chunks) {
+            String id = chunk.path("dataset_id").textValue();
+            if (id == null || id.isBlank() || !allowed.contains(id)
+                    || conflicts(source, id) || conflicts(chunk.path("source"), id)
+                    || conflicts(chunk.path("metadata"), id) || conflicts(data, id)) {
+                throw new McpCallException(McpCallCode.KNOWLEDGE_SCOPE_INVALID, "检索来源已变化或无法核实，已丢弃结果");
+            }
+        }
         boolean truncated = data.path("pagination").path("truncated").asBoolean(false);
         List<Chunk> hits = new ArrayList<>();
         int remaining = MAX_CHARS;
@@ -60,6 +71,10 @@ final class RagflowRetrievalResultMapper {
                     score.isNumber() && Double.isFinite(score.doubleValue()) ? score.doubleValue() : null));
         }
         return new RagflowRetrievalResult(hits.isEmpty() ? "EMPTY" : "HIT", List.copyOf(hits), truncated);
+    }
+
+    private static boolean conflicts(JsonNode source, String id) {
+        return source.has("dataset_id") && !id.equals(source.get("dataset_id").textValue());
     }
 
     private static String name(JsonNode chunk, JsonNode source, String key) {

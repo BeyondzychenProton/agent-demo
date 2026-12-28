@@ -36,6 +36,7 @@ import com.beyondzy.demo.service.user.UserService;
 import com.beyondzy.demo.config.skill.SkillJdbc;
 import com.beyondzy.demo.config.skill.VersionedSkillRepository;
 import com.beyondzy.demo.config.skill.SkillTurnMiddleware;
+import com.beyondzy.demo.config.skill.SkillTurn;
 import com.beyondzy.demo.service.skill.SkillVisibilityService;
 import io.agentscope.core.middleware.MiddlewareBase;
 import io.agentscope.core.skill.SkillFilter;
@@ -71,6 +72,7 @@ public final class ChatSessions implements AutoCloseable {
     private final DisplayViewStore displayViews;
     private final ProjectionService projection;
     private final VersionedSkillRepository chatSkills;
+    private final String retrievalTool;
     private final Model model;
     public Model model() { return model; }
     private final java.util.Set<String> rewriting = new java.util.HashSet<>();
@@ -276,6 +278,8 @@ public final class ChatSessions implements AutoCloseable {
         } else if (mcpToolsMounted) {
             logger.info("本地 MCP 工具已挂载 {}", mcpTools.stream().map(McpBoundTool::getName).toList());
         }
+        retrievalTool = mcpTools.stream().filter(McpBoundTool::isKnowledgeRetrieval)
+                .map(McpBoundTool::getName).findFirst().orElse(null);
         var agentBuilder =
                 HarnessAgent.builder()
                         .name("Session Chat")
@@ -286,8 +290,8 @@ public final class ChatSessions implements AutoCloseable {
                                         (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY),
                                         () -> UserContext.call(context.getUserId(), () -> log(context.getSessionId())))))
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
-                                chatSkills, this::turnSkillMetadata))
-                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::uiCatalogFacts))
+                                chatSkills, this::turnSkillMetadata, retrievalTool, this::turnFacts))
+                        .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::turnFacts))
                         .middleware(new com.beyondzy.demo.config.chat.HtmlUiTurnMiddleware(htmlUiPolicy, this::turnUiMetadata))
                         // 提示词只在真正挂上对应工具时启用，避免“有文案无工具”
                         .sysPrompt(systemPrompt(mcpToolsMounted))
@@ -673,12 +677,12 @@ public final class ChatSessions implements AutoCloseable {
         return hitl.answerAction(session(id(id)), requestId, decision, reason, action);
     }
 
-    private List<io.agentscope.core.session.SessionEvent> uiCatalogFacts(RuntimeContext context) {
-        var recorder = io.agentscope.core.session.SessionRecorder.from(context);
-        if (recorder == null) return List.of();
+    private List<io.agentscope.core.session.SessionEvent> turnFacts(RuntimeContext context) {
+        String turnId = context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY);
+        if (turnId == null) return List.of();
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
         var facts = new ArrayList<io.agentscope.core.session.SessionEvent>();
-        log.scan(0, log.head().seq()).forEach(event -> { if (recorder.turnId().equals(event.turnId())) facts.add(event); });
+        log.scan(0, log.head().seq()).forEach(event -> { if (turnId.equals(event.turnId())) facts.add(event); });
         return facts;
     }
 
@@ -930,6 +934,7 @@ public final class ChatSessions implements AutoCloseable {
                     && VersionedSkillRepository.fingerprint(skill).equals(selected.contentHash())))
                 throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
             metadata.put(VersionedSkillRepository.TURN_PINS, VersionedSkillRepository.freeze(snapshot));
+            if (retrievalTool != null) metadata.put(SkillTurn.TOOL_NAME, retrievalTool);
         } else if (selected != null) {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
@@ -972,19 +977,19 @@ public final class ChatSessions implements AutoCloseable {
 
     private Map<String, Object> turnSkillMetadata(RuntimeContext context) {
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
-        var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
-        if (turn == null) return Map.of();
+        String turnId = context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY);
+        if (turnId == null) return Map.of(VersionedSkillRepository.UNPINNED_TURN, true);
         for (var event : log.inbox().scan(0, log.inbox().head().seq())) {
             if (!event.type().equals("inbox/accepted")) continue;
             var command = event.payload(SessionInbox.Command.class);
-            if (command.kind().equals("submit") && command.turnId().equals(turn.turnId())) {
+            if (command.kind().equals("submit") && command.turnId().equals(turnId)) {
                 var metadata = command.messages().stream().map(Msg::getMetadata)
                         .filter(m -> m.containsKey(VersionedSkillRepository.TURN_PINS)).findFirst();
                 // 旧日志没有足够信息证明使用的是哪份内容，不静默切到最新绑定继续写操作。
                 return metadata.orElse(Map.of(VersionedSkillRepository.UNPINNED_TURN, true));
             }
         }
-        return Map.of();
+        return Map.of(VersionedSkillRepository.UNPINNED_TURN, true);
     }
 
     /** 恢复同轮执行时读取已接收输入中的 UI 目录，不改用当前页面或升级后的目录。 */

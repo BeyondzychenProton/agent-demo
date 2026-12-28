@@ -5,6 +5,20 @@ import io.swagger.v3.oas.annotations.media.Schema;
 /** MCP 调用失败码。常量名就是对外的 code，各调用点的失败文案仍写在调用点。 */
 @Schema(description = "MCP 调用失败码。常量名就是对外的 code，各调用点的失败文案仍写在调用点。")
 public enum McpCallCode {
+    @Schema(description = "需要明确本次业务对应的 Skill")
+    SKILL_CONTEXT_REQUIRED("需要明确本次业务对应的 Skill"),
+    @Schema(description = "本次指定的 Skill 无效")
+    SKILL_CONTEXT_INVALID("本次指定的 Skill 无效"),
+    @Schema(description = "无法核实本轮 Skill")
+    SKILL_CONTEXT_UNVERIFIED("无法核实本轮 Skill"),
+    @Schema(description = "请在正文加载后重新检索")
+    SKILL_LOADING("请在正文加载后重新检索"),
+    @Schema(description = "本轮同一问题的纠错次数已用完")
+    SKILL_RETRY_LIMIT("本轮同一问题的纠错次数已用完"),
+    @Schema(description = "当前没有可用的知识库")
+    KNOWLEDGE_UNAVAILABLE("当前没有可用的知识库"),
+    @Schema(description = "检索结果的来源无法核实")
+    KNOWLEDGE_SCOPE_INVALID("检索结果的来源无法核实"),
     @Schema(description = "未能确认调用者身份")
     UNAUTHENTICATED("未能确认调用者身份"),
     @Schema(description = "MCP 服务未就绪")

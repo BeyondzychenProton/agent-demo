@@ -5,7 +5,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** 仅在开启 RAGFlow 时绑定。检索范围由服务凭据和服务端能力决定。 */
+/** 目录与检索共用的连接配置。ragflow.enabled 只控制聊天工具挂载。 */
 @ConfigurationProperties("ragflow")
 public record RagflowProperties(
         URI endpoint, String apiKey, @DefaultValue("30s") Duration timeout,
