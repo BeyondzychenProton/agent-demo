@@ -23,8 +23,10 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * 人工审批应用服务：接收人的决定，并把两类持久事实组装为可恢复的页面状态。
@@ -59,7 +61,7 @@ public final class HitlService {
      * 一条请求的完整展示依据；call 只从服务端原始请求读取，不接受浏览器重建。
      */
     public record Interaction(String requestId, String turnId, ToolUseBlock call,
-                              ThreadView.HitlBlock hitl) {
+                              ThreadView.HitlBlock hitl, String otherText) {
     }
 
     /**
@@ -111,7 +113,7 @@ public final class HitlService {
                     }
                     h = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(),
                             h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning, h.presentation(), h.outcomeLabel());
-                    adjusted.put(id, new Interaction(i.requestId(), i.turnId(), i.call(), h));
+                    adjusted.put(id, new Interaction(i.requestId(), i.turnId(), i.call(), h, i.otherText()));
                 });
                 return Collections.unmodifiableMap(adjusted);
             }
@@ -165,8 +167,11 @@ public final class HitlService {
             String state = command == null ? "pending" : "processing";
             String value = decision == null ? null : decision.isConfirmed() ? "approved" : "rejected";
             String reason = decision == null ? null : decision.getReason();
-            String option = command == null ? null : selectedOption(command, id);
-            if (choice) { value = option == null ? null : "selected"; reason = option; }
+            var selection = choice && command != null ? selectedOption(command, id) : null;
+            if (choice) {
+                value = selection == null ? null : "selected";
+                reason = selection == null ? null : selection.optionId();
+            }
             if (command != null && ((!choice && decision == null) || runEnds.containsKey(commandRuns.get(command.id()))))
                 state = "reconciling"; // 执行已结束却没有确认事实，不能冒充仍在正常处理。
             // resolved 也可能代表取消，不能一概翻译成“已批准”。
@@ -198,7 +203,7 @@ public final class HitlService {
                     command == null ? null : commandRuns.get(command.id()), canRespond,
                     canRespond ? null : state.equals("cancelled") ? "任务已取消" : "该请求已有处理记录，请查看当前状态",
                     choice ? null : ApprovalPresentations.read(call, request.turnId(), facts.stream().filter(f -> f.seq() < request.seq()).toList()), null);
-            result.put(id, new Interaction(id, request.turnId(), call, hitl));
+            result.put(id, new Interaction(id, request.turnId(), call, hitl, selection == null ? null : selection.otherText()));
         }
         return Collections.unmodifiableMap(result);
     }
@@ -230,7 +235,7 @@ public final class HitlService {
             }
             var adjusted = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(),
                     h.decideAt(), h.auditRef(), status, h.reason(), h.commandId(), h.continuationRunId(), canRespond, warning, h.presentation(), h.outcomeLabel());
-            result.put(id, new Interaction(id, interaction.turnId(), interaction.call(), adjusted));
+            result.put(id, new Interaction(id, interaction.turnId(), interaction.call(), adjusted, interaction.otherText()));
         });
         return Collections.unmodifiableMap(result);
     }
@@ -325,53 +330,70 @@ public final class HitlService {
                 JsonUtils.getJsonCodec().convertValue(call, ToolUseBlock.class).getName());
     }
 
-    private static String selectedOption(SessionInbox.Command command, String requestId) {
+    private record Selection(String optionId, String otherText) {}
+
+    private static Selection selectedOption(SessionInbox.Command command, String requestId) {
         for (var message : command.messages()) for (var block : message.getContentBlocks(io.agentscope.core.message.ToolResultBlock.class)) {
             if (!requestId.equals(block.getId())) continue;
             for (var output : block.getOutput()) if (output instanceof io.agentscope.core.message.TextBlock text) {
                 try {
                     var data = JsonUtils.getJsonCodec().fromJson(text.getText(), Map.class);
-                    return String.valueOf(data.get("optionId"));
+                    return new Selection((String) data.get("optionId"), (String) data.get("otherText"));
                 } catch (RuntimeException invalid) { return null; }
             }
         }
         return null;
     }
 
-    private static List<Map<String, String>> choiceOptions(ToolUseBlock call) {
+    // 兼容没有使用约定 id 的模型输出，例如“选其他时间”。展示和提交使用同一判定。
+    private static final Pattern OTHER_LABEL = Pattern.compile("^(?:选(?:择)?|填写|输入|指定)?(?:其他|其它|自定义)");
+    private record ChoiceOption(String id, String label, boolean requiresInput) {}
+
+    private static List<ChoiceOption> choiceOptions(ToolUseBlock call) {
         Object value = call.getInput().get("options");
         if (!(value instanceof List<?> list) || list.size() > 20) return List.of();
-        var options = new LinkedHashMap<String, Map<String, String>>();
+        var options = new LinkedHashMap<String, ChoiceOption>();
         for (Object item : list) {
             if (!(item instanceof Map<?, ?> m) || !(m.get("id") instanceof String id)
                     || id.isBlank() || id.length() > 200 || id.startsWith("__")
                     || !(m.get("label") instanceof String label) || label.isBlank() || label.length() > 1000) continue;
-            options.putIfAbsent(id, Map.of("id", id, "label", label));
+            boolean requiresInput = "other".equalsIgnoreCase(id) || OTHER_LABEL.matcher(label.strip()).find();
+            options.putIfAbsent(id, new ChoiceOption(id, label, requiresInput));
         }
         return List.copyOf(options.values());
     }
 
-    /** 只接收原保存选项的标识，不能由浏览器构造工具执行结果。 */
-    public AnswerReceipt choose(AgentSession session, String requestId, String optionId) {
+    /** 选项来自原始请求，自填内容单独保存，不能覆盖服务端的选项名称或拒绝标记。 */
+    public AnswerReceipt choose(AgentSession session, String requestId, String optionId, String otherText) {
         return coordinated(session.sessionId(), () -> {
             var current = interactions(session).get(requestId);
             if (current == null || !com.beyondzy.demo.tools.UserChoiceTools.NAME.equals(current.call().getName()))
                 throw new IllegalArgumentException("未找到业务选择请求");
             if (optionId == null || optionId.length() > 200) throw new IllegalArgumentException("请选择有效选项");
             var h = current.hitl();
+            String text = otherText == null ? null : otherText.strip();
             if (h.commandId() != null) {
-                if (!optionId.equals(h.reason())) throw new IllegalStateException("已有不同选择，请刷新");
+                if (!optionId.equals(h.reason()) || !Objects.equals(text, current.otherText()))
+                    throw new IllegalStateException("已有不同选择，请刷新");
                 return receipt(false, requestId, session.task(h.commandId()));
             }
             if (!h.canRespond()) throw new IllegalStateException("选择已失效，请刷新当前状态");
-            String label = "不采用这些方案";
-            if (!optionId.equals("__decline")) {
-                var option = choiceOptions(current.call()).stream().filter(o -> optionId.equals(o.get("id")))
-                        .findFirst().orElseThrow(() -> new IllegalArgumentException("选项不在原始方案中"));
-                label = option.get("label");
+            boolean declined = "__decline".equals(optionId);
+            var option = declined ? new ChoiceOption(optionId, "不采用这些方案", false)
+                    : choiceOptions(current.call()).stream().filter(o -> optionId.equals(o.id()))
+                            .findFirst().orElseThrow(() -> new IllegalArgumentException("选项不在原始方案中"));
+            var result = new LinkedHashMap<String, Object>();
+            result.put("optionId", option.id());
+            result.put("label", option.label());
+            result.put("declined", declined);
+            if (option.requiresInput()) {
+                if (text == null || text.isBlank() || text.length() > 1000)
+                    throw new IllegalArgumentException("请填写其他内容，最多1000字符");
+                result.put("otherText", text);
+            } else if (text != null) {
+                throw new IllegalArgumentException("该选项不支持自填内容");
             }
-            return receipt(true, requestId, session.respond(requestId, SessionAnswer.text(JsonUtils.getJsonCodec()
-                    .toJson(Map.of("optionId", optionId, "label", label, "declined", optionId.equals("__decline"))))));
+            return receipt(true, requestId, session.respond(requestId, SessionAnswer.text(JsonUtils.getJsonCodec().toJson(result))));
         });
     }
 

@@ -5,15 +5,8 @@ import static org.mockito.Mockito.*;
 
 import com.beyondzy.demo.exception.session.SessionNotFoundException;
 import com.beyondzy.demo.support.ChatTestDatabase;
-import io.agentscope.core.message.Msg;
-import io.agentscope.core.message.MsgRole;
 import io.agentscope.core.model.Model;
-import io.agentscope.core.session.SessionEvent;
-import io.agentscope.core.util.JsonUtils;
 import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -26,18 +19,15 @@ class ThreadListQueryTest {
         try (var db = new ChatTestDatabase(); var sessions = db.sessionsWithDirectory(workspace, model)) {
             for (int i = 0; i < 45; i++) {
                 String id = "row-" + i;
-                // 未登记的历史日志也须可读，不能因读列表而认领。
-                if (i != 0) db.agentSessions.register(1, "session-chat", id);
-                var log = sessions.log(id);
-                var writer = log.acquire("fixture", Duration.ofMinutes(1));
-                var user = Msg.builder().id(id).role(MsgRole.USER).textContent("问题" + i).build();
-                try {
-                    log.commit(writer, id, 0, List.of(new SessionEvent(1, id, 1, 1000 + i,
-                            "message/user", "fixture", id, false, JsonUtils.getJsonCodec().toJson(Map.of("message", user)))));
-                } finally { log.release(writer); }
+                // 只有目录行，没有日志，列表仍应完整分页。
+                db.agentSessions.register(1, "session-chat", id);
+                db.agentSessions.accepted(1, "session-chat", id, "问题" + i, 1000 + i);
             }
+            db.agentSessions.register(1, "session-chat", "empty");
+            db.agentSessions.accepted(1, "session-chat", "row-1", "重放", 999);
             db.agentSessions.rename(1, "session-chat", "row-44", "我的标题");
-            db.agentSessions.rename(2, "session-chat", "row-44", "其他账号");
+            db.agentSessions.register(2, "session-chat", "another");
+            db.agentSessions.accepted(2, "session-chat", "another", "其他账号", 2000);
             db.jdbc.execute("SET QUERY_STATISTICS TRUE");
             long start = System.nanoTime();
             var first = sessions.threads(20, null);
@@ -55,11 +45,16 @@ class ThreadListQueryTest {
                     firstQueries, firstMillis, nextQueries, nextMillis);
             assertEquals("翻页前改名", second.threads().getFirst().title());
             assertEquals("row-5", second.threads().getLast().id());
-            assertNull(db.agentSessions.findUserId("session-chat", "row-0"));
+            var last = sessions.threads(20, second.nextCursor());
+            assertEquals(5, last.threads().size());
+            assertEquals("row-1", last.threads().get(3).id());
+            assertEquals(1001, last.threads().get(3).updatedAt());
+            assertNull(last.nextCursor());
+            assertEquals(1L, db.agentSessions.findUserId("session-chat", "row-0"));
             db.agentSessions.register(2, "session-chat", "row-0");
             assertThrows(SessionNotFoundException.class, () -> sessions.threads(20, second.nextCursor()));
-            assertTrue(firstQueries > 0 && firstQueries <= 3, "首页查询数 " + firstQueries);
-            assertTrue(nextQueries > 0 && nextQueries <= 3, "续页查询数 " + nextQueries);
+            assertTrue(firstQueries > 0 && firstQueries == 1, "首页查询数 " + firstQueries);
+            assertTrue(nextQueries > 0 && nextQueries == 1, "续页查询数 " + nextQueries);
         }
     }
 

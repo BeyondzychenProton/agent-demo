@@ -11,6 +11,13 @@ import java.time.LocalDateTime;
 public class AgentSessionBean {
     @Schema(description = "主键")
     private Long id;
+    private String title;
+    private int titleSource;
+    private long titleVersion;
+    private LocalDateTime lastMessageTime;
+    private boolean pinned;
+    private boolean hidden;
+    private boolean ownershipConflict;
     @Schema(description = "所属用户主键")
     private Long userId;
     @Schema(description = "Agent 标识")

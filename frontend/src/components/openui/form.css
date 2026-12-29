@@ -1,4 +1,4 @@
-/* Host presentation only: official components retain validation, state and actions. */
+/* Form layout and platform choice controls share the host theme. */
 .chat-openui { font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif; }
 .chat-openui:has([role="form"]) {
   width: 100%;
@@ -21,6 +21,47 @@
 .chat-openui [role="form"] > .openui-form-control:has([role="combobox"]):has(+ .openui-form-control [role="combobox"]),
 .chat-openui [role="form"] > .openui-form-control:has([role="combobox"]) + .openui-form-control:has([role="combobox"]) { grid-column: auto; }
 .chat-openui .openui-form-control { min-width: 0; gap: 7px; }
+.chat-openui .openui-custom-choices {
+  --choice-accent: var(--openui-interactive-accent-default);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  color: var(--foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.chat-openui .openui-custom-choices > * {
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.chat-openui .openui-custom-choices > :has(:checked) {
+  border-color: color-mix(in srgb, var(--choice-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--choice-accent) 8%, var(--card));
+}
+.chat-openui .openui-custom-choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chat-openui .openui-custom-choices label:has(:disabled) { cursor: default; }
+.chat-openui .openui-custom-choices label input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--choice-accent);
+}
+.chat-openui .openui-custom-choices small { display: block; color: var(--muted-foreground); font-size: 12px; }
+.chat-openui .openui-custom-choices .openui-other-choice > input.openui-input {
+  margin: 0 12px 12px 38px;
+  width: calc(100% - 50px);
+  background: var(--background);
+}
 .chat-openui :is(.openui-label, .openui-hint) { font-family: inherit; }
 .chat-openui .openui-label { display: inline; font-size: 13px; line-height: 1.6; font-weight: 500; color: var(--foreground); }
 .chat-openui .openui-label-required-asterisk { color: var(--openui-interactive-accent-default); margin-left: 4px; }

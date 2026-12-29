@@ -44,6 +44,7 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
   await approval.getByRole("button", { name: "收起审批卡片" }).click();
   await expect(approval.getByRole("button", { name: "确认预约", exact: true })).toBeHidden();
+  await page.getByRole("button", { name: /正在调用工具 · room_reserve/ }).click();
   await page.getByRole("button", { name: /等待你确认/ }).click();
   await expect(approval.getByRole("button", { name: "确认预约", exact: true })).toBeVisible();
   await approval.getByRole("button", { name: "确认预约", exact: true }).click();
@@ -56,8 +57,8 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   completed = true;
 
   await expect(approval).toContainText("预约已创建，待核验");
-  await approval.getByRole("button", { name: "收起审批结果" }).click();
-  await expect(approval).toHaveCount(0);
+  await expect(approval.getByRole("button", { name: "收起审批结果" })).toBeVisible();
+  await expect(approval).toHaveCount(0, { timeout: 6500 });
 });
 
 for (const scenario of ["确认取消", "保留预约", "资料缺失"] as const) {
@@ -104,5 +105,8 @@ for (const scenario of ["确认取消", "保留预约", "资料缺失"] as const
       await expect.poll(() => submitted?.decision).toBe(scenario === "保留预约" ? "reject" : "approve");
       expect(submitted).not.toHaveProperty("meetingId");
     }
+    const submittedAt = Date.now();
+    await expect(card).toBeHidden({ timeout: 6500 });
+    expect(Date.now() - submittedAt).toBeGreaterThanOrEqual(4500);
   });
 }

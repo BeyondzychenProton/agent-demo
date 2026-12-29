@@ -2,9 +2,11 @@ package com.beyondzy.demo.readmodel;
 
 import com.beyondzy.demo.contract.ThreadView;
 import com.beyondzy.demo.enums.chat.MessageCompletion;
+import com.beyondzy.demo.enums.chat.MessagePurpose;
 import com.beyondzy.demo.support.ContentValues;
 import com.beyondzy.demo.support.Payloads;
 import io.agentscope.core.message.ToolUseBlock;
+import io.agentscope.core.message.ThinkingBlock;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,6 +28,33 @@ public final class ThreadViewAssembler {
      */
     public static ThreadView.ChatItem item(ChatItems.Item item) {
         return "tool".equals(item.kind()) ? toolCard(item) : message(item);
+    }
+
+    /** 仅向会话所有者的 V2 视图提供模型返回的思考文本，签名、元数据和工具内容不进入正文。 */
+    static ThreadView.MessageItem reasoning(ChatItems.Item item) {
+        if (!"assistant".equals(item.role())) return null;
+        var text = new StringBuilder();
+        for (var block : item.content()) {
+            if (block instanceof ThinkingBlock thinking && thinking.getThinking() != null) {
+                text.append(thinking.getThinking());
+            }
+        }
+        if (text.isEmpty()) return null;
+        String visible = text.toString().stripLeading();
+        // 签名可能跨分片到达。闭合前不发布任何前缀，也不把签名写进长文本分块。
+        while (visible.startsWith("<signature>")) {
+            int end = visible.indexOf("</signature>");
+            if (end < 0) return null;
+            visible = visible.substring(end + "</signature>".length()).stripLeading();
+        }
+        if (visible.isBlank() || "<signature>".startsWith(visible)) return null;
+        boolean partial = item.completion() == MessageCompletion.STREAMING && "generating".equals(item.status())
+                && ContentValues.textOf(item.content()).isBlank()
+                && item.purpose() != MessagePurpose.COMMENTARY;
+        var completion = partial ? MessageCompletion.STREAMING : item.completion() == MessageCompletion.INCOMPLETE
+                ? MessageCompletion.INCOMPLETE : MessageCompletion.COMPLETED;
+        return new ThreadView.MessageItem("message", "reasoning:" + stripPrefix(item.id(), "message:"),
+                item.turnId(), item.runId(), "reasoning", visible, partial, null, completion);
     }
 
     public static ThreadView.SnapshotResponse assemble(String threadId, ChatHistory.Snapshot snapshot) {
@@ -69,7 +98,7 @@ public final class ThreadViewAssembler {
                 item.role(),
                 text,
                 item.completion() == MessageCompletion.STREAMING,
-                item.purpose(), item.completion(), item.uiSubmission());
+                item.purpose(), item.completion(), item.uiSubmission(), item.turnDurationMs());
     }
 
     private static ThreadView.ToolCardViewModel toolCard(ChatItems.Item item) {

@@ -85,7 +85,7 @@ public final class AguiServiceImpl implements AguiService {
 
     // ===================== 线程列表 / 创建 =====================
 
-    /** GET /agui/run/threads：从 SessionLog 派生的摘要分页读取线程。 */
+    /** GET /agui/run/threads：按最后一次接收用户消息的时间分页读取目录。 */
     public Map<String, Object> listThreads(int limit, String cursor) {
         ThreadCatalog.Page page = sessions.threads(limit, cursor);
         List<Map<String, Object>> threads = new ArrayList<>();
@@ -112,7 +112,7 @@ public final class AguiServiceImpl implements AguiService {
         return info;
     }
 
-    /** PATCH /threads/{id} / archive / delete：最小 demo 不落表，仅回显成功，不删日志。 */
+    /** PATCH /threads/{id} / archive / delete：更新目录属性，隐藏不删除执行日志。 */
     public Map<String, Object> noopThread(String threadId, Map<String, Object> request) {
         Map<String, Object> info = threadInfo(threadId);
         if (request != null && request.get("name") instanceof String name && !name.isBlank()) {

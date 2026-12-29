@@ -23,8 +23,9 @@ export function submissionSpec(root: unknown, formName?: string, form?: Record<s
         const selected = Array.isArray(form?.[key]) ? form[key] as unknown[] : [form?.[key]];
         const choices = Array.isArray(input.items) ? input.items.slice(0, 32).flatMap((item: any) => {
           const option = item?.props;
-          return typeof option?.value === "string" && selected.some(value => String(value) === option.value) && typeof (option.label ?? option.title) === "string"
-            ? [{ value: clip(option.value, 80), label: clip(option.label ?? option.title, 80) }] : [];
+          const code = p.input.typeName === "CheckBoxGroup" && input.allowOther ? option?.name : option?.value;
+          return typeof code === "string" && selected.some(value => String(value) === code) && typeof (option.label ?? option.title) === "string"
+            ? [{ value: clip(code, 80), label: clip(option.label ?? option.title, 80) }] : [];
         }) : undefined;
         fields.push({ key, label: clip(p.label, 64), ...(choices?.length ? { choices } : {}) });
       }

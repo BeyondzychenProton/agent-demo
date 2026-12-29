@@ -3,10 +3,8 @@ package com.beyondzy.demo.session;
 import com.beyondzy.demo.config.chat.ChatFileSettings;
 import com.beyondzy.demo.exception.session.SessionNotFoundException;
 import com.beyondzy.demo.mapper.session.AgentSessionMapper;
-import com.beyondzy.demo.mapper.session.SessionObjectMapper;
 import com.beyondzy.demo.service.session.AgentSessionService;
 import com.beyondzy.demo.service.session.impl.AgentSessionServiceImpl;
-import com.beyondzy.demo.service.session.impl.SessionObjectServiceImpl;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -36,10 +34,8 @@ class FileSessionOwnershipMySqlTest {
         new ResourceDatabasePopulator(new ClassPathResource("db/mysql/V3__agent_session.sql")).execute(source);
         var configuration = new Configuration(new Environment("file-test", new SpringManagedTransactionFactory(), source));
         configuration.addMapper(AgentSessionMapper.class);
-        configuration.addMapper(SessionObjectMapper.class);
         var sql = new SqlSessionTemplate(new SqlSessionFactoryBuilder().build(configuration));
-        AgentSessionService directory = new AgentSessionServiceImpl(sql.getMapper(AgentSessionMapper.class),
-                new SessionObjectServiceImpl(sql.getMapper(SessionObjectMapper.class)));
+        AgentSessionService directory = new AgentSessionServiceImpl(sql.getMapper(AgentSessionMapper.class));
         jdbc.update("INSERT INTO agent_session(user_id,agent_id,session_id,gmt_create,gmt_modified) VALUES "
                 + "(1,'a','legacy',NOW(),NOW()),(2,'b','LEGACY',NOW(),NOW())");
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM agent_session WHERE session_id='legacy'", Integer.class));
@@ -50,6 +46,7 @@ class FileSessionOwnershipMySqlTest {
         // 仅移除本测试插入的冲突样本，实际存量必须由业务方核对。
         assertEquals(1, jdbc.update("DELETE FROM agent_session WHERE user_id=2 AND agent_id='b' AND session_id='LEGACY'"));
         migration.execute(source);
+        new ResourceDatabasePopulator(new ClassPathResource("db/mysql/V27__agent_session_catalog.sql")).execute(source);
         ChatFileSettings.requireUniqueSessionId(jdbc);
         String logs = java.nio.file.Files.createDirectory(temp.resolve("logs")).toString();
         String files = java.nio.file.Files.createDirectory(temp.resolve("files")).toString();

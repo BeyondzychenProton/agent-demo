@@ -17,12 +17,21 @@ export const toolResultSchema = z.object({
 }).strict();
 
 /** 目录与提示资产共享官方 schema；Skill 无需注册自己的组件。 */
-export function createSharedLibrary(result: ComponentRenderer<z.infer<typeof toolResultSchema>>) {
-  return openuiLibrary.extend({ components: { add: [defineComponent({
+export function createSharedLibrary(result: ComponentRenderer<z.infer<typeof toolResultSchema>>, withOther = true) {
+  // 只在末尾追加参数，已有位置参数不变。历史目录仍使用原始 schema。
+  const override = withOther ? ["RadioGroup", "CheckBoxGroup"].map(name => {
+    const group = openuiLibrary.components[name];
+    return { ...group, props: group.props.extend({ allowOther: z.boolean().optional() }) };
+  }) : [];
+  return openuiLibrary.extend({ components: { override, add: [defineComponent({
     name: "ToolResult", props: toolResultSchema, component: result,
     description: "只读展示本轮本回答之前的真实工具结果。仅传真实 toolCallId、JSON Pointer path、列 label/path 和 view；不能传 rows 或业务成功状态。路径不存在时降级。",
   })] } });
 }
+
+const otherChoiceGuide = `仅当字段允许自填时，可将 RadioGroup 或 CheckBoxGroup 最后一个参数 allowOther 设为 true。省略或 false 保持普通选择。组件自动追加“其他”，不要在 items 中重复提供。选中后必须填写，取消后不提交自填内容。启用时单选提交选项 value 或“其他：填写内容”，多选提交已选 name 和可选“其他：填写内容”组成的数组。按位置传参，例如：
+RadioGroup("audience", [RadioItem("团队", "", "team")], "", {required:true}, "", true)
+CheckBoxGroup("topics", [CheckBoxItem("趋势", "", "trend")], {}, {}, true)`;
 
 export function sharedPrompt() {
   let prompt = createSharedLibrary(() => null).prompt({
@@ -36,6 +45,7 @@ export function sharedPrompt() {
       ...(openuiPromptOptions.additionalRules ?? []).filter(rule => !/query|queries|@Run|realistic\/plausible/i.test(rule)),
       "普通 Markdown 与顶层 openui-lang 代码块可混合。只有交互能帮助用户时才使用 UI，每块输出独立完整 root 程序。修改时输出新的完整程序，不输出历史补丁或跨块引用。",
       structuredConditionsRule,
+      otherChoiceGuide,
       "用官方 Form、FormControl、Input、Select 等收集条件；表单顺序是 Form(name, buttons, fields)。不需要为 Skill 创建专属组件。日期时间遵循当前 Skill 的业务约定并标明时区。",
       "本地状态与计算留在当前 UI 块，@Set/@Reset 不发送消息。每个动作最多一次 @ToAssistant，其说明、context 和当前表单字段作为可见用户消息提交；它不授予工具执行或审批权限。",
       "实际业务结果统一使用 ToolResult；所有 path 都是 JSON Pointer，非空路径必须以 / 开头：结果 path 如 /result/items，列 path 如 /name（相对于每一行），禁止裸字段名或 foo.bar。只引用真实工具调用 ID，不把复制或编造的数据当工具事实。普通表格用于计划、示意或本地计算时标明性质。",
@@ -54,8 +64,8 @@ export function sharedPrompt() {
 }
 
 /** The revisioned catalog uses official extension/removal, keeping schema references closed. */
-export function governedLibrary() {
-  const base = createSharedLibrary(() => null);
+export function governedLibrary(withOther = true) {
+  const base = createSharedLibrary(() => null, withOther);
   const safeRules = z.object({ required: z.boolean().optional(), email: z.boolean().optional(), numeric: z.boolean().optional(),
     min: z.number().optional(), max: z.number().optional(), minLength: z.number().optional(), maxLength: z.number().optional(),
     pattern: z.literal("^[0-9]*[05]$").optional() }).optional();
@@ -73,8 +83,8 @@ export function governedLibrary() {
   ] } });
   return narrowed.extend({ components: { remove: [...resourceComponents] } });
 }
-export function governedPrompt() {
-  const spec = governedLibrary().toSpec();
+export function governedPrompt(withOther = false) {
+  const spec = governedLibrary(withOther).toSpec();
   let prompt = generateSystemPrompt({ library: { ...spec, componentGroups: spec.componentGroups?.map(group => ({ ...group, notes: [] })) },
     promptOptions: { inlineMode: false, bindings: false, builtinFunctions: false, toolCalls: false, editMode: false,
     preamble: "chat-ui-v1 r1：所有业务Skill共用的受治理Web表达目录。是否使用UI由你按用户意图判断。",
@@ -98,8 +108,8 @@ export function governedPrompt() {
 }
 
 /** Compatible instruction revision; r1 and all existing component semantics remain immutable. */
-export function governedPromptR2() {
-  return governedPrompt().replace("chat-ui-v1 r1：", "chat-ui-v1 r2：") + `
+export function governedPromptR2(withOther = false) {
+  return governedPrompt(withOther).replace("chat-ui-v1 r1：", "chat-ui-v1 r2：") + `
 ## Compact reliable composition
 
 Prefer the smallest useful composition; optional positional arguments must exactly follow Component Signatures. Omit optional decoration when unsure. Form fields are collected automatically by Form: do not invent $keyword/$priority state references. Only explicitly declared $state names may appear in expressions. Never add a business confirmation or approval step beyond the original Skill/tool rules.
@@ -116,26 +126,26 @@ For text with numbers use the demonstrated prefix + numeric expression, not stri
 }
 
 /** Compatible model guidance correction observed in the fixed synthetic acceptance set. */
-export function governedPromptR3() {
+export function governedPromptR3(withOther = false) {
   return `Use the exact safe shapes below when UI helps the intent; Markdown is still optional. All existing Skill and business rules remain authoritative.
 Text expressions: either a literal string OR exactly "fixed prefix" + one numeric expression. Do not append a suffix string, do not use "+ value + unit", and do not interpolate inside strings. Put units in the prefix or a separate literal TextContent.
 Arguments are positional. Never use named assignment such as variant := "primary". Omit optional decoration/style arguments unless their exact position and type are clear. Small compositions with Stack/TextContent/Form/FormControl/Input/Select/Buttons/Button cover common conditions and plans without extra decoration. Form fields are sent automatically; do not create or reference implicit $field variables. State declarations MUST include the $ prefix. Do not invent an extra business confirmation step.
 
-` + governedPromptR2().replace("chat-ui-v1 r2：", "chat-ui-v1 r3：");
+` + governedPromptR2(withOther).replace("chat-ui-v1 r2：", "chat-ui-v1 r3：");
 }
 
 /** 仅更新通用表单触发规则；旧修订、组件 schema、业务与审批语义保持原样。 */
-export function governedPromptR4() {
+export function governedPromptR4(withOther = false) {
   return `## Platform form priority\n\n${structuredConditionsRule}\n目录已加载且需要收集多个条件时，直接输出可操作的Form，使用准确的openui-lang围栏，不仅给出文字清单。目录或受支持的表单不可用时，用可读Markdown回退，继续收集相同缺项，不增加业务操作。\n\n`
-    + governedPromptR3().replace("chat-ui-v1 r3：", "chat-ui-v1 r4：")
+    + governedPromptR3(withOther).replace("chat-ui-v1 r3：", "chat-ui-v1 r4：")
       .replace("Use the exact safe shapes below when UI helps the intent; Markdown is still optional.", "Use the exact safe shapes below. Follow platform form priority for multiple missing structured conditions.")
       .replace("是否使用UI由你按用户意图判断。", "多个结构化条件缺失时遵循平台表单优先规则。");
 }
 
 
 /** 修正数值函数的官方调用语法；旧目录保持不可变供已接受轮次恢复。 */
-export function governedPromptR5() {
-  return governedPromptR4().replace("chat-ui-v1 r4：", "chat-ui-v1 r5：")
+export function governedPromptR5(withOther = false) {
+  return governedPromptR4(withOther).replace("chat-ui-v1 r4：", "chat-ui-v1 r5：")
     .replace("及Round/Abs/Floor/Ceil", "及@Round/@Abs/@Floor/@Ceil") + `
 ## Local numeric helpers
 
@@ -152,4 +162,9 @@ buttons = Buttons([Button("数量 +1", Action([@Set($qty, $qty + 1)])), Button("
 
 @Set and @Reset only update this block locally; no @ToAssistant is needed for calculations. If the requested construct cannot be represented by the supported grammar, explain it in readable Markdown rather than inventing syntax.
 `;
+}
+
+export function governedPromptR6() {
+  return governedPromptR5(true).replace("chat-ui-v1 r5：", "chat-ui-v1 r6：")
+    + "\n## Optional custom choices\n\n" + otherChoiceGuide + "\n";
 }

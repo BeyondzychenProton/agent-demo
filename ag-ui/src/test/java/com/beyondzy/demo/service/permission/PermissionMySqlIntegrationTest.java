@@ -128,7 +128,8 @@ class PermissionMySqlIntegrationTest {
 
         var guard =
                 new PermissionToolAccessServiceImpl(
-                        h.mapper(PermissionStateMapper.class), h.visibility);
+                        h.mapper(PermissionStateMapper.class), h.visibility, h.mapper(UserMapper.class));
+        assertTrue(guard.allowed("ragflow", "ragflow_retrieval", "4"), "无 Skill 的有效账号可检索");
         assertTrue(guard.allowed("mantianxing", "room.query", "2"));
         assertFalse(guard.allowed("another-provider", "room.query", "2"));
         assertFalse(guard.allowed("mantianxing", "unknown", "2"));
@@ -150,6 +151,7 @@ class PermissionMySqlIntegrationTest {
         h.jdbc.update("UPDATE ai_agent_skill SET version_id=5 WHERE skill_id=5");
         h.saveUser(2, "0", "1", Map.of());
         assertFalse(guard.allowed("mantianxing", "room.query", "2"), "执行前重验账号状态");
+        assertFalse(guard.allowed("ragflow", "ragflow_retrieval", "2"), "停用账号不可检索");
         h.saveUser(2, "0", "0", Map.of());
 
         // 固定版本的可见范围比运行行更窄时，工具准入也不能放行。
@@ -214,12 +216,14 @@ class PermissionMySqlIntegrationTest {
             for (var future : futures) if (future.get(10, TimeUnit.SECONDS)) successes++;
             assertEquals(1, successes);
         }
-        h.saveUser(2, "1", "0", Map.of());
+        h.tx(() -> h.admin.saveUser(1, 2, new SaveUser(h.revision(), "1", "0", Map.of(), null)));
+        assertEquals("", h.admin.history(1, "USER", 1, 1).items().getFirst().reason());
         assertNotNull(h.admin.snapshot(2));
         h.saveUser(2, "0", "0", Map.of());
         assertEquals(
                 403, assertThrows(PermissionException.class, () -> h.admin.snapshot(2)).status());
-        h.tx(() -> h.admin.revoke(1, ruleId, h.revision(), "回收部门授权"));
+        h.tx(() -> h.admin.revoke(1, ruleId, h.revision(), "  "));
+        assertEquals("", h.admin.history(1, "DEPARTMENT", 1, 1).items().getFirst().reason());
         assertTrue(h.visibility.namesFor("session-chat", "2").isEmpty());
         assertFalse(guard.allowed("mantianxing", "room.query", "2"));
         h.saveUser(2, "0", "0", Map.of("1", "GRANT"));

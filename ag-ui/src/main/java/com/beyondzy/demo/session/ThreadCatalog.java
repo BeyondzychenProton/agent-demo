@@ -5,6 +5,9 @@ import io.agentscope.core.session.SessionEvent;
 import io.agentscope.core.session.SessionInbox;
 import io.agentscope.core.session.SessionLog;
 import com.beyondzy.demo.service.display.DisplayIndexService;
+import com.beyondzy.demo.service.session.AgentSessionService;
+import com.beyondzy.demo.domain.session.AgentSessionBean;
+import com.beyondzy.demo.support.DbTimes;
 import com.beyondzy.demo.service.session.AgentSessionService.Sidebar;
 import com.beyondzy.demo.contract.UserContext;
 import com.beyondzy.demo.readmodel.UserMessageOrigin;
@@ -26,7 +29,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.List;
 
-/** 从 SessionLog 和 Inbox 派生会话目录；已完成会话的展示快照仍保存在 MySQL。 */
+/** 正式目录走数据库分页；无目录服务的独立实例保留日志查询兼容。 */
 public final class ThreadCatalog implements AutoCloseable {
     private static final int READERS = 4;
     private final ExecutorService readers = Executors.newFixedThreadPool(READERS,
@@ -142,6 +145,24 @@ public final class ThreadCatalog implements AutoCloseable {
         return new Cached(value, inboxHead);
     }
 
+    /** 数据库目录按键集翻页。列表不访问日志，seq=0 表示未读取执行水位。 */
+    static Page directory(AgentSessionService service,
+                          long userId, String agent, int requestedLimit, String cursor) {
+        int limit = requestedLimit <= 0 ? 20 : Math.min(requestedLimit, 100);
+        Position after = decode(cursor);
+        var rows = service.page(userId, agent, after != null && after.pinned(),
+                after == null ? null : after.updatedAt(), after == null ? null : after.id(), limit + 1);
+        var result = rows.stream().limit(limit).map(ThreadCatalog::summary).toList();
+        long expires = after == null ? System.currentTimeMillis() + 30 * 60_000L : after.expires();
+        return new Page(result, rows.size() > limit ? encode(result.getLast(), expires) : null);
+    }
+
+    static Summary summary(AgentSessionBean row) {
+        return new Summary(row.getSessionId(), row.getTitle(),
+                DbTimes.toEpochMilli(row.getGmtCreate()),
+                DbTimes.toEpochMilli(row.getLastMessageTime()), 0, true, row.isPinned());
+    }
+
     Page page(int requestedLimit, String cursor) {
         return page(requestedLimit, cursor, Sidebar.empty());
     }
@@ -219,7 +240,8 @@ public final class ThreadCatalog implements AutoCloseable {
 
     public static String title(String text) {
         String trimmed = text.strip();
-        return trimmed.length() > 24 ? trimmed.substring(0, 24) + "…" : trimmed;
+        if (trimmed.length() <= 24) return trimmed;
+        return trimmed.substring(0, Character.isHighSurrogate(trimmed.charAt(23)) ? 23 : 24) + "…";
     }
     public static String fallback(String id) { return "会话 " + (id.length() > 12 ? id.substring(0, 8) : id); }
     public static String iso(long epochMillis) { return Instant.ofEpochMilli(epochMillis).toString(); }

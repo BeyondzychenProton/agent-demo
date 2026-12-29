@@ -3,11 +3,13 @@ import {
   type ProcessActivity,
   type RunningProcessActivity,
 } from "@/components/chat/processActivity";
-import { liveProcessTitle, processTitle } from "@/components/chat/processTitle";
-import type { ViewItem } from "@/readmodel/threadStore";
+import { liveProcessTitle, processTitle, THINKING_TITLE } from "@/components/chat/processTitle";
+import { omitWaitingStatus } from "@/components/chat/waitingStatus";
+import type { ProjectionStatus, ViewItem } from "@/readmodel/threadStore";
 
 export type TranscriptRow =
   | { readonly kind: "item"; readonly entry: ViewItem }
+  | { readonly kind: "pending"; readonly key: string; readonly title: string; readonly acceptedAt?: number }
   | {
       readonly kind: "process";
       readonly key: string;
@@ -38,29 +40,35 @@ function isLiveMember(entry: ViewItem): boolean {
   );
 }
 
-function processClosed(members: readonly ViewItem[], activeRun: string | null | undefined): boolean {
-  if (members.some(isLiveMember)) return false;
-  if (!activeRun) return true;
-  return !members.some((entry) => entry.item.runId === activeRun);
+function hasVisibleAnswer(entry: ViewItem | undefined): boolean {
+  const item = entry?.item;
+  return item?.kind === "message" && item.role === "assistant" && item.purpose !== "commentary"
+    && !!omitWaitingStatus(item.text).trim();
 }
 
-function processDurationMs(members: readonly ViewItem[]): number | undefined {
-  let start = Number.POSITIVE_INFINITY;
-  let end = Number.NEGATIVE_INFINITY;
-  for (const entry of members) {
-    const item = entry.item;
-    if (item.kind !== "tool-card") continue;
-    if (item.startedAt) {
-      const ms = Date.parse(item.startedAt);
-      if (Number.isFinite(ms)) start = Math.min(start, ms);
-    }
-    if (item.endedAt) {
-      const ms = Date.parse(item.endedAt);
-      if (Number.isFinite(ms)) end = Math.max(end, ms);
-    }
-  }
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
-  return Math.max(1000, end - start);
+/** 只给尚无可展示输出的当前轮次补一行，不写入会话、历史或回答操作。 */
+export function transcriptRows(items: readonly ViewItem[], status?: ProjectionStatus, showPending = true): TranscriptRow[] {
+  const rows = groupTranscriptRows(items, status?.activeRun);
+  const tail = rows[rows.length - 1];
+  if (!showPending || !status || status.pendingCount || tail?.kind !== "item") return rows;
+  const { item, localPhase } = tail.entry;
+  if (item.kind !== "message") return rows;
+  if (localPhase && localPhase !== "sending" && localPhase !== "accepted") return rows;
+
+  // 同一轮可能因审批续跑多次，旧命令的终态不能覆盖新命令。
+  const command = status.commands?.find(c => c.turnId === item.turnId && (c.status === "running" || c.status === "queued"))
+    ?? status.commands?.find(c => c.turnId === item.turnId && c.runId === item.runId);
+  if (command && command.status !== "running" && command.status !== "queued") return rows;
+  const running = command ? command.status === "running" : !!status.activeRun && item.runId === status.activeRun;
+  if (!running && !command && !localPhase) return rows;
+  const previous = rows[rows.length - 2];
+  if (hasVisibleAnswer(tail.entry) || (item.role === "assistant" && previous?.kind === "process" && !previous.closed)) return rows;
+  rows.push({
+    kind: "pending", key: `pending:${item.turnId || tail.entry.itemId}`,
+    title: running ? THINKING_TITLE : localPhase === "sending" ? "正在发送" : "正在准备回复",
+    acceptedAt: command?.acceptedAt,
+  });
+  return rows;
 }
 
 /**
@@ -88,12 +96,18 @@ export function groupTranscriptRows(
       members.push(next);
       index += 1;
     }
-    const closed = processClosed(members, activeRun);
+    // 正文首段只表示开始输出。审批续跑的回答和前面的工具可能属于不同 run。
+    const next = items[index];
+    const answer = next?.item.kind === "message" && next.item.turnId === turnId
+      && next.item.role === "assistant" ? next.item : undefined;
+    const durationMs = answer?.turnDurationMs ?? undefined;
+    const active = !!activeRun && (answer?.runId === activeRun || members.some(m => m.item.runId === activeRun));
+    const closed = !members.some(isLiveMember) && !answer?.partial && (!active || durationMs != null);
     const summary = processActivityFromItems(members);
-    const failed = members.some(
+    const failed = durationMs == null && members.some(
       (member) => member.item.kind === "tool-card" ? member.item.status === "failed" : member.item.completion === "incomplete",
     );
-    const stopped = members.some(
+    const stopped = durationMs == null && members.some(
       (member) => member.item.kind === "tool-card" && member.item.status === "interrupted",
     );
     rows.push({
@@ -105,8 +119,9 @@ export function groupTranscriptRows(
       activity: closed
         ? (summary.counts[0]?.kind ?? "thinking")
         : (summary.running ?? "thinking"),
-      title: closed ? processTitle(summary) : liveProcessTitle(summary),
-      durationMs: closed ? processDurationMs(members) : undefined,
+      title: closed ? processTitle(summary)
+        : !summary.running && answer && hasVisibleAnswer(next) ? "正在生成回答" : liveProcessTitle(summary),
+      durationMs: closed ? durationMs : undefined,
       failed,
       stopped,
     });

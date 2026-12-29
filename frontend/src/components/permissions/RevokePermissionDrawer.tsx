@@ -25,7 +25,7 @@ export function RevokePermissionDrawer({ initial, skillName, deptName, onClose, 
         </button>
         <button
           className="cap-primary permission-danger"
-          disabled={busy || !revoke.reason.trim()}
+          disabled={busy}
           onClick={() =>
             void perform(
               () =>
@@ -54,7 +54,7 @@ export function RevokePermissionDrawer({ initial, skillName, deptName, onClose, 
       撤销当前规则。其他部门规则或个人授权仍可能提供该 Skill 的使用权限。
     </p>
     <label className="permission-reason">
-      变更原因 <em>*</em>
+      变更原因（选填）
       <textarea
         aria-label="撤销原因"
         value={revoke.reason}

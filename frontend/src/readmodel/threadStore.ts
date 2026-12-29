@@ -16,7 +16,7 @@ export interface ProjectionStatus {
   syncState: string; activeRun: string | null; execSeq: number; inboxSeq: number;
   revision: number; pendingCount: number;
   busy?: boolean;
-  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string }[];
+  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string; acceptedAt?: number }[];
 }
 export interface Submission {
   attachmentIds?: readonly string[];
@@ -24,7 +24,7 @@ export interface Submission {
   uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
   selectedSkill?: { name: string; contentHash: string };
   requestId: string; text: string; phase: "sending" | "accepted" | "uncertain" | "completed" | "rejected";
-  commandId?: string; turnId?: string; error?: string;
+  commandId?: string; turnId?: string; error?: string; lastMessageTime?: number;
 }
 interface Page {
   items: ViewItem[]; snapshotToken: string; nextCursor: string | null;
@@ -35,7 +35,8 @@ export interface ThreadState {
   reconnect?: number;
   rewriting?: boolean;
   items: ViewItem[]; status?: ProjectionStatus; loading: boolean; error?: string;
-  hasMore: boolean; fetching: boolean; trimmed: boolean;
+  hasMore: boolean; fetching: boolean; hasNewer?: boolean;
+  historyError?: "older" | "newer";
   submission?: Submission;
 }
 
@@ -50,18 +51,11 @@ export function displayItems(state: ThreadState): ViewItem[] {
   const submission = state.submission;
   if (!submission || state.items.some(entry => entry.item.kind === "message" && entry.item.role === "user"
       && !!submission.turnId && entry.item.turnId === submission.turnId)) return state.items;
-  let preview = submission.text;
-  if (preview.length > 1024) {
-    let end = 1024;
-    const last = preview.charCodeAt(end - 1);
-    if (last >= 0xd800 && last <= 0xdbff) end--;
-    preview = preview.slice(0, end) + "…（较长内容先显示预览，消息同步后可展开全文）";
-  }
   return [...state.items, {
     itemId: "local:" + submission.requestId, orderKey: Number.MAX_SAFE_INTEGER, contentVersion: 0, details: {},
     localPhase: submission.phase,
     item: { kind: "message", messageId: "local:" + submission.requestId, turnId: submission.turnId ?? "",
-      runId: "", role: "user", text: preview, partial: false, uiSubmission: localSubmissionReceipt(submission.text, submission.uiSubmission) },
+      runId: "", role: "user", text: submission.text, partial: false, uiSubmission: localSubmissionReceipt(submission.text, submission.uiSubmission) },
   }];
 }
 
@@ -74,15 +68,16 @@ export function mergeItems(current: ViewItem[], incoming: ViewItem[]): ViewItem[
   return [...map.values()].sort((a, b) => a.orderKey - b.orderKey);
 }
 
-type AcceptedListener = (threadId: string, preview: string) => void;
+type AcceptedListener = (threadId: string, preview: string, time?: number) => void;
 const acceptedListeners = new Set<AcceptedListener>();
 export function onThreadAccepted(listener: AcceptedListener) {
   acceptedListeners.add(listener);
   return () => { acceptedListeners.delete(listener); };
 }
 
+const WINDOW_LIMIT = 300;
 class ThreadStore {
-  state: ThreadState = { items: [], loading: true, hasMore: false, fetching: false, trimmed: false };
+  state: ThreadState = { items: [], loading: true, hasMore: false, fetching: false };
   private listeners = new Set<() => void>();
   private source?: EventSource;
   private abort?: AbortController;
@@ -93,6 +88,9 @@ class ThreadStore {
   private epoch = 0;
   private cursor?: string;
   private readingHistory = false;
+  private paging?: AbortController;
+  // 翻页期间仍接收 SSE，合并时由 contentVersion 决定最终版本。
+  private pageUpdates: ViewItem[] = [];
   get active() { return this.listeners.size > 0; }
   private disposed = false;
   get current() { return !this.disposed && stores.get(this.thread) === this; }
@@ -151,7 +149,7 @@ class ThreadStore {
         // 表单只取动作摘要，避免把提交值或整段长消息带到侧栏。
         const title = (localSubmissionReceipt(submission.text, submission.uiSubmission)?.action ?? submission.text).trim();
         const preview = title.length > 24 ? title.slice(0, 24).replace(/[\uD800-\uDBFF]$/, "") + "…" : title;
-        acceptedListeners.forEach(listener => listener(this.thread, preview));
+        acceptedListeners.forEach(listener => listener(this.thread, preview, submission.lastMessageTime ?? command?.acceptedAt));
       }
     }
     if (typeof sessionStorage !== "undefined") {
@@ -170,9 +168,11 @@ class ThreadStore {
   beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec, attachments?: readonly string[]): Submission | undefined {
     if (!this.current || submissionBlocked(this.state)) return;
     this.readingHistory = false;
+    this.cancelPage();
     const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, attachmentIds: attachments?.length ? [...attachments] : undefined, ...currentUiDeclaration(), phase: "sending" };
-    try { sessionStorage.setItem("session-chat.active-thread", this.thread); } catch { /* 仅本页 */ }
-    this.publish({ submission }); return submission;
+    this.publish({ submission, fetching: false, historyError: undefined });
+    if (this.state.hasNewer) void this.reload();
+    return submission;
   }
   retrySubmission(): Submission | undefined {
     const submission = this.state.submission;
@@ -180,9 +180,9 @@ class ThreadStore {
     const retry: Submission = { ...submission, phase: "sending", error: undefined };
     this.publish({ submission: retry }); return retry;
   }
-  accepted(requestId: string, commandId: string, turnId: string) {
+  accepted(requestId: string, commandId: string, turnId: string, lastMessageTime?: number) {
     if (!this.current || this.state.submission?.requestId !== requestId || this.state.submission.phase !== "sending") return;
-    this.publish({ submission: { ...this.state.submission, commandId, turnId, phase: "accepted" } });
+    this.publish({ submission: { ...this.state.submission, commandId, turnId, lastMessageTime, phase: "accepted" } });
   }
   outcome(requestId: string): "accepted" | "rejected" | "uncertain" | "blocked" {
     if (!this.current) return "blocked";
@@ -208,22 +208,36 @@ class ThreadStore {
     };
   };
   private stop() {
+    this.cancelPage();
     this.epoch++; this.abort?.abort(); this.abort = undefined; this.source?.close(); this.source = undefined;
     clearTimeout(this.timer); this.timer = undefined; this.pending = [];
   }
+  private cancelPage() {
+    this.paging?.abort(); this.paging = undefined;
+    this.pageUpdates = [];
+  }
+  setReadingHistory = (reading: boolean) => { this.readingHistory = reading; };
   private flush = () => {
     clearTimeout(this.timer); this.timer = undefined;
     if (!this.pending.length) return;
-    let items = mergeItems(this.state.items, this.pending); this.pending = [];
-    // 实时阅读尾部时淘汰最旧页；历史阅读时不自动驱逐，批量到达后由窗口上限兜底。
-    const trimmed = items.length > 300;
-    if (trimmed) items = this.readingHistory ? items.slice(0, 300) : items.slice(-300);
-    this.publish({ items, trimmed: this.state.trimmed || trimmed });
+    const pending = this.pending; this.pending = [];
+    if (this.paging) this.pageUpdates = mergeItems(this.pageUpdates, pending).slice(-WINDOW_LIMIT);
+    const { items: current, hasMore, hasNewer } = this.state;
+    // 只更新连续窗口中的条目。回看时不能将远端最新一条直接拼到旧页末尾。
+    const first = current[0]?.orderKey, last = current[current.length - 1]?.orderKey;
+    const items = mergeItems(current, pending.filter(item =>
+      (!hasMore || first == null || item.orderKey >= first) && (!hasNewer || last == null || item.orderKey <= last)));
+    if (items.length <= WINDOW_LIMIT) return this.publish({ items });
+    if (this.readingHistory) this.publish({ items: items.slice(0, WINDOW_LIMIT), hasNewer: true });
+    else {
+      this.next = null;
+      this.publish({ items: items.slice(-WINDOW_LIMIT), hasMore: true });
+    }
   };
   private async start() {
     const epoch = ++this.epoch;
     const abort = new AbortController(); this.abort = abort;
-    this.publish({ loading: true, error: undefined });
+    this.publish({ loading: true, error: undefined, fetching: false, historyError: undefined });
     try {
       const response = await fetch(`/api/v2/threads/${encodeURIComponent(this.thread)}/view`, { signal: abort.signal, credentials: "include" });
       if (!response.ok) throw new Error("暂时无法读取会话，请重新加载");
@@ -231,7 +245,7 @@ class ThreadStore {
       if (epoch !== this.epoch) return;
       this.readingHistory = false;
       this.next = data.page.nextCursor; this.cursor = data.page.eventCursor;
-      this.publish({ items: data.page.items, status: data.status, loading: false, hasMore: data.page.hasMore, trimmed: false });
+      this.publish({ items: data.page.items, status: data.status, loading: false, hasMore: data.page.hasMore, hasNewer: false });
       if (data.unregistered) return;
       const source = new EventSource(`/api/v2/threads/${encodeURIComponent(this.thread)}/events?after=${encodeURIComponent(this.cursor)}`);
       this.source = source;
@@ -279,27 +293,48 @@ class ThreadStore {
         this.publish({ error: error instanceof Error ? error.message : "查询失败" });
     }
   };
-  loadMore = async () => {
-    if (!this.next || this.state.fetching) return;
+  loadMore = async (direction: "older" | "newer" = "older", beforeMerge?: () => void) => {
+    const newer = direction === "newer";
+    const { items: current, fetching, loading, hasMore, hasNewer } = this.state;
+    if (loading || fetching || !current.length || !(newer ? hasNewer : hasMore)) return;
+    const query = newer ? "afterOrder=" + current[current.length - 1].orderKey
+      : this.next ? "before=" + encodeURIComponent(this.next) : "beforeOrder=" + current[0].orderKey;
     this.readingHistory = true;
-    const epoch = this.epoch; this.publish({ fetching: true });
+    const request = new AbortController();
+    this.paging = request;
+    this.publish({ fetching: true, historyError: undefined });
     try {
-      const response = await fetch(`/api/v2/threads/${encodeURIComponent(this.thread)}/view?before=${encodeURIComponent(this.next)}`, { signal: this.abort?.signal, credentials: "include" });
-      if (epoch !== this.epoch) return;
-      if (response.status === 410) { await this.reload(); return; }
-      if (!response.ok) throw new Error("更早历史加载失败");
+      const url = `/api/v2/threads/${encodeURIComponent(this.thread)}/view?`;
+      let response = await fetch(url + query, { signal: request.signal, credentials: "include" });
+      // 历史快照过期时按当前位置重新读取，避免将阅读者送回尾部。
+      if (response.status === 410 && query.startsWith("before="))
+        response = await fetch(url + "beforeOrder=" + current[0].orderKey, { signal: request.signal, credentials: "include" });
+      if (!response.ok) throw new Error("历史加载失败");
       const data = await response.json() as Response;
-      if (epoch !== this.epoch) return;
-      this.next = data.page.nextCursor;
+      if (request.signal.aborted) return;
       let items = mergeItems(this.state.items, data.page.items);
-      const trimmed = items.length > 300;
-      // 读取旧历史时保留旧窗口，较新部分可以通过“回到最新”重新取得。
-      if (trimmed) items = items.slice(0, 300);
-      this.publish({ items, hasMore: data.page.hasMore, trimmed: this.state.trimmed || trimmed });
-    } catch (error) {
-      if (epoch === this.epoch && !this.abort?.signal.aborted)
-        this.publish({ error: error instanceof Error ? error.message : "加载失败" });
-    } finally { if (epoch === this.epoch) this.publish({ fetching: false }); }
+      const last = items[items.length - 1].orderKey;
+      const newerArrived = newer && this.pageUpdates.some(update => update.orderKey > last);
+      items = mergeItems(items, this.pageUpdates.filter(update =>
+        update.orderKey >= items[0].orderKey && update.orderKey <= last));
+      const trimmed = items.length > WINDOW_LIMIT;
+      beforeMerge?.();
+      if (newer) {
+        if (trimmed) this.next = null;
+        this.publish({ items: items.slice(-WINDOW_LIMIT), hasMore: this.state.hasMore || trimmed,
+          hasNewer: data.page.hasMore || newerArrived });
+      } else {
+        this.next = data.page.nextCursor;
+        this.publish({ items: items.slice(0, WINDOW_LIMIT), hasMore: data.page.hasMore,
+          hasNewer: this.state.hasNewer || trimmed });
+      }
+    } catch {
+      if (!request.signal.aborted) this.publish({ historyError: direction });
+    } finally {
+      if (this.paging === request) {
+        this.paging = undefined; this.pageUpdates = []; this.publish({ fetching: false });
+      }
+    }
   };
 }
 
@@ -348,5 +383,5 @@ export function useThreadView(thread: string) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot);
   const items = useMemo(() => displayItems(state), [state.items, state.submission]);
   return { ...state, items, submissionBlocked: submissionBlocked(state),
-    reload: store.reload, refresh: store.refresh, loadMore: store.loadMore };
+    reload: store.reload, refresh: store.refresh, loadMore: store.loadMore, setReadingHistory: store.setReadingHistory };
 }

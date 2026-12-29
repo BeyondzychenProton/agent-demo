@@ -38,6 +38,65 @@ class ProjectionServiceTest {
         finally { log.release(writer); }
     }
 
+    static SessionEvent thinking(long seq, String text) {
+        return event(seq, "model/chunk", Map.of("modelCallId", "model", "chunk", Map.of("id", "answer",
+                "content", List.of(Map.of("type", "thinking", "thinking", text, "metadata", Map.of("signature", "private-marker"))))));
+    }
+
+    @Test void 跨检查点累加整轮耗时并排除审批等待() {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, new SessionEvent(1, "start", 1, 1000, "run/start", "first", "turn", true, "{}"),
+                    new SessionEvent(1, "pause", 2, 3500, "run/end", "first", "turn", true, "{\"status\":\"suspended\"}"),
+                    new SessionEvent(1, "resume", 3, 90000, "run/start", "run", "turn", true, "{}"),
+                    event(4, "turn/output", Map.of("message", Msg.builder().id("answer").role(MsgRole.ASSISTANT)
+                            .textContent("已处理").build(), "status", "completed")));
+            sessions.projection().sync("thread");
+            assertNull(sessions.projection().store().page("thread", 50, null).items().getLast().item().get("turnDurationMs"));
+        }
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, new SessionEvent(1, "end", 5, 95000, "run/end", "run", "turn", true, "{\"status\":\"completed\"}"));
+            sessions.projection().sync("thread");
+            var answer = sessions.projection().store().page("thread", 50, null).items().getLast().item();
+            assertEquals(7500, answer.get("turnDurationMs"));
+        }
+    }
+
+    @Test void 思考独立增量展示并在首段正文到达时收口() {
+        String cursor;
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, thinking(1, "<signature>private-marker</signature>先确认时间。"));
+            sessions.projection().sync("thread");
+            var page = sessions.projection().store().page("thread", 50, null);
+            assertEquals(1, page.items().size());
+            var thought = page.items().getFirst().item();
+            assertEquals("reasoning", thought.get("role"));
+            assertEquals("先确认时间。", thought.get("text"));
+            assertEquals(true, thought.get("partial"));
+            assertFalse(ReadModelStore.json(page).contains("private-marker"));
+            cursor = page.eventCursor();
+        }
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, thinking(2, "再核对地点。"), chunk(3, "明天上午"));
+            sessions.projection().sync("thread");
+            var store = sessions.projection().store();
+            assertEquals(2, store.changes("thread", cursor).size());
+            var items = store.page("thread", 50, null).items();
+            assertEquals("先确认时间。再核对地点。", items.getFirst().item().get("text"));
+            assertEquals(false, items.getFirst().item().get("partial"));
+            assertEquals("明天上午", items.getLast().item().get("text"));
+            var message = Msg.builder().id("answer").role(MsgRole.ASSISTANT).textContent("明天上午开会。").build();
+            append(sessions, event(4, "message/assistant", Map.of("message", message)),
+                    event(5, "turn/output", Map.of("message", message, "status", "completed")),
+                    event(6, "run/end", Map.of("status", "completed")));
+            sessions.projection().sync("thread");
+            var done = store.page("thread", 50, null).items();
+            assertEquals(2, done.size());
+            assertEquals(items.getFirst().item(), done.getFirst().item());
+            assertEquals("明天上午开会。", done.getLast().item().get("text"));
+            assertEquals("final", done.getLast().item().get("purpose"));
+        }
+    }
+
     @Test void 部分消息重开后只追加新增内容且旧页保持原样() {
         String old;
         try (var sessions = database.sessions(workspace, new ModelStub())) {

@@ -105,6 +105,10 @@ class ProjectionTickUserContextTest {
                 String thread, long revision, long before, int limit, boolean currentRevision) {
             return List.of();
         }
+        @Override public List<String> findNewer(String thread, long after, int limit) { return List.of(); }
+        @Override public List<ReadModelContentBlockBean> findMessageBlocks(String thread, List<ReadModelStore.ViewItem> items) {
+            return List.of();
+        }
         @Override public long findMinChangeRevision(String thread) { return 0; }
         @Override public List<ReadModelChangeRowBean> findChangesAfter(String thread, long after, int limit) {
             return List.of();

@@ -44,4 +44,10 @@ public interface McpServer {
      * userId 可能为空；实现自行决定如何换成自己的身份，不能从 arguments 里推断调用者。
      */
     McpCallResult callTool(String toolName, Map<String, Object> arguments, String userId);
+
+    /** 服务端轮次证据独立传递，绝不并入模型参数或外部请求。 */
+    default McpCallResult callTool(String name, Map<String, Object> args, String userId,
+            com.beyondzy.demo.config.skill.SkillTurn.Call call) {
+        return callTool(name, args, userId);
+    }
 }

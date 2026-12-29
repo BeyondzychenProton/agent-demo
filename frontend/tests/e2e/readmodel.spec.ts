@@ -1,6 +1,84 @@
 import { test, expect } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 
+test("长回答流式和刷新后都展示完整 Markdown，长提问不截断", async ({ page }) => {
+  const thread = "long-markdown-" + Date.now();
+  await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
+  await page.goto("/");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
+  const question = "长文排版验证" + "用户正文".repeat(390) + "提问末尾";
+  await input.fill(question); await input.press("Enter");
+  const list = page.getByLabel("会话消息");
+  await expect(list.getByText(question, { exact: true })).toBeAttached();
+  const heading = list.getByRole("heading", { name: "完整回答" });
+  await expect(heading).toBeAttached({ timeout: 20000 });
+  await expect(list.getByText("长文结束标识")).toHaveCount(0);
+  await expect(list.getByText("长文结束标识")).toBeInViewport({ timeout: 10000 });
+  for (const reload of [false, true]) {
+    if (reload) await page.reload();
+    await expect(list.getByText(question, { exact: true })).toBeAttached();
+    await expect(heading).toHaveCount(1);
+    await expect(list.getByRole("table")).toContainText("保留格式");
+    await expect(list.getByText("长文结束标识")).toBeAttached();
+    await expect(list.getByRole("button", { name: /展开正文|加载完整回答/ })).toHaveCount(0);
+  }
+});
+
+test("上滑自动接入更早消息并保持当前阅读位置", async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem("session-chat.active-thread", "long-history"));
+  await page.goto("/");
+  const list = page.getByLabel("会话消息");
+  await expect(list.getByRole("button", { name: /展开正文/ })).toBeInViewport();
+  const first = list.getByText("历史消息 71", { exact: true });
+  const older = page.waitForResponse(response => response.url().includes("/long-history/view?before="));
+  await list.hover(); await page.mouse.wheel(0, -100000);
+  await older;
+  await expect(first).toBeInViewport();
+  await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(1000);
+  await expect.poll(() => first.evaluate(el => Math.abs(el.getBoundingClientRect().top -
+    el.closest(".chat-message-scroll")!.getBoundingClientRect().top))).toBeLessThan(30);
+  await page.mouse.wheel(0, -100000);
+  await expect(list.getByText("历史消息 21", { exact: true })).toBeInViewport();
+});
+
+test("窄屏连续上翻超过300条，再下滑回到最新一页", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  const thread = "window-" + Date.now();
+  await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
+  await page.route(`**/api/v2/threads/${thread}/view*`, route => {
+    const query = new URL(route.request().url()).searchParams;
+    const newer = query.has("afterOrder");
+    const start = newer ? Number(query.get("afterOrder")) + 1 : Number(query.get("before") ?? query.get("beforeOrder") ?? 351) - 50;
+    const items = Array.from({ length: 50 }, (_, i) => {
+      const n = start + i;
+      return { itemId: String(n), orderKey: n, contentVersion: n, details: {},
+        item: { kind: "message", role: "user", messageId: String(n), turnId: String(n), runId: String(n), text: "窗口消息 " + n } };
+    });
+    return route.fulfill({ json: { page: { items, eventCursor: "0", hasMore: newer ? start < 301 : start > 1,
+      nextCursor: !newer && start > 1 ? String(start) : null }, status: { syncState: "ready", pendingCount: 0 } } });
+  });
+  await page.route(`**/api/v2/threads/${thread}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" }));
+  await page.goto("/?view=h5");
+  const list = page.getByLabel("会话消息");
+  const row = (n: number) => list.getByText("窗口消息 " + n, { exact: true });
+  await expect(row(350)).toBeInViewport();
+  for (let start = 301; start > 1; start -= 50) {
+    await list.evaluate(el => { el.scrollTop = 0; });
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBeGreaterThan(1000);
+    await expect(row(start)).toBeInViewport();
+  }
+  await list.evaluate(el => { el.scrollTop = 0; });
+  await expect(row(1)).toBeInViewport();
+  await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(page.getByRole("button", { name: "加载较新消息" })).toHaveCount(0);
+  await expect(row(300)).toBeInViewport();
+  await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(row(350)).toBeInViewport();
+  expect(errors).toEqual([]);
+});
+
 test("历史窗口、长正文及诊断面板只使用同一展示流", async ({ page, request }, info) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

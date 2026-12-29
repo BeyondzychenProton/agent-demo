@@ -3,6 +3,7 @@ package com.beyondzy.demo.service.auth.impl;
 import com.beyondzy.demo.domain.auth.LoginCaptchaBean;
 import com.beyondzy.demo.handler.admin.TokenHasher;
 import com.beyondzy.demo.mapper.auth.LoginCaptchaMapper;
+import com.beyondzy.demo.mapper.auth.LoginAttemptMapper;
 import com.beyondzy.demo.service.auth.LoginCaptchaService;
 import com.beyondzy.demo.support.DbTimes;
 import java.awt.Color;
@@ -29,12 +30,18 @@ public class LoginCaptchaServiceImpl implements LoginCaptchaService {
     private final SecureRandom random = new SecureRandom();
     private final LoginCaptchaMapper mapper;
 
-    public LoginCaptchaServiceImpl(LoginCaptchaMapper mapper) { this.mapper = mapper; }
+    private final LoginAttemptMapper attempts;
+
+    public LoginCaptchaServiceImpl(LoginCaptchaMapper mapper, LoginAttemptMapper attempts) {
+        this.mapper = mapper;
+        this.attempts = attempts;
+    }
 
     @Override
     public Challenge issue(String previousId) {
         if (validId(previousId)) mapper.deleteById(previousId);
         mapper.deleteExpired(DbTimes.now());
+        attempts.deleteExpired(DbTimes.now());
         byte[] bytes = new byte[24];
         random.nextBytes(bytes);
         String id = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);

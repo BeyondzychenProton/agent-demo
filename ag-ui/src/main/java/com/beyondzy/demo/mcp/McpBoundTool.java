@@ -1,6 +1,8 @@
 package com.beyondzy.demo.mcp;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.beyondzy.demo.config.skill.SkillTurn;
+import com.beyondzy.demo.enums.mcp.McpToolAccessPolicy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agentscope.core.agent.RuntimeContext;
 import io.agentscope.core.message.ToolResultBlock;
@@ -15,7 +17,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * 挂到会话上的一个 MCP 工具。
- * 只把当前登录用户 id 交给 {@link McpServer}，身份怎么换成下游凭证由具体服务决定。
+ * 当前登录用户和内置检索的轮次证据来自服务端上下文，凭证由具体服务管理。
  * 模型 arguments 里的手机号等字段原样转发，不当作调用者身份。
  */
 public final class McpBoundTool extends ToolBase {
@@ -44,6 +46,10 @@ public final class McpBoundTool extends ToolBase {
 
     public String sourceName() {
         return sourceName;
+    }
+
+    public boolean isKnowledgeRetrieval() {
+        return McpToolAccessPolicy.resolve(server.id(), sourceName) == McpToolAccessPolicy.BUILT_IN;
     }
 
     public boolean writes() {
@@ -78,7 +84,10 @@ public final class McpBoundTool extends ToolBase {
         Map<String, Object> arguments = param == null || param.getInput() == null
                 ? Map.of()
                 : param.getInput();
-        McpCallResult result = server.callTool(sourceName, arguments, userId);
+        McpCallResult result = isKnowledgeRetrieval()
+                ? server.callTool(sourceName, arguments, userId,
+                        SkillTurn.forCall(runtime, param == null ? null : param.getToolUseBlock()))
+                : server.callTool(sourceName, arguments, userId);
         return Mono.just(toResult(result));
     }
 
@@ -94,7 +103,13 @@ public final class McpBoundTool extends ToolBase {
         payload.put("message", result.message());
         payload.put("result", result.body());
         payload.put("notice", notice(false));
-        return ToolResultBlock.error(write(payload));
+        var error = ToolResultBlock.error(write(payload));
+        if (isKnowledgeRetrieval() && result.body() != null && ("SKILL_CONTEXT_REQUIRED".equals(result.code())
+                || "SKILL_CONTEXT_INVALID".equals(result.code()))) {
+            return ToolResultBlock.of(error.getOutput(), Map.of(SkillTurn.CORRECTION, true))
+                    .withState(ToolResultState.ERROR);
+        }
+        return error;
     }
 
     private String notice(boolean success) {

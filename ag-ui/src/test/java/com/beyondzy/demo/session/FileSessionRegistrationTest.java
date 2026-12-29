@@ -2,7 +2,6 @@ package com.beyondzy.demo.session;
 
 import com.beyondzy.demo.exception.session.SessionNotFoundException;
 import com.beyondzy.demo.mapper.session.AgentSessionMapper;
-import com.beyondzy.demo.service.session.SessionObjectService;
 import com.beyondzy.demo.service.session.impl.AgentSessionServiceImpl;
 import com.beyondzy.demo.service.user.UserService;
 import com.beyondzy.demo.domain.session.AgentSessionBean;
@@ -29,7 +28,7 @@ class FileSessionRegistrationTest {
     @Test void missingConflictingAndFailedReadbackBlockSubmission() {
         for (int count : new int[]{0, 1}) {
             var mapper = mock(AgentSessionMapper.class);
-            var directory = new AgentSessionServiceImpl(mapper, mock(SessionObjectService.class));
+            var directory = new AgentSessionServiceImpl(mapper);
             var foreign = new AgentSessionBean();
             foreign.setUserId(2L);
             foreign.setAgentId("a");

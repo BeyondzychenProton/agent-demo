@@ -2,6 +2,7 @@ package com.beyondzy.demo.mapper.readmodel;
 
 import com.beyondzy.demo.readmodel.ReadModelChangeRowBean;
 import com.beyondzy.demo.readmodel.ReadModelContentBlockBean;
+import com.beyondzy.demo.readmodel.ReadModelStore.ViewItem;
 import com.beyondzy.demo.domain.readmodel.ReadModelHeadBean;
 import com.beyondzy.demo.domain.readmodel.ReadModelItemPayloadBean;
 import com.beyondzy.demo.domain.readmodel.ReadModelStaleItemBean;
@@ -74,6 +75,18 @@ public interface ReadModelMapper {
             + "ORDER BY order_key DESC LIMIT #{limit}")
     List<String> findPageAtRevision(@Param("thread") String thread, @Param("revision") long revision,
                                     @Param("before") long before, @Param("limit") int limit);
+
+    /** 向下滚动时从当前窗口末尾向较新的方向读取，不跨过中间已回收的消息。 */
+    @Select("SELECT payload FROM rm_item WHERE thread=#{thread} AND until_revision IS NULL "
+            + "AND order_key>#{after} ORDER BY order_key ASC LIMIT #{limit}")
+    List<String> findNewer(@Param("thread") String thread, @Param("after") long after, @Param("limit") int limit);
+
+    /** 一个窗口一次读取，按条目及版本精确定位，避免逐条访问数据库。 */
+    @Select("<script>SELECT c.revision, b.body FROM rm_content c JOIN rm_block b ON c.hash=b.hash "
+            + "WHERE c.thread=#{thread} AND c.field='text' AND (c.id,c.revision) IN "
+            + "<foreach collection='items' item='i' open='(' separator=',' close=')'>(#{i.itemId},#{i.contentVersion})</foreach>"
+            + " ORDER BY c.revision,c.block_no</script>")
+    List<ReadModelContentBlockBean> findMessageBlocks(@Param("thread") String thread, @Param("items") List<ViewItem> items);
 
     /** 读取变更表最小 revision，用于判断补读窗口是否过期。 */
     @Select("SELECT MIN(revision) FROM rm_change WHERE thread=#{thread}")

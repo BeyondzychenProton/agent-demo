@@ -29,6 +29,71 @@ async function fixture(page: Page, source: string, options: { h5?: boolean; dark
   return { thread, sent };
 }
 
+for (const { mode, h5, dark } of [
+  { mode: "PC 浅色", h5: false, dark: false },
+  { mode: "PC 深色", h5: false, dark: true },
+  { mode: "H5 窄屏", h5: true, dark: false },
+]) test(`其他选项纵向展开、草稿与表单提交 ${mode}`, async ({ page }, info) => {
+  await page.setViewportSize(h5 ? { width: 375, height: 844 } : { width: 1280, height: 1080 });
+  const { sent } = await fixture(page, `root=Form("report",buttons,[audience,topics,legacy])
+audience=FormControl("报告受众",RadioGroup("audience",[RadioItem("销售团队","","team"),RadioItem("管理层","","management")],"team",{required:true},"team",true))
+topics=FormControl("分析重点",CheckBoxGroup("topics",[CheckBoxItem("销售趋势","","trend",true),CheckBoxItem("对比各区域在过去三个季度的产品销售表现以及客户增长情况","","region")],{required:true},{},true))
+legacy=FormControl("展示方式",RadioGroup("style",[RadioItem("简洁","","brief")]))
+buttons=Buttons([Button("提交条件",Action([@ToAssistant("仅汇总测试条件")]))])`, { h5, dark });
+  const form = page.getByRole("form");
+  await expect(form).toBeVisible();
+  const radio = form.getByRole("radio", { name: "其他" });
+  const check = form.getByRole("checkbox", { name: "其他" });
+  const input = form.getByRole("textbox");
+  const submit = form.getByRole("button", { name: "提交条件" });
+  await expect(form.getByText("其他", { exact: true })).toHaveCount(2);
+  await expect(input).toHaveCount(0);
+  const rows = await form.locator("input[type=radio],input[type=checkbox]").evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect().top));
+  expect(rows.slice(1).every((y, i) => y > rows[i])).toBe(true);
+  expect(await form.evaluate(f => f.scrollWidth <= f.clientWidth + 1)).toBe(true);
+  await radio.check();
+  await expect(input).toBeFocused();
+  await expect(form.getByRole("radio", { name: "销售团队" })).not.toBeChecked();
+  await input.fill("内部草稿");
+  await form.getByRole("radio", { name: "销售团队" }).check();
+  await expect(input).toHaveCount(0);
+  await radio.check();
+  await expect(input).toHaveValue("内部草稿");
+  if (!h5) await form.getByRole("radio", { name: "销售团队" }).check();
+  else await input.fill("研发部门");
+  await check.check();
+  await expect(input.last()).toBeFocused();
+  await input.last().fill("   ");
+  await submit.click();
+  await expect(form.locator(".openui-hint-error")).toBeVisible();
+  expect(sent).toHaveLength(0);
+  await input.last().fill("复购率");
+  await check.uncheck();
+  if (!h5) {
+    await check.check();
+    await expect(input).toHaveValue("复购率");
+  }
+  await expect(input).toHaveCount(1);
+  await expect(form.getByRole("checkbox", { name: "销售趋势" })).toBeChecked();
+  await info.attach("expanded", { body: await page.locator(".chat-openui").screenshot({ path: info.outputPath("expanded.png") }), contentType: "image/png" });
+  const response = page.waitForResponse(r => r.url().endsWith("/turns") && r.request().method() === "POST");
+  await submit.click();
+  expect((await response).ok()).toBe(true);
+  expect(sent).toHaveLength(1);
+  const values = JSON.parse(sent[0].message.split("\n\n")[1]).form;
+  expect(values.audience).toBe(h5 ? "其他：研发部门" : "team");
+  expect(values.topics).toEqual(h5 ? ["trend"] : ["trend", "其他：复购率"]);
+  expect(sent[0].message).not.toContain("内部草稿");
+  const receipt = page.getByRole("region", { name: "表单提交内容" });
+  await expect(receipt).toContainText("销售趋势");
+  await expect(receipt).toContainText(h5 ? "其他：研发部门" : "其他：复购率");
+  await expect(submit).toBeDisabled();
+  await expect(page.getByRole("textbox", { name: "消息", exact: true })).toBeEnabled({ timeout: 15000 });
+  await page.reload();
+  await expect(receipt).toContainText("销售趋势");
+  await expect(receipt).toContainText(h5 ? "其他：研发部门" : "其他：复购率");
+});
+
 for (const scenario of ["会议", "采购"]) test(`${scenario}表单提交与刷新仅展示摘要且保留实际提交值`, async ({ page }, info) => {
   const label = scenario === "会议" ? "会议时长" : "配送方式";
   const choice = scenario === "会议" ? "30 分钟" : "自取";

@@ -32,7 +32,10 @@ import java.util.Set;
  * 按 toolCallId 聚合成卡片、run/end 时收口中间态。支持全量重放和持久化增量投影。
  */
 public final class ChatItems {
-    public static final int CHECKPOINT_FORMAT = 8;
+    // 旧投影未生成独立的思考项，首次读取时按原日志顺序重建。
+    public static final int CHECKPOINT_FORMAT = 11;
+    private static final String RUN_SUSPENDED = "suspended";
+    private static final String RUN_COMPLETED = "completed";
     private final UserMessageOrigin origin = new UserMessageOrigin();
 
     /** 只有明确完整的 turn/output 可以成为可复制、评价和重写的源回答。 */
@@ -60,11 +63,11 @@ public final class ChatItems {
             String arguments,
             MessagePurpose purpose,
             MessageCompletion completion,
-            com.beyondzy.demo.contract.UiSubmissionReceipt uiSubmission) {
+            com.beyondzy.demo.contract.UiSubmissionReceipt uiSubmission, Long turnDurationMs) {
         public Item(String id, String kind, String role, String turnId, String runId, long seq, long startedAt, long endedAt,
                     String status, List<ContentBlock> content, List<ContentBlock> progress, ToolUseBlock call, ToolResultBlock result,
                     String arguments, MessagePurpose purpose, MessageCompletion completion) {
-            this(id, kind, role, turnId, runId, seq, startedAt, endedAt, status, content, progress, call, result, arguments, purpose, completion, null);
+            this(id, kind, role, turnId, runId, seq, startedAt, endedAt, status, content, progress, call, result, arguments, purpose, completion, null, null);
         }
         public boolean isCompletedAnswer() {
             return "assistant".equals(role) && purpose == MessagePurpose.FINAL
@@ -84,6 +87,7 @@ public final class ChatItems {
         final long seq;
         final long startedAt;
         long endedAt;
+        Long turnDurationMs;
         String status;
         MessagePurpose purpose;
         MessageCompletion completion;
@@ -117,6 +121,7 @@ public final class ChatItems {
             endedAt = saved.endedAt(); status = saved.status(); call = saved.call(); result = saved.result();
             purpose = saved.purpose(); completion = saved.completion();
             uiSubmission = saved.uiSubmission();
+            turnDurationMs = saved.turnDurationMs();
             awaitingOutput = purpose == MessagePurpose.UNCONFIRMED;
             content = saved.content().stream().filter(block -> !(block instanceof ToolUseBlock)
                     && !(block instanceof ToolResultBlock)).toList();
@@ -130,7 +135,7 @@ public final class ChatItems {
             return new Item(
                     id, kind, role, turn, run, seq, startedAt, endedAt, status,
                     List.copyOf(blocks), List.copyOf(progress), call, result,
-                    arguments.toString(), purpose, completion, uiSubmission);
+                    arguments.toString(), purpose, completion, uiSubmission, turnDurationMs);
         }
     }
 
@@ -160,6 +165,9 @@ public final class ChatItems {
     private final Map<String, ModelDraft> models = new LinkedHashMap<>();
     private final Map<String, Entry> messages = new LinkedHashMap<>();
     private final Set<String> auxiliaryCalls = new HashSet<>();
+    // 只保存执行中或等待续跑的轮次。最终回答可能在 run/end 前已落库，保留其稳定键。
+    public record TurnClock(String runId, long startedAt, long elapsedMs, String answerId) {}
+    private final Map<String, TurnClock> clocks = new LinkedHashMap<>();
     private final Set<String> dirty = new HashSet<>();
     private final java.util.function.Function<String, Item> loader;
 
@@ -171,7 +179,8 @@ public final class ChatItems {
     public record DraftState(String modelId, String itemId, List<ContentBlock> content,
                              List<ToolUseBlock> tools, String currentToolId, boolean committed) {}
     public record Checkpoint(int format, List<Item> openItems, Map<String, String> aliases,
-                             List<DraftState> drafts, Set<String> auxiliaryCalls, UserMessageOrigin.State origin) {}
+                             List<DraftState> drafts, Set<String> auxiliaryCalls, UserMessageOrigin.State origin,
+                             Map<String, TurnClock> clocks) {}
 
     public Checkpoint checkpoint() {
         var open = items.values().stream().map(Entry::freeze).toList();
@@ -188,13 +197,14 @@ public final class ChatItems {
             return new DraftState(entry.getKey(), draft.item.id, draft.item.content, tools,
                     draft.tools.getCurrentToolCallId(), draft.committed);
         }).toList();
-        return new Checkpoint(CHECKPOINT_FORMAT, open, aliases, drafts, Set.copyOf(auxiliaryCalls), origin.checkpoint());
+        return new Checkpoint(CHECKPOINT_FORMAT, open, aliases, drafts, Set.copyOf(auxiliaryCalls), origin.checkpoint(), Map.copyOf(clocks));
     }
 
     public void restore(Checkpoint saved) {
         if (saved == null) return;
         if (saved.format() != CHECKPOINT_FORMAT) throw new IllegalArgumentException("展示累加器检查点格式已变更");
         origin.restore(saved.origin());
+        clocks.putAll(saved.clocks());
         saved.openItems().forEach(item -> items.put(item.id(), new Entry(item)));
         saved.aliases().forEach((key, id) -> messages.put(key, items.get(id)));
         for (var savedDraft : saved.drafts()) {
@@ -269,6 +279,14 @@ public final class ChatItems {
         var data = event.data();
         String modelId = (String) data.get("modelCallId");
         switch (event.type()) {
+            case "run/start" -> {
+                if (event.turnId() != null) {
+                    var previous = clocks.get(event.turnId());
+                    long elapsed = previous != null && previous.runId() == null ? previous.elapsedMs() : 0;
+                    clocks.put(event.turnId(), new TurnClock(event.executionRunId(), event.occurredAt(), elapsed, null));
+                }
+            }
+            case "turn/cancelled" -> clocks.remove(event.turnId());
             case "request/prepared" -> {
                 // 辅助模型调用（非 REASONING）的 chunk 不进主视图
                 if (!"REASONING".equals(data.get("purpose"))) auxiliaryCalls.add(modelId);
@@ -396,6 +414,7 @@ public final class ChatItems {
                 }
             }
             case "run/end" -> {
+                finishTiming(event, String.valueOf(data.get("status")));
                 for (var entry : items.values()) {
                     if (!Objects.equals(event.executionRunId(), entry.run) || !"message".equals(entry.kind)) continue;
                     // 未获得 turn/output 的文本不能因 run 结束自动升级为最终回答。
@@ -437,6 +456,25 @@ public final class ChatItems {
         }
     }
 
+    /** 按同一轮的实际执行区间累加，排除排队和审批等待。缺少边界时不推算耗时。 */
+    private void finishTiming(SessionEvent event, String status) {
+        var clock = clocks.get(event.turnId());
+        if (clock == null || !Objects.equals(clock.runId(), event.executionRunId())) return;
+        clocks.remove(event.turnId());
+        if (clock.startedAt() <= 0 || event.occurredAt() < clock.startedAt()) return;
+        long elapsed = clock.elapsedMs() + (event.occurredAt() - clock.startedAt());
+        if (RUN_SUSPENDED.equals(status)) {
+            clocks.put(event.turnId(), new TurnClock(null, 0, elapsed, null));
+        } else if (RUN_COMPLETED.equals(status) && clock.answerId() != null) {
+            var answer = existing(clock.answerId());
+            if (answer != null && answer.purpose == MessagePurpose.FINAL
+                    && answer.completion == MessageCompletion.COMPLETED && Objects.equals(answer.run, clock.runId())) {
+                answer.turnDurationMs = elapsed;
+                dirty.add(answer.id);
+            }
+        }
+    }
+
     /**
      * 落定一条消息：拆出工具块归到卡片，其余文本进消息项。
      */
@@ -470,6 +508,10 @@ public final class ChatItems {
             // 最终输出事实优先于普通消息和历史基线的重放，不能被其覆盖为完整回答。
             if (entry.purpose == MessagePurpose.FINAL && !"turn/output".equals(event.type())) return;
             entry.awaitingOutput = "assistant".equals(entry.role) && "message/assistant".equals(event.type());
+            // 部分模型落定消息只保留正文，仍需收口先前已展示的思考分片。
+            if ("assistant".equals(entry.role) && content.stream().noneMatch(ThinkingBlock.class::isInstance)) {
+                entry.content.stream().filter(ThinkingBlock.class::isInstance).forEach(content::add);
+            }
             entry.content = content;
             entry.uiSubmission = "user".equals(entry.role) ? com.beyondzy.demo.contract.UiSubmissionReceipt.read(message.getMetadata()) : null;
             entry.status = "completed";
@@ -477,6 +519,10 @@ public final class ChatItems {
             if ("assistant".equals(entry.role)) {
                 if ("turn/output".equals(event.type())) {
                     entry.purpose = MessagePurpose.FINAL;
+                    var clock = clocks.get(event.turnId());
+                    if (clock != null && Objects.equals(clock.runId(), event.executionRunId())) {
+                        clocks.put(event.turnId(), new TurnClock(clock.runId(), clock.startedAt(), clock.elapsedMs(), entry.id));
+                    }
                     entry.completion = isCompletedOutput(event) ? MessageCompletion.COMPLETED : MessageCompletion.INCOMPLETE;
                 } else if (message.hasContentBlocks(ToolUseBlock.class)) {
                     entry.purpose = MessagePurpose.COMMENTARY;

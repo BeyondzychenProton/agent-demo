@@ -90,6 +90,24 @@ public final class ReadModelTestServer {
                 return Flux.just(ChatResponse.builder().id("meeting-query").content(List.of(ToolUseBlock.builder().id("openui-rooms").name("room_search")
                         .input(args).content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(args)).build())).finishReason("tool_calls").build());
             }
+            if (text.contains("长文排版验证")) {
+                return Flux.just(
+                        ChatResponse.builder().id("long-markdown").content(List.of(TextBlock.builder()
+                                .text("## 完整回答\n\n| 项目 | 说明 |\n|---|---|\n| 一 | **保留格式** |\n\n" + "正文段落。".repeat(350)).build())).build(),
+                        ChatResponse.builder().id("long-markdown").content(List.of(TextBlock.builder()
+                                .text("\n\n长文结束标识").build())).finishReason("stop").build())
+                        .delayElements(Duration.ofMillis(1400));
+            }
+            if (text.contains("思考流验证")) {
+                return Flux.just(
+                        ChatResponse.builder().id("thought-answer").content(List.of(ThinkingBlock.builder()
+                                .thinking("先核对日期和时区。").build())).build(),
+                        ChatResponse.builder().id("thought-answer").content(List.of(ThinkingBlock.builder()
+                                .thinking("再查看当天的会议安排。").build())).build(),
+                        ChatResponse.builder().id("thought-answer").content(List.of(TextBlock.builder()
+                                .text("明天上午有一场会议。").build())).finishReason("stop").build())
+                        .delayElements(Duration.ofMillis(1200));
+            }
             if (text.contains("过程说明验证")) {
                 boolean checked = messages.stream().flatMap(message -> message.getContentBlocks(ToolResultBlock.class).stream())
                         .anyMatch(result -> "check-time".equals(result.getId()));
@@ -105,12 +123,15 @@ public final class ReadModelTestServer {
                         .id("test-write").name("write_note").input(Map.of("path", "notes/联调.md", "content", "联调记录"))
                         .content("{\"path\":\"notes/联调.md\",\"content\":\"联调记录\"}").build())).finishReason("tool_calls").build());
             if (text.contains("选择方案") && messages.stream().noneMatch(message -> message.getContentBlocks(ToolResultBlock.class).stream()
-                    .anyMatch(result -> "choose-room".equals(result.getId()))))
+                    .anyMatch(result -> "choose-room".equals(result.getId())))) {
+                var choice = Map.<String, Object>of("question", "选择会议室", "options", List.of(
+                        Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"),
+                        Map.of("id", "room-c", "label", "选其他会议室")));
                 return Flux.just(ChatResponse.builder().id("choice-response").content(List.of(ToolUseBlock.builder()
-                        .id("choose-room").name("request_user_choice").input(Map.of("question", "选择会议室", "options",
-                                List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室"))))
-                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(Map.of("question", "选择会议室", "options", List.of(Map.of("id", "room-a", "label", "A会议室"), Map.of("id", "room-b", "label", "B会议室")))))
+                        .id("choose-room").name("request_user_choice").input(choice)
+                        .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(choice))
                         .build())).finishReason("tool_calls").build());
+            }
             // 压缩后上下文条数会回退。一次回答的分片共享 ID，不同回答不能覆盖历史条目。
             String replyId = "reply-" + UUID.randomUUID();
             return Flux.range(0, 5).delayElements(Duration.ofMillis(text.contains("慢速验证") ? 600 : 100)).map(index -> ChatResponse.builder()

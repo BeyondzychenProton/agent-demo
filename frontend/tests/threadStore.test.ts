@@ -11,13 +11,54 @@ test("旧历史页不能覆盖实时版本，重复事件不重复追加", () =>
   const merged = mergeItems(current, [item("m1", 2, 1, "旧正文"), item("m1", 4, 1, "最终正文")]);
   assert.equal(merged.length, 1); assert.equal((merged[0].item as { text: string }).text, "最终正文");
 });
+
+test("本地长消息立即显示全文，权威版本到达后仅保留一条", () => {
+  const state = ready();
+  const text = "🙂中文".repeat(10000);
+  state.submission = { requestId: "r", turnId: "turn", text, phase: "sending" };
+  assert.equal((displayItems(state)[0].item as { text: string }).text, text);
+  assert.equal(state.submission.text, text);
+  state.items = [{ ...item("user", 1, 1), item: { kind: "message", messageId: "user", role: "user", turnId: "turn", runId: "", text } }];
+  assert.equal(displayItems(state).length, 1);
+});
+
+test("超过300条后可以向下恢复回收部分，再次上翻不跳过中间页", async () => {
+  const store = getThreadStore("window-restore");
+  const entries = (start: number) => Array.from({ length: 50 }, (_, i) => item(String(start + i), start + i, start + i));
+  const originalFetch = globalThis.fetch, originalSource = globalThis.EventSource;
+  const requests: string[] = [];
+  globalThis.EventSource = class { addEventListener() {} close() {} } as unknown as typeof EventSource;
+  globalThis.fetch = async url => {
+    const params = new URL(String(url), "http://localhost").searchParams;
+    requests.push(params.toString());
+    const newer = params.has("afterOrder");
+    const start = newer ? Number(params.get("afterOrder")) + 1
+      : Number(params.get("beforeOrder") ?? params.get("before") ?? 351) - 50;
+    return Response.json({ page: { items: entries(start), hasMore: newer ? start < 301 : start > 1,
+      nextCursor: !newer && start > 1 ? String(start) : null, eventCursor: "start" }, status: ready().status });
+  };
+  try {
+    await store.reload();
+    for (let i = 0; i < 6; i++) await Promise.all([store.loadMore(), store.loadMore()]);
+    assert.equal(requests.length, 7);
+    assert.deepEqual(store.state.items.map(i => i.orderKey), Array.from({ length: 300 }, (_, i) => i + 1));
+    await store.loadMore("newer");
+    assert.equal(requests.at(-1), "afterOrder=300");
+    assert.deepEqual(store.state.items.map(i => i.orderKey), Array.from({ length: 300 }, (_, i) => i + 51));
+    await store.loadMore();
+    assert.equal(requests.at(-1), "beforeOrder=51");
+    assert.equal(store.state.items[0].orderKey, 1);
+  } finally {
+    store.dispose(); globalThis.fetch = originalFetch; globalThis.EventSource = originalSource;
+  }
+});
 test("补读与历史倒序输入统一按首次出现顺序排列", () => {
   const merged = mergeItems([item("m3", 3, 3)], [item("m2", 2, 2), item("m1", 1, 1)]);
   assert.deepEqual(merged.map(item => item.itemId), ["m1", "m2", "m3"]);
 });
 
 function ready(): ThreadState {
-  return { items: [], loading: false, fetching: false, trimmed: false, hasMore: false,
+  return { items: [], loading: false, fetching: false, hasMore: false,
     status: { syncState: "ready", activeRun: null, execSeq: 0, inboxSeq: 0, revision: 0, pendingCount: 0, busy: false, commands: [] } };
 }
 
@@ -87,16 +128,16 @@ test("命令完成并收到权威消息后解除锁，网络不明只能重试�
 test("拒绝和网络不确定不更新目录，重试确认后只通知一次且表单不带填写值", t => {
   const store = getThreadStore("unit-sidebar"); store.state = ready();
   const updates: string[] = [];
-  t.after(onThreadAccepted((id, preview) => updates.push(id + ":" + preview)));
+  t.after(onThreadAccepted((id, preview, time) => updates.push(id + ":" + preview + ":" + time)));
   const rejected = store.beginSubmission("未接收")!;
   store.rejected(rejected.requestId, "未接收");
   const pending = store.beginSubmission('提交条件\n\n{"form":{"name":"示例"}}', undefined, { format: 1, fields: [] })!;
   store.uncertain(pending.requestId, "连接中断");
   assert.deepEqual(updates, []);
   const retry = store.retrySubmission()!;
-  store.accepted(retry.requestId, "command", "turn");
-  store.accepted(retry.requestId, "command", "turn");
-  assert.deepEqual(updates, ["unit-sidebar:提交条件"]);
+  store.accepted(retry.requestId, "command", "turn", 1234);
+  store.accepted(retry.requestId, "command", "turn", 5678);
+  assert.deepEqual(updates, ["unit-sidebar:提交条件:1234"]);
 });
 
 test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成状态", async t => {
@@ -112,12 +153,4 @@ test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成�
   try { await store.refresh(); } finally { globalThis.fetch = previousFetch; }
   assert.equal(store.state.submission, undefined); assert.equal(submissionBlocked(store.state), false);
   assert.deepEqual(updates, [store.thread]);
-});
-
-test("本地长消息只渲染预览且不截断实际提交正文", () => {
-  const state = ready(); const text = "🙂中文".repeat(10000);
-  state.submission = { requestId: "long", text, phase: "sending" };
-  const displayed = displayItems(state)[0].item as { text: string };
-  assert.ok(displayed.text.length < 1200); assert.equal(state.submission.text, text);
-  assert.equal(displayed.text.includes("�"), false);
 });

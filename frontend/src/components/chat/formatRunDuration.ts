@@ -15,7 +15,7 @@ export function formatRunDuration(ms: number): RunDurationPart[] {
     parts.push({ text: String(hours), numeric: true }, { text: "小时", numeric: false });
   }
   if (total >= 60) {
-    parts.push({ text: String(minutes), numeric: true }, { text: "分", numeric: false });
+    parts.push({ text: String(minutes), numeric: true }, { text: "分钟", numeric: false });
   }
   parts.push({ text: String(seconds), numeric: true }, { text: "秒", numeric: false });
   return parts;
@@ -23,5 +23,5 @@ export function formatRunDuration(ms: number): RunDurationPart[] {
 
 export function formatRunDurationLabel(ms: number | null | undefined): string {
   if (ms == null || !Number.isFinite(ms) || ms < 0) return "已完成";
-  return `已完成，用时 ${formatRunDuration(ms).map((part) => part.text).join("")}`;
+  return `已完成，用时 ${formatRunDuration(Math.max(1000, ms)).map((part) => part.text).join(" ")}`;
 }

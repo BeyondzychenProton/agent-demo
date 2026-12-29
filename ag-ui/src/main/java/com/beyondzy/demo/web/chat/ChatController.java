@@ -84,9 +84,17 @@ public class ChatController {
     @Operation(summary = "提交一轮对话")
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
-        return json(() -> sessions.submit(id, body.request_id(), body.message(), body.selected_skill(),
-                body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version(), body.attachment_ids()));
+        return json(() -> {
+            var submission = sessions.submitWithActivity(id, body.request_id(), body.message(), body.selected_skill(),
+                    body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version(), body.attachment_ids());
+            var task = submission.task();
+            return new TurnReceipt(task.commandId(), task.turnId(), task.runId(), task.status(), task.error(),
+                    submission.lastMessageTime());
+        });
     }
+
+    public record TurnReceipt(String commandId, String turnId, String runId, String status, String error,
+                              long lastMessageTime) {}
 
     @GetMapping("/chat/skills")
     @Operation(summary = "当前用户可选择的聊天技能")
@@ -192,13 +200,13 @@ public class ChatController {
         }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));
     }
 
-    /** 取消逻辑任务而非关闭页面；只支持等待阶段，重复取消返回已记录的结果。 */
+    /** 原始选项和用户补充内容一起答复当前业务选择。 */
     @PostMapping("/threads/{id}/interactions/{requestId}/choice")
     @Operation(summary = "提交业务选项答复")
     public Mono<ResponseEntity<String>> choice(@PathVariable String id, @PathVariable String requestId,
             @RequestBody com.beyondzy.demo.web.chat.req.ChoiceAnswerRequest body) {
         return AuthRequests.call(() -> {
-            var receipt = sessions.choose(id, requestId, body.option_id());
+            var receipt = sessions.choose(id, requestId, body.option_id(), body.other_text());
             return ResponseEntity.status(receipt.created() ? 202 : 200).body(JsonUtils.getJsonCodec().toJson(receipt));
         }).onErrorResume(IllegalStateException.class, error -> currentConflict(id, error));
     }

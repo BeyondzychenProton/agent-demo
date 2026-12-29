@@ -1,6 +1,7 @@
 package com.beyondzy.demo.service.mcp;
 
 import com.beyondzy.demo.enums.mcp.McpCallCode;
+import com.beyondzy.demo.enums.mcp.McpToolAccessPolicy;
 import com.beyondzy.demo.exception.mcp.McpCallException;
 import com.beyondzy.demo.mapper.mcp.McpServiceMapper;
 import com.beyondzy.demo.mcp.McpInvocationCheck;
@@ -43,6 +44,7 @@ public class McpInvocationGuard implements McpInvocationCheck {
         catch (RuntimeException error) {
             throw new McpCallException(McpCallCode.AUTHORIZATION_UNAVAILABLE,"暂时无法校验权限，本次未执行");
         }
-        if (!allowed) throw new McpCallException(McpCallCode.FORBIDDEN,"当前账号没有可使用此工具的Skill授权");
+        if (!allowed) throw new McpCallException(McpCallCode.FORBIDDEN,
+                McpToolAccessPolicy.resolve(provider, tool).denialMessage());
     }
 }

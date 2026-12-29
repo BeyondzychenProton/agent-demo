@@ -26,6 +26,7 @@ test("长正文必须完整读取全部分页后才激活HTML", async ({ page })
   await expect(page.getByRole("button", { name: "加载完整回答及可视化" })).toBeVisible(); expect(reads).toBe(0);
   await page.getByRole("button", { name: "加载完整回答及可视化" }).click(); await expect.poll(() => pages).toBe(2); expect(reads).toBe(0);
   release(); await expect(page.getByText("完整长文可视化")).toBeVisible(); expect(reads).toBe(1);
+  await expect(page.getByText("::html-artifact{", { exact: false })).toHaveCount(0);
 });
 test("同一AST混排Markdown/OpenUI/HTML，切到重写版本不读取产物", async ({ page }) => {
   let reads = 0;

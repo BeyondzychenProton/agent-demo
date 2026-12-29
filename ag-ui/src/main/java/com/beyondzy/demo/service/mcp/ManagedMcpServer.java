@@ -1,11 +1,12 @@
 package com.beyondzy.demo.service.mcp;
 
+import com.beyondzy.demo.enums.mcp.McpToolAccessPolicy;
 import com.beyondzy.demo.mcp.*;
 
 import java.util.List;
 import java.util.Map;
 
-/** 登记启动挂载目录，并在每次执行工具前校验当前用户的有效 Skill 授权。 */
+/** 登记启动挂载目录，并在每次执行工具前校验当前账号的访问资格。 */
 public final class ManagedMcpServer implements McpServer {
     private final McpServer delegate;
     private final McpManagementService management;
@@ -64,12 +65,18 @@ public final class ManagedMcpServer implements McpServer {
 
     @Override
     public McpCallResult callTool(String name, Map<String, Object> args, String userId) {
+        return callTool(name, args, userId, null);
+    }
+
+    @Override
+    public McpCallResult callTool(String name, Map<String, Object> args, String userId,
+            com.beyondzy.demo.config.skill.SkillTurn.Call call) {
         // 发现时的目录不是授权快照；执行时重新校验，撤销权限后立即阻断调用。
         try {
             if (!permissions.allowed(id(), name, userId))
                 return McpCallResult.failure(
                         com.beyondzy.demo.enums.mcp.McpCallCode.FORBIDDEN,
-                        "当前账号没有可使用此工具的Skill授权",
+                        McpToolAccessPolicy.resolve(id(), name).denialMessage(),
                         null);
         } catch (RuntimeException error) {
             // 校验失败时保持拒绝，避免数据库故障导致工具绕过权限。
@@ -78,6 +85,6 @@ public final class ManagedMcpServer implements McpServer {
                     "暂时无法校验权限，请稍后重试",
                     null);
         }
-        return delegate.callTool(name, args, userId);
+        return call == null ? delegate.callTool(name, args, userId) : delegate.callTool(name, args, userId, call);
     }
 }

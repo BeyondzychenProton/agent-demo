@@ -29,15 +29,17 @@ export async function submitMessage(threadId: string, message: string, options: 
       return store.outcome(command.requestId);
     }
     if (!response.ok) throw new Error("尚未确认任务接收结果，请使用同一请求重试");
-    const receipt = await response.json() as { commandId?: string; turnId?: string; status?: string; error?: string };
+    const receipt = await response.json() as { commandId?: string; turnId?: string; status?: string; error?: string; lastMessageTime?: number };
     if (receipt.commandId !== command.requestId || !receipt.turnId || !receipt.status)
       throw new Error("提交回执不完整，请核对原请求");
     if (["rejected", "failed", "cancelled"].includes(receipt.status)) {
       const reason = receipt.status === "rejected" ? "任务启动被拒绝" : "本次处理未完成";
       store.rejected(command.requestId, reason + (receipt.error ? "，" + receipt.error : "") +
         (command.attachmentIds ? "。请重新选择附件后发送" : ""));
-    } else if (["queued", "starting", "running", "finishing", "completed", "suspended", "waiting"].includes(receipt.status))
-      store.accepted(command.requestId, receipt.commandId, receipt.turnId);
+    } else if (["queued", "starting", "running", "finishing", "completed", "suspended", "waiting"].includes(receipt.status)) {
+      store.accepted(command.requestId, receipt.commandId, receipt.turnId, receipt.lastMessageTime);
+      try { sessionStorage.setItem("session-chat.active-thread", threadId); } catch { /* HTTP 回执已经确认，不因本地存储失败转为不确定。 */ }
+    }
     else throw new Error("任务状态待核对");
     if (store.current && store.active) {
       // 重试时旧流可能尚在重连，先取得本次回执对应的有效水位。

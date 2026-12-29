@@ -31,14 +31,15 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
 
     /** 已发布内容只保存不可变版本引用；未迁移的旧内容随输入保存，兼容重启恢复。 */
     public record Pin(String name, Long versionId, String hash, Map<String, Object> metadata,
-                      String content, Map<String, String> resources) {}
+                      String content, Map<String, String> resources, Long skillId) {}
 
     public static String freeze(Snapshot snapshot) {
         return SkillJson.write(snapshot.skills().stream().map(skill -> {
             Object version = skill.getMetadataValue("chat_bound_version");
             Long id = version == null ? null : Long.valueOf(version.toString());
             return new Pin(skill.getName(), id, fingerprint(skill), id == null ? skill.getMetadata() : null,
-                    id == null ? skill.getSkillContent() : null, id == null ? skill.getResources() : null);
+                    id == null ? skill.getSkillContent() : null, id == null ? skill.getResources() : null,
+                    snapshot.originalIds().get(skill.getName()));
         }).toList());
     }
     /** 内容变化时要求用户重新选择，避免目录和实际执行静默漂移。 */
@@ -50,8 +51,20 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
             return java.util.HexFormat.of().formatHex(digest.digest(identity.getBytes(StandardCharsets.UTF_8)));
         } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
-    public record Snapshot(List<AgentSkill> skills) {
-        public Snapshot { skills = List.copyOf(skills); }
+    /** originalIds 保留原轮次身份，skills 仅含此次执行仍获准读取的内容。 */
+    public record Snapshot(List<AgentSkill> skills, Map<String, Long> originalIds) {
+        public Snapshot {
+            skills = List.copyOf(skills);
+            originalIds = Map.copyOf(originalIds);
+        }
+
+        /** 文件模式只保留获准技能及其检索身份。 */
+        public Snapshot filter(java.util.function.Predicate<AgentSkill> approved) {
+            var allowed = skills.stream().filter(approved).toList();
+            var ids = new java.util.HashMap<>(originalIds);
+            ids.keySet().retainAll(allowed.stream().map(AgentSkill::getName).toList());
+            return new Snapshot(allowed, ids);
+        }
     }
 
     private final AgentSkillRepository legacy;
@@ -89,20 +102,40 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
         Set<String> allowed = Set.copyOf(visibility.namesFor(agentId, userId));
         List<SkillBean> selected = new ArrayList<>();
         List<Long> versionIds = new ArrayList<>();
+        Map<String, Long> identities = new LinkedHashMap<>();
+        if (pins != null) {
+            for (Pin pin : pins.values()) {
+                if (pin.skillId() != null && pin.skillId() > 0) identities.put(pin.name(), pin.skillId());
+                else if (pin.versionId() != null) versionIds.add(pin.versionId());
+                else throw new IllegalStateException("旧轮次无法确认技能身份，请重新发起请求");
+            }
+        }
         for (SkillBean binding : bindings.listBound(agentId)) {
             if (!allowed.contains(binding.getName()) || !SkillBean.STATUS_ENABLED.equals(binding.getStatus())) continue;
             if (pins != null) {
                 Pin pin = pins.get(binding.getName());
                 if (pin == null) continue;
+                if (pin.skillId() != null && !pin.skillId().equals(binding.getId())) continue;
                 binding.setVersionId(pin.versionId());
             }
+            if (pins == null) identities.put(binding.getName(), binding.getId());
             selected.add(binding);
             if (binding.getVersionId() != null) versionIds.add(binding.getVersionId());
         }
         Map<Long, SkillVersionBean> versionById = new HashMap<>();
         if (!versionIds.isEmpty()) {
-            for (SkillVersionBean version : versions.listByIds(versionIds)) {
+            for (SkillVersionBean version : versions.listByIds(versionIds.stream().distinct().toList())) {
                 versionById.putIfAbsent(version.getId(), version);
+            }
+        }
+        // 老格式只能由不可变版本反查平台 ID，禁止凭同名或相同正文继承身份。
+        if (pins != null) {
+            for (Pin pin : pins.values()) {
+                if (pin.skillId() != null) continue;
+                var version = versionById.get(pin.versionId());
+                if (version == null || !pin.name().equals(version.getSkillName()))
+                    throw new IllegalStateException("原技能版本无法核实，请重新发起请求");
+                identities.put(pin.name(), version.getSkillId());
             }
         }
         List<Long> contentIds = new ArrayList<>();
@@ -164,7 +197,8 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
                     throw new IllegalStateException("本轮技能内容与固定版本不一致，请重新发起请求");
             }
         }
-        return new Snapshot(result);
+        if (pins == null) identities.keySet().retainAll(result.stream().map(AgentSkill::getName).toList());
+        return new Snapshot(result, identities);
     }
 
     private static SkillVersionBean published(SkillBean binding, Map<Long, SkillVersionBean> versionById) {
@@ -178,7 +212,11 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
 
     @Override public List<AgentSkill> getAllSkills(RuntimeContext context) {
         Snapshot snapshot = context == null ? null : context.get(Snapshot.class);
-        return snapshot == null ? List.of() : snapshot.skills();
+        if (snapshot == null) return List.of();
+        var turn = context.get(SkillTurn.class);
+        if (turn == null) return snapshot.skills();
+        return snapshot.skills().stream().map(skill -> new AgentSkill(skill.getMetadata(),
+                turn.instructions(skill), skill.getResources(), skill.getSource())).toList();
     }
     @Override public AgentSkill getSkill(String name) { return null; }
     @Override public List<String> getAllSkillNames() { return List.of(); }

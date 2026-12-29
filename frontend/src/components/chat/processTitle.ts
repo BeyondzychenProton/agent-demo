@@ -10,6 +10,7 @@ const DONE: Record<ProcessActivity, string> = {
   readImage: "已读取图片",
   write: "已写入文件",
   search: "已搜索代码",
+  knowledge: "已检索知识库",
   edit: "修改了文件",
   commands: "执行了命令",
   code: "运行了代码",
@@ -22,12 +23,15 @@ const DONE: Record<ProcessActivity, string> = {
   context: "已注入上下文",
 };
 
+export const THINKING_TITLE = "正在思考";
+
 const RUNNING: Record<RunningProcessActivity | "thinking", string> = {
-  thinking: "正在分析请求",
+  thinking: THINKING_TITLE,
   read: "正在读取文件",
   readImage: "正在读取图片",
   write: "正在写入文件",
   search: "正在搜索代码",
+  knowledge: "正在检索知识库",
   edit: "正在编辑文件",
   commands: "正在运行命令",
   code: "正在运行代码",
@@ -44,6 +48,7 @@ const PREPARE: Record<RunningProcessActivity, string> = {
   readImage: "准备读取图片",
   write: "准备写入文件",
   search: "准备搜索代码",
+  knowledge: "准备检索知识库",
   edit: "准备编辑文件",
   commands: "准备运行命令",
   code: "准备运行代码",
@@ -83,6 +88,9 @@ export function processTitle(summary: ProcessActivitySummary): string {
  * Live ChatGroupSeat ProcessGroupHeader title: activity / prepare label + optional detail.
  */
 export function liveProcessTitle(summary: ProcessActivitySummary): string {
+  if (!summary.running && !summary.preparing) {
+    return !summary.runningDetail && summary.counts.length ? "正在整理回复" : THINKING_TITLE;
+  }
   const activity: RunningProcessActivity | "thinking" = summary.running ?? "thinking";
   const label = summary.preparing
     ? PREPARE[activity === "thinking" ? "tools" : activity]

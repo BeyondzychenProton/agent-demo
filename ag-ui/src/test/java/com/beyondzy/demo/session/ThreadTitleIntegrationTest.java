@@ -53,6 +53,12 @@ class ThreadTitleIntegrationTest {
                 sessions.submit("title-test", "first", "今天下午3点18会议室是否空闲？");
                 await(() -> "18会议室空闲查询".equals(sessions.savedTitle("title-test")));
                 assertEquals("18会议室空闲查询", sessions.thread("title-test").title());
+                var initial = sessions.threads(20, null).threads().getFirst();
+                assertEquals(SessionActivity.history(sessions.log("title-test")).last, initial.updatedAt());
+                var replay = sessions.submitWithActivity("title-test", "first", "今天下午3点18会议室是否空闲？",
+                        null, null, null, null, null);
+                assertEquals(initial.updatedAt(), replay.lastMessageTime());
+                assertEquals(initial.updatedAt(), sessions.threads(20, null).threads().getFirst().updatedAt());
                 var controller = new com.beyondzy.demo.web.readmodel.ReadModelController(sessions);
                 String view = controller.view("title-test", 50, null).contextWrite(ChatTestDatabase.security())
                         .block(Duration.ofSeconds(5));
@@ -75,6 +81,7 @@ class ThreadTitleIntegrationTest {
                 assertFalse(data.contains("18会议室今天下午3点空闲。"));
                 sessions.submit("title-test", "second", "再查询明天");
                 await(() -> sessions.task("title-test", "second").settled());
+                assertTrue(sessions.threads(20, null).threads().getFirst().updatedAt() > initial.updatedAt());
                 assertEquals(1, model.titles.get());
                 assertNull(db.agentSessions.title(2, com.beyondzy.demo.config.skill.SkillJdbc.SESSION_AGENT, "title-test"));
             }

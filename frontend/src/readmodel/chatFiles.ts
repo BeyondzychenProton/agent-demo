@@ -10,6 +10,7 @@ export interface Artifact {
 export function artifactRows(rows: TranscriptRow[], files: Artifact[]) {
   const last = new Map<string, number>();
   rows.forEach((row, index) => {
+    if (row.kind === "pending") return;
     const turn = row.kind === "item" ? row.entry.item.turnId : row.turnId;
     if (turn) last.set(turn, index);
   });

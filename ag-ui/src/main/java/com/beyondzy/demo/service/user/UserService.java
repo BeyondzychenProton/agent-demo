@@ -15,6 +15,9 @@ public interface UserService {
     /** 按主键查询；不存在时返回 null。 */
     UserBean findById(long id);
 
+    /** 当前账号的通讯录部门，未关联时为空。 */
+    String departmentName(UserBean user);
+
     /** 校验明文密码是否匹配用户哈希。 */
     boolean matchesPassword(UserBean user, String rawPassword);
 

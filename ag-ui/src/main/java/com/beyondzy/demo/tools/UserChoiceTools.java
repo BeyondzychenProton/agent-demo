@@ -14,7 +14,7 @@ public final class UserChoiceTools {
             externalTool = true, readOnly = true)
     public ToolResultBlock choose(
             @ToolParam(name = "question", description = "向用户说明需要作出的决定") String question,
-            @ToolParam(name = "options", description = "1到20个选项，每项包含唯一id和可读label，id不能以__开头") List<Map<String, String>> options) {
+            @ToolParam(name = "options", description = "1到20个选项，每项包含唯一id和可读label，id不能以__开头。若提供其他自填选项，使用id other，用户填写的内容在结果的otherText字段中") List<Map<String, String>> options) {
         throw new IllegalStateException("用户选择只能由页面答复");
     }
 }

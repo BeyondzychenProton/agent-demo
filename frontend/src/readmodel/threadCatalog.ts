@@ -18,10 +18,12 @@ export function useThreadCatalog(h5 = false) {
   const [pins, setPins] = useState(new Set<string>());
   const [pinError, setPinError] = useState("");
 
-  useEffect(() => onThreadAccepted((id, preview) => {
-    const time = new Date().toISOString();
+  useEffect(() => onThreadAccepted((id, preview, acceptedAt) => {
+    // 旧回执没有接收时间时保留原有的临时排序行为。
+    const time = new Date(acceptedAt && acceptedAt > 0 ? acceptedAt : Date.now()).toISOString();
     setChanges(current => {
       const previous = current.get(id);
+      if (previous?.activity && previous.activity.time >= time) return current;
       const activity = { time, preview: previous?.activity?.preview ?? preview };
       return new Map(current).set(id, { ...previous, activity });
     });

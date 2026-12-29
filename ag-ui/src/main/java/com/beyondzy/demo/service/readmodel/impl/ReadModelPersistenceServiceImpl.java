@@ -2,6 +2,7 @@ package com.beyondzy.demo.service.readmodel.impl;
 
 import com.beyondzy.demo.readmodel.ReadModelChangeRowBean;
 import com.beyondzy.demo.readmodel.ReadModelContentBlockBean;
+import com.beyondzy.demo.readmodel.ReadModelStore.ViewItem;
 import com.beyondzy.demo.domain.readmodel.ReadModelHeadBean;
 import com.beyondzy.demo.domain.readmodel.ReadModelItemPayloadBean;
 import com.beyondzy.demo.domain.readmodel.ReadModelStaleItemBean;
@@ -119,6 +120,18 @@ public class ReadModelPersistenceServiceImpl implements ReadModelPersistenceServ
         return currentRevision
                 ? mapper.findPageCurrent(thread, revision, before, limit)
                 : mapper.findPageAtRevision(thread, revision, before, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> findNewer(String thread, long after, int limit) {
+        return mapper.findNewer(thread, after, limit);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReadModelContentBlockBean> findMessageBlocks(String thread, List<ViewItem> items) {
+        return mapper.findMessageBlocks(thread, items);
     }
 
     @Override

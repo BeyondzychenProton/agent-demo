@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { liveProcessTitle } from "../src/components/chat/processTitle.ts";
 import type { ProcessActivitySummary } from "../src/components/chat/processActivity.ts";
 
-test("defaults to analyzing-request when nothing is running", () => {
+test("没有具体工具活动时显示思考提示", () => {
   const summary: ProcessActivitySummary = { counts: [], running: undefined, runningDetail: "" };
-  assert.equal(liveProcessTitle(summary), "正在分析请求");
+  assert.equal(liveProcessTitle(summary), "正在思考");
+  assert.equal(liveProcessTitle({ ...summary, runningDetail: "第一段思考文本" }), "正在思考");
 });
 
 test("uses running activity label", () => {

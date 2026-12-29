@@ -1,5 +1,6 @@
 import type { ActionEvent } from "@openuidev/react-lang";
 import { submissionSpec, type SubmissionSpec } from "./submissionReceipt";
+import { choiceAnswer, choiceComponent } from "./choiceDraft";
 
 /** Check pure JSON and size before serialization; never traverse prototypes or cyclic data. */
 export function boundedJson(value: unknown): void {
@@ -44,8 +45,10 @@ export function actionMessage(event: ActionEvent): string {
   if (event.params?.context !== undefined) submitted.context = event.params.context;
   const form = event.formName ? event.formState?.[event.formName] : undefined;
   if (form && typeof form === "object" && !Array.isArray(form)) {
-    submitted.form = checkedJson(Object.fromEntries(Object.entries(form).map(([key, field]) => [key,
-      field && typeof field === "object" && "componentType" in field && "value" in field ? field.value : field])), true);
+    submitted.form = checkedJson(Object.fromEntries(Object.entries(form).map(([key, field]) => {
+      if (!field || typeof field !== "object" || !("componentType" in field && "value" in field)) return [key, field];
+      return [key, field.componentType === choiceComponent ? choiceAnswer(field.value) : field.value];
+    })), true);
   }
   boundedJson(submitted);
   const text = Object.keys(submitted).length ? `${message}\n\n${JSON.stringify(submitted, null, 2)}` : message;

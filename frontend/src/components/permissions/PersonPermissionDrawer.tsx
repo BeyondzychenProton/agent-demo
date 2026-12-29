@@ -41,7 +41,7 @@ export function PersonPermissionDrawer({ initial, currentUserId, skills, deptNam
         </button>
         <button
           className="cap-primary"
-          disabled={busy || !person.reason.trim()}
+          disabled={busy}
           onClick={() =>
             void perform(
               () =>
@@ -180,7 +180,7 @@ export function PersonPermissionDrawer({ initial, currentUserId, skills, deptNam
       可用性，业务数据仍按原有范围校验。
     </p>
     <label className="permission-reason">
-      变更原因 <em>*</em>
+      变更原因（选填）
       <textarea
         aria-label="变更原因"
         maxLength={500}

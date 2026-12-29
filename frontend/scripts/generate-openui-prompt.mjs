@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { meetingPrompt } from "../src/components/openui/catalog.ts";
-import { sharedPrompt, governedPrompt, governedPromptR2, governedPromptR3, governedPromptR4, governedPromptR5 } from "../src/components/openui/sharedCatalog.ts";
+import { sharedPrompt, governedPrompt, governedPromptR2, governedPromptR3, governedPromptR4, governedPromptR5, governedPromptR6 } from "../src/components/openui/sharedCatalog.ts";
 import { openUiBootstrap } from "../src/components/openui/triggerPolicy.ts";
 import { build } from "esbuild";
 import postcss from "postcss";
@@ -17,21 +17,17 @@ root.walkRules(rule => {
   rule.selectors = rule.selectors.flatMap(selector => [":root", "body", "html"].includes(selector)
     ? [scope] : [`${scope} ${selector}`, `${scope}:is(${selector})`]);
 });
-const catalog = governedPrompt().replace(/\r\n/g, "\n").trimEnd() + "\n";
-const catalogR2 = governedPromptR2().replace(/\r\n/g, "\n").trimEnd() + "\n";
-const catalogR3 = governedPromptR3().replace(/\r\n/g, "\n").trimEnd() + "\n";
-const catalogR4 = governedPromptR4().replace(/\r\n/g, "\n").trimEnd() + "\n";
-const catalogR5 = governedPromptR5().replace(/\r\n/g, "\n").trimEnd() + "\n";
+const revisions = { r6: governedPromptR6, r5: governedPromptR5, r4: governedPromptR4, r3: governedPromptR3, r2: governedPromptR2, r1: governedPrompt };
 const bootstrap = openUiBootstrap();
 const sha = value => createHash("sha256").update(value, "utf8").digest("hex");
+const catalogs = Object.entries(revisions).map(([catalogRevision, generate]) => {
+  const body = generate().replace(/\r\n/g, "\n").trimEnd() + "\n";
+  return { uiVersion: "chat-ui-v1", catalogRevision, sha256: sha(body), resource: `/openui/catalogs/chat-ui-v1/${catalogRevision}.txt`, body };
+});
 const assets = [
-  ["../../ag-ui/src/main/resources/openui/catalogs/chat-ui-v1/r1.txt", catalog],
-  ["../../ag-ui/src/main/resources/openui/catalogs/chat-ui-v1/r2.txt", catalogR2],
-  ["../../ag-ui/src/main/resources/openui/catalogs/chat-ui-v1/r3.txt", catalogR3],
-  ["../../ag-ui/src/main/resources/openui/catalogs/chat-ui-v1/r4.txt", catalogR4],
-  ["../../ag-ui/src/main/resources/openui/catalogs/chat-ui-v1/r5.txt", catalogR5],
+  ...catalogs.map(({ resource, body }) => [`../../ag-ui/src/main/resources${resource}`, body]),
   ["../../ag-ui/src/main/resources/openui/chat-ui-bootstrap-v1.txt", bootstrap],
-  ["../../ag-ui/src/main/resources/openui/catalog-manifest.json", JSON.stringify({ format: 1, catalogs: [{ uiVersion: "chat-ui-v1", catalogRevision: "r5", sha256: sha(catalogR5), resource: "/openui/catalogs/chat-ui-v1/r5.txt" }, { uiVersion: "chat-ui-v1", catalogRevision: "r4", sha256: sha(catalogR4), resource: "/openui/catalogs/chat-ui-v1/r4.txt" }, { uiVersion: "chat-ui-v1", catalogRevision: "r3", sha256: sha(catalogR3), resource: "/openui/catalogs/chat-ui-v1/r3.txt" }, { uiVersion: "chat-ui-v1", catalogRevision: "r2", sha256: sha(catalogR2), resource: "/openui/catalogs/chat-ui-v1/r2.txt" }, { uiVersion: "chat-ui-v1", catalogRevision: "r1", sha256: sha(catalog), resource: "/openui/catalogs/chat-ui-v1/r1.txt" }], bootstrapSha256: sha(bootstrap), dependencies: { "react-lang": "1.0.0", "lang-core": "1.0.0", "react-ui": "0.18.0", "react-headless": "0.18.0" } }, null, 2) + "\n"],
+  ["../../ag-ui/src/main/resources/openui/catalog-manifest.json", JSON.stringify({ format: 1, catalogs: catalogs.map(({ body, ...entry }) => entry), bootstrapSha256: sha(bootstrap), dependencies: { "react-lang": "1.0.0", "lang-core": "1.0.0", "react-ui": "0.18.0", "react-headless": "0.18.0" } }, null, 2) + "\n"],
   ["../../ag-ui/src/main/resources/openui/meeting-v1.txt", meetingPrompt() + "\n"],
   ["../../ag-ui/src/main/resources/openui/chat-ui-v1.txt", sharedPrompt() + "\n"],
   ["../src/components/openui/official.css", "/* Generated from @openuidev/react-ui@0.18.0 (MIT); scoped to the chat UI. */\n" + root.toString().trimEnd() + "\n"],
