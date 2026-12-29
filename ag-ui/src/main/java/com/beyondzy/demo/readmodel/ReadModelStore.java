@@ -182,28 +182,31 @@ public final class ReadModelStore implements AutoCloseable {
         return new PreviewResult(new ViewItem(id, order, version, fields, details), List.copyOf(blocks));
     }
 
-    public synchronized Page page(String thread, int requested, String before) {
+    public Page page(String thread, int requested, String before) {
+        return page(thread, requested, before, null, null);
+    }
+
+    /** 普通历史翻页沿用固定快照。已回收的窗口按当前可见边界重读，避免复用过期的旧页位置。 */
+    public synchronized Page page(String thread, int requested, String before, Long beforeOrder, Long afterOrder) {
+        boolean newer = afterOrder != null;
+        if ((beforeOrder != null && newer) || (before != null && (beforeOrder != null || newer))
+                || (beforeOrder != null && beforeOrder <= 0) || (newer && afterOrder <= 0))
+            throw new IllegalArgumentException("只能指定一个有效的历史边界");
         State state = state(thread);
         if (state == null) throw new IllegalStateException("展示投影尚未建立");
         int limit = Math.max(1, Math.min(requested, 50));
         Cursor cursor = before == null || before.isBlank() ? new Cursor(thread, state.generation(), state.revision(),
-                Long.MAX_VALUE, System.currentTimeMillis() + SNAPSHOT_TTL) : parse(before, thread, state);
+                beforeOrder == null ? Long.MAX_VALUE : beforeOrder, System.currentTimeMillis() + SNAPSHOT_TTL) : parse(before, thread, state);
         if (cursor.before() <= 0) throw new IllegalArgumentException("事件游标不能作为历史页游标");
-        List<ViewItem> items = new ArrayList<>();
-        int bytes = 2048;
-        boolean more = false;
-        boolean currentRevision = cursor.revision() == state.revision();
-        List<String> payloads = persistence.findPagePayloads(
-                thread, cursor.revision(), cursor.before(), limit + 1, currentRevision);
-        for (String payload : payloads) {
-            int nextSize = payload.getBytes(StandardCharsets.UTF_8).length;
-            // 给状态回执及待答摘要预留预算，完整HTTP响应继续保持有界。
-            if (items.size() == limit || bytes + nextSize > 192 * 1024) { more = true; break; }
-            items.add(safe(decode(payload, ViewItem.class))); bytes += nextSize;
-        }
-        String next = more ? token(new Cursor(thread, cursor.generation(), cursor.revision(),
-                items.get(items.size() - 1).orderKey(), cursor.expires())) : null;
-        Collections.reverse(items);
+        List<String> payloads = newer ? persistence.findNewer(thread, afterOrder, limit + 1)
+                : persistence.findPagePayloads(thread, cursor.revision(), cursor.before(), limit + 1,
+                        cursor.revision() == state.revision());
+        List<ViewItem> items = displayWindow(thread, payloads, limit);
+        boolean more = items.size() < payloads.size();
+        // 正向续读使用最后一项的 orderKey，不将它当作向前翻页的快照游标。
+        String next = more && !newer ? token(new Cursor(thread, cursor.generation(), cursor.revision(),
+                items.getLast().orderKey(), cursor.expires())) : null;
+        if (!newer) Collections.reverse(items);
         return new Page(List.copyOf(items), token(cursor), next, more,
                 eventCursor(thread, state.generation(), cursor.revision()),
                 Map.of("execSeq", state.execSeq(), "inboxSeq", state.inboxSeq()), state.updatedAt());
@@ -217,13 +220,69 @@ public final class ReadModelStore implements AutoCloseable {
         long minimum = persistence.findMinChangeRevision(thread);
         if (cursor.revision() < state.revision() && (minimum == 0 || cursor.revision() < minimum - 1))
             throw new Gone("补读记录已过期，请重新加载");
+        var rows = persistence.findChangesAfter(thread, cursor.revision(), 50);
         List<Change> result = new ArrayList<>();
-        for (ReadModelChangeRowBean row : persistence.findChangesAfter(thread, cursor.revision(), 50)) {
-            long revision = row.getRevision();
-            result.add(new Change(eventCursor(thread, state.generation(), revision), revision,
-                    safe(decode(row.getPayload(), ViewItem.class))));
+        for (var item : displayWindow(thread, rows.stream().map(ReadModelChangeRowBean::getPayload).toList(), 50)) {
+            long revision = rows.get(result.size()).getRevision();
+            result.add(new Change(eventCursor(thread, state.generation(), revision), revision, item));
         }
         return result;
+    }
+
+    // 给状态、游标和待答摘要保留空间。4 KiB 仅决定分块存储，展示按整页实际大小取连续前缀。
+    private static final int WINDOW_BYTES = 192 * 1024 - 2048;
+
+    private List<ViewItem> displayWindow(String thread, List<String> payloads, int limit) {
+        var candidates = new ArrayList<ViewItem>();
+        var messages = new ArrayList<ViewItem>();
+        int requestedBytes = 0;
+        for (String payload : payloads) {
+            if (candidates.size() == limit) break;
+            var item = safe(decode(payload, ViewItem.class));
+            var text = item.details().get("text");
+            if (text != null && text.bytes() <= WINDOW_BYTES && "message".equals(item.item().get("kind"))
+                    && ("assistant".equals(item.item().get("role")) || "user".equals(item.item().get("role")))) {
+                if (requestedBytes + text.bytes() > WINDOW_BYTES) break;
+                requestedBytes += text.bytes();
+                messages.add(item);
+            }
+            candidates.add(item);
+        }
+        // revision 在会话内唯一。一次补齐同批消息，也适用于升级前已落库的分块。
+        var bodies = new LinkedHashMap<Long, StringBuilder>();
+        if (!messages.isEmpty()) {
+            for (var block : persistence.findMessageBlocks(thread, messages))
+                bodies.computeIfAbsent(block.getRevision(), ignored -> new StringBuilder()).append(block.getBody());
+        }
+        var result = new ArrayList<ViewItem>();
+        int remaining = WINDOW_BYTES;
+        for (var item : candidates) {
+            var body = bodies.get(item.contentVersion());
+            var displayed = body == null ? item : completeMessage(item, body.toString());
+            int size = json(displayed).getBytes(StandardCharsets.UTF_8).length;
+            // 单条序列化后超出整页时仍可通过内容块读取，确保游标总能前进。
+            if (size > WINDOW_BYTES) {
+                displayed = item;
+                size = json(item).getBytes(StandardCharsets.UTF_8).length;
+            }
+            if (size > remaining && !result.isEmpty()) break;
+            result.add(displayed);
+            remaining -= size;
+        }
+        return result;
+    }
+
+    private static ViewItem completeMessage(ViewItem item, String body) {
+        if (body.getBytes(StandardCharsets.UTF_8).length != item.details().get("text").bytes()) return item;
+        // 长交互回答沿用显式加载，不能因普通聊天优化悄悄激活表单、结果读取或 HTML 产物。
+        if ("assistant".equals(item.item().get("role"))
+                && (body.contains("::html-artifact{") || body.contains("```openui-lang") || body.contains("~~~openui-lang")))
+            return item;
+        var fields = new LinkedHashMap<>(item.item());
+        fields.put("text", body);
+        var details = new LinkedHashMap<>(item.details());
+        details.remove("text");
+        return new ViewItem(item.itemId(), item.orderKey(), item.contentVersion(), fields, details);
     }
 
     private static ViewItem safe(ViewItem item) {

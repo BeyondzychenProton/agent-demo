@@ -90,6 +90,14 @@ public final class ReadModelTestServer {
                 return Flux.just(ChatResponse.builder().id("meeting-query").content(List.of(ToolUseBlock.builder().id("openui-rooms").name("room_search")
                         .input(args).content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(args)).build())).finishReason("tool_calls").build());
             }
+            if (text.contains("长文排版验证")) {
+                return Flux.just(
+                        ChatResponse.builder().id("long-markdown").content(List.of(TextBlock.builder()
+                                .text("## 完整回答\n\n| 项目 | 说明 |\n|---|---|\n| 一 | **保留格式** |\n\n" + "正文段落。".repeat(350)).build())).build(),
+                        ChatResponse.builder().id("long-markdown").content(List.of(TextBlock.builder()
+                                .text("\n\n长文结束标识").build())).finishReason("stop").build())
+                        .delayElements(Duration.ofMillis(1400));
+            }
             if (text.contains("过程说明验证")) {
                 boolean checked = messages.stream().flatMap(message -> message.getContentBlocks(ToolResultBlock.class).stream())
                         .anyMatch(result -> "check-time".equals(result.getId()));

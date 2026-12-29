@@ -39,14 +39,20 @@ public final class ReadModelController {
         return AuthRequests.call(() -> ReadModelStore.json(sessions.threads(limit, cursor)));
     }
 
+    public Mono<String> view(String id, int limit, String before) {
+        return view(id, limit, before, null, null);
+    }
+
     @GetMapping("/{id}/view")
     @Operation(summary = "查询有界会话展示")
     public Mono<String> view(@PathVariable String id, @RequestParam(defaultValue = "50") int limit,
-                             @RequestParam(required = false) String before) {
+                             @RequestParam(required = false) String before,
+                             @RequestParam(required = false) Long beforeOrder,
+                             @RequestParam(required = false) Long afterOrder) {
         return AuthRequests.call(() -> {
             sessions.assertAccessible(id);
             projection.watch(id);
-            var page = projection.store().page(id, limit, before);
+            var page = projection.store().page(id, limit, before, beforeOrder, afterOrder);
             var result = new LinkedHashMap<String, Object>();
             result.put("page", page); result.put("status", projection.status(id));
             result.put("pending", projection.store().pending(id).stream().map(item -> {

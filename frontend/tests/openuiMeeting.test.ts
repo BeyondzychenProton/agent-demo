@@ -44,7 +44,7 @@ test("草稿追加保留，正文替换和账号切换不复用旧输入", () =>
 
 test("输入框与 UI 共用同步锁，丢失回执后重试复用请求号、正文和能力版本", async () => {
   const store = getThreadStore("openui-submit-unit");
-  store.state = { items: [], loading: false, fetching: false, trimmed: false, hasMore: false,
+  store.state = { items: [], loading: false, fetching: false, hasMore: false,
     status: { syncState: "ready", activeRun: null, execSeq: 0, inboxSeq: 0, revision: 0, pendingCount: 0 } };
   const prior = globalThis.fetch, sent: Record<string, unknown>[] = [];
   globalThis.fetch = async (_input, init) => { sent.push(JSON.parse(String(init?.body))); throw new Error("模拟回执丢失"); };

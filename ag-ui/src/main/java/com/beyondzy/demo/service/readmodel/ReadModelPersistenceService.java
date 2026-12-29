@@ -3,6 +3,7 @@ package com.beyondzy.demo.service.readmodel;
 import com.beyondzy.demo.readmodel.CommitBatch;
 import com.beyondzy.demo.readmodel.ReadModelChangeRowBean;
 import com.beyondzy.demo.readmodel.ReadModelContentBlockBean;
+import com.beyondzy.demo.readmodel.ReadModelStore.ViewItem;
 import com.beyondzy.demo.domain.readmodel.ReadModelHeadBean;
 import java.util.List;
 
@@ -47,6 +48,9 @@ public interface ReadModelPersistenceService {
      * currentRevision 为 true 时只读当前打开版本；否则按历史水位可见性读取。
      */
     List<String> findPagePayloads(String thread, long revision, long before, int limit, boolean currentRevision);
+
+    List<String> findNewer(String thread, long after, int limit);
+    List<ReadModelContentBlockBean> findMessageBlocks(String thread, List<ViewItem> items);
 
     /** 读取变更表最小 revision；无记录时返回 0。 */
     long findMinChangeRevision(String thread);

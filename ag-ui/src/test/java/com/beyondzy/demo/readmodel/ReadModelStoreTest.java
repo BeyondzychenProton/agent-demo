@@ -36,6 +36,46 @@ class ReadModelStoreTest {
             assertEquals("修改后", changes.get(0).item().item().get("text"));
             var last = store.page("thread", 3, second.nextCursor());
             assertFalse(last.hasMore()); assertEquals("m1", last.items().get(0).itemId());
+            var down = store.page("thread", 3, null, null, 3L);
+            assertEquals(List.of("m4", "m5", "m6"), down.items().stream().map(ReadModelStore.ViewItem::itemId).toList());
+            assertEquals("修改后", down.items().getFirst().item().get("text"));
+            assertTrue(down.hasMore());
+            assertFalse(store.page("thread", 3, null, null, 6L).hasMore());
+            assertEquals("m3", store.page("thread", 3, null, 4L, null).items().getLast().itemId());
+            assertThrows(IllegalArgumentException.class, () -> store.page("thread", 3, null, 4L, 6L));
+        }
+    }
+
+    @Test void 普通长消息的历史和增量返回同一版本完整正文() {
+        try (var store = new ReadModelStore(database.readModels)) {
+            put(store, "start", 1, "开始");
+            var cursor = store.page("thread", 50, null).eventCursor();
+            String prefix = "## 回答\n\n| 项 | 值 |\n|---|---|\n| A | **内容** |\n";
+            String text = prefix + "x".repeat(4105 - prefix.getBytes(StandardCharsets.UTF_8).length);
+            put(store, "m", 2, text);
+            put(store, "m", 2, text + "中文🙂".repeat(5000));
+            var changes = store.changes("thread", cursor);
+            assertEquals(2, changes.size());
+            assertEquals(text, changes.getFirst().item().item().get("text"));
+            var latest = store.page("thread", 50, null).items().getLast();
+            assertEquals(changes.getLast().item(), latest);
+            assertEquals(text + "中文🙂".repeat(5000), latest.item().get("text"));
+            assertFalse(latest.details().containsKey("text"));
+        }
+    }
+
+    @Test void 整页预算不足时减少条数并可继续读取完整消息() {
+        try (var store = new ReadModelStore(database.readModels)) {
+            String text = "段落\n".repeat(14500);
+            for (int i = 1; i <= 3; i++) put(store, "m" + i, i, text + i);
+            String before = null;
+            for (int i = 3; i > 0; i--) {
+                var page = store.page("thread", 50, before);
+                assertEquals(1, page.items().size());
+                assertEquals(text + i, page.items().getFirst().item().get("text"));
+                assertEquals(i > 1, page.hasMore());
+                before = page.nextCursor();
+            }
         }
     }
 
