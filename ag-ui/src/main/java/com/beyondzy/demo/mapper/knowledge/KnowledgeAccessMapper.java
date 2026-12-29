@@ -15,10 +15,10 @@ public interface KnowledgeAccessMapper {
     /** 满天星使用来源账号状态判断有效性。employment_status 是可空展示字段。 */
     @Select("""
             <script>
-            SELECT u.id AS user_id, u.is_admin AS role, d.department_id
+            SELECT u.id AS user_id, u.is_admin AS role, COALESCE(d.department_id, 0) AS department_id
             FROM app_user u JOIN app_directory_user d ON d.source_id=u.mantianxing_user_id
-            WHERE u.is_deleted=0 AND u.local_disabled='0' AND u.must_change_password=0
-              AND u.is_admin IN (0,1) AND d.is_deleted=0 AND d.status='0' AND d.department_id IS NOT NULL
+            WHERE u.is_deleted=0 AND u.local_disabled='0'
+              AND u.is_admin IN (0,1) AND d.is_deleted=0 AND d.status='0'
             <if test="userId != null">AND u.id=#{userId}</if>
             </script>
             """)

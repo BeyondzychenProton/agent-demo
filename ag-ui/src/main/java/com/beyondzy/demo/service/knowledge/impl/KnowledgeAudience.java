@@ -62,22 +62,26 @@ final class KnowledgeAudience {
         return all || !users.isEmpty() || !roles.isEmpty() || !direct.isEmpty() || !subtrees.isEmpty();
     }
 
-    /** 缺失上级、停用节点或环都无法证明没有命中排除部门，整条路径拒绝。 */
-    static Set<Long> ancestry(long departmentId, Map<Long, Department> departments) {
+    record DepartmentPath(Set<Long> ids, boolean complete) {}
+
+    /** 保留可核实的部门，只有排除部门需要确认完整的上级路径。 */
+    static DepartmentPath ancestry(long departmentId, Map<Long, Department> departments) {
         Set<Long> path = new HashSet<>();
         Long current = departmentId;
         while (current != null && current != 0) {
             Department department = departments.get(current);
-            if (department == null || !path.add(current)) return Set.of();
+            if (department == null || !path.add(current)) return new DepartmentPath(path, false);
             current = department.parentId();
         }
-        return path;
+        return new DepartmentPath(path, !path.isEmpty());
     }
 
-    boolean allows(Employee employee, Set<Long> path) {
-        if (path.isEmpty() || excludedUsers.contains(employee.userId())
-                || !Collections.disjoint(path, excludedSubtrees)) return false;
+    boolean allows(Employee employee, DepartmentPath path) {
+        if (excludedUsers.contains(employee.userId())) return false;
+        if (!excludedSubtrees.isEmpty() && (!path.complete()
+                || !Collections.disjoint(path.ids(), excludedSubtrees))) return false;
         return all || users.contains(employee.userId()) || roles.contains(employee.role())
-                || direct.contains(employee.departmentId()) || !Collections.disjoint(path, subtrees);
+                || (path.ids().contains(employee.departmentId()) && direct.contains(employee.departmentId()))
+                || !Collections.disjoint(path.ids(), subtrees);
     }
 }

@@ -233,14 +233,14 @@ class KnowledgeMySqlIntegrationTest {
                 """, id, id, id, id, id, id);
         var draft = rules.byBases(List.of(id));
         var preview = service.preview(draft);
-        assertEquals(List.of(new KnowledgeAccessService.DepartmentCount(20, "市场", 1)), preview.departments());
+        assertEquals(List.of(new KnowledgeAccessService.DepartmentCount(20, "市场", 2)), preview.departments());
         var readers = new ArrayList<Long>();
         for (long user = 1; user <= 10; user++) if (service.canRead(user, id)) readers.add(user);
-        assertEquals(List.of(1L), readers);
+        assertEquals(List.of(1L, 6L), readers); // 账号 6 仍需首次改密，不影响知识库授权。
         assertEquals(readers.size(), preview.total());
         jdbc.update("UPDATE app_directory_user SET department_id=30 WHERE source_id=101");
         assertFalse(service.canRead(1, id));
-        assertEquals(0, service.preview(draft).total());
+        assertEquals(1, service.preview(draft).total());
         jdbc.update("UPDATE app_directory_user SET department_id=20 WHERE source_id=101");
         assertTrue(service.canRead(1, id));
         jdbc.update("UPDATE app_user SET is_admin=0 WHERE id=4");

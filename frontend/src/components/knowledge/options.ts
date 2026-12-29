@@ -11,7 +11,7 @@ export function choicesFor(snapshot: PermissionSnapshot | null) {
     const u = members.get(a.sourceId);
     const dept = departments.get(u?.departmentId ?? "");
     return { id: a.userId, name: u?.name || a.userId, hint: [dept?.name, u?.account].filter(Boolean).join(" · "),
-      disabled: a.status !== "0" || u?.status !== "0" || dept?.status !== "0" };
+      disabled: a.status !== "0" || u?.status !== "0" };
   });
   const skills: Option[] = (snapshot?.skills ?? []).map(s => ({
     id: s.id, name: s.label || s.name, hint: s.name, disabled: s.status !== "0",

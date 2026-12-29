@@ -56,15 +56,16 @@ public class KnowledgeAccessServiceImpl implements KnowledgeAccessService {
         var audience = new KnowledgeAudience(draft);
         return read.execute(tx -> {
             var departments = departments();
-            var paths = new HashMap<Long, Set<Long>>();
+            var paths = new HashMap<Long, KnowledgeAudience.DepartmentPath>();
             var counts = new TreeMap<Long, Integer>();
             for (var employee : access.employees(null)) {
                 long id = employee.departmentId();
                 var path = paths.computeIfAbsent(id, key -> KnowledgeAudience.ancestry(key, departments));
-                if (audience.allows(employee, path)) counts.merge(id, 1, Integer::sum);
+                if (audience.allows(employee, path)) counts.merge(departments.containsKey(id) ? id : 0L, 1, Integer::sum);
             }
             var distribution = counts.entrySet().stream().map(entry -> new DepartmentCount(
-                    entry.getKey(), departments.get(entry.getKey()).name(), entry.getValue())).toList();
+                    entry.getKey(), entry.getKey() == 0 ? "未关联部门" : departments.get(entry.getKey()).name(),
+                    entry.getValue())).toList();
             return new Preview(audience.hasAllow(), counts.values().stream().mapToInt(Integer::intValue).sum(),
                     distribution);
         });
@@ -119,7 +120,6 @@ public class KnowledgeAccessServiceImpl implements KnowledgeAccessService {
         if (employees.isEmpty()) return List.of();
         var employee = employees.getFirst();
         var path = KnowledgeAudience.ancestry(employee.departmentId(), departments());
-        if (path.isEmpty()) return List.of();
 
         // 先读全量绑定，再过滤停用、未授权和无效来源。仅原始绑定为空时允许普通范围。
         Set<Long> bound = skillId == null ? Set.of() : boundBases(userId, skillId);

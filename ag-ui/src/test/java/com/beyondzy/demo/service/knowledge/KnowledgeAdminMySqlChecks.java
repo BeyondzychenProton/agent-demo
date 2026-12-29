@@ -105,7 +105,7 @@ final class KnowledgeAdminMySqlChecks {
         var grant = new Draft(1L, new Allow(false, List.of("20"), true, List.of("1"), List.of()),
                 new Exclude(List.of(), List.of("3")), SKILL, null);
         var preview = service.preview(101, id, grant);
-        assertEquals(2, preview.total());
+        assertEquals(3, preview.total());
         assertTrue(preview.invalidTargets().isEmpty());
         assertEquals(1, service.detail(101, id).item().revision());
         var configured = service.configure(101, id, grant).item();

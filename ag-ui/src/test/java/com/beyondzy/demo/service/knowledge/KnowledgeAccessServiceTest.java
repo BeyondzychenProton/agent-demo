@@ -118,12 +118,30 @@ class KnowledgeAccessServiceTest {
     }
 
     @Test
+    void missingDepartmentsDoNotBlockIndependentGrants() {
+        when(access.employees(null)).thenReturn(List.of(employee, new Employee(12, 1, 0)));
+        when(access.departments()).thenReturn(List.of(new Department(2, 99L, "市场")));
+        assertEquals(List.of("policy"), ids(service.accessible(11)));
+        assertEquals(2, service.preview(List.of(rule(1, "ALLOW", "ALL", "", false))).total());
+        when(access.departments()).thenReturn(List.of());
+        assertEquals(new Preview(true, 1, List.of(new DepartmentCount(0, "未关联部门", 1))),
+                service.preview(List.of(rule(1, "ALLOW", "USER", "11", false))));
+        assertEquals(List.of("policy"), ids(service.accessible(11)));
+        assertEquals(1, service.preview(List.of(rule(1, "ALLOW", "ROLE", "1", false))).total());
+        assertEquals(0, service.preview(List.of(rule(1, "ALLOW", "ALL", "", false),
+                rule(1, "EXCLUDE", "USER", "11", false), rule(1, "EXCLUDE", "USER", "12", false))).total());
+    }
+
+    @Test
     void incompleteOrCyclicAncestryCannotBypassExclusion() {
+        when(rules.byBases(anyList())).thenReturn(List.of(rule(1, "ALLOW", "ALL", "", false),
+                rule(1, "EXCLUDE", "DEPARTMENT", "3", true)));
         when(access.departments()).thenReturn(List.of(new Department(2, 1L, "市场")));
         assertTrue(service.accessible(11).isEmpty());
         when(access.departments()).thenReturn(List.of(new Department(2, 2L, "市场")));
         assertTrue(service.accessible(11).isEmpty());
-        verifyNoInteractions(catalog);
+        // 读取本地来源标识以加载授权规则，但不能向 RAGFlow 查询被排除的库。
+        verify(catalog, never()).lookup(anySet());
     }
 
     @Test
