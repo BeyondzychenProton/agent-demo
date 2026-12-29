@@ -1,12 +1,11 @@
 import { ChevronDown } from "lucide-react";
 
-import { formatRunDuration } from "@/components/chat/formatRunDuration";
+import { formatRunDurationLabel } from "@/components/chat/formatRunDuration";
 import { cn } from "@/lib/utils";
 
 /** Port of deepseek-harness `TurnProcessNodeView` completion chrome. */
 export function TurnProcessHeader({
   open,
-  hasReasoning = false,
   durationMs,
   failed = false,
   stopped = false,
@@ -14,24 +13,13 @@ export function TurnProcessHeader({
   onToggle,
 }: {
   open: boolean;
-  hasReasoning?: boolean;
   durationMs?: number;
   failed?: boolean;
   stopped?: boolean;
   canCollapse: boolean;
   onToggle: () => void;
 }) {
-  const duration =
-    durationMs == null || stopped || failed
-      ? undefined
-      : formatRunDuration(Math.max(1000, durationMs));
-  const label = stopped
-    ? "已停止"
-    : failed
-      ? "处理失败"
-      : duration === undefined
-        ? hasReasoning ? "思考过程" : "已完成"
-        : hasReasoning ? "思考与工具过程，用时 " : "已完成，用时 ";
+  const label = stopped ? "已停止" : failed ? "处理失败" : formatRunDurationLabel(durationMs);
   const announcement = stopped ? "已停止" : failed ? "处理失败" : "已完成";
 
   return (
@@ -54,16 +42,8 @@ export function TurnProcessHeader({
           if (canCollapse) onToggle();
         }}
       >
-        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap leading-6">
+        <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap leading-6 tabular-nums">
           {label}
-          {duration?.map((part, index) => (
-            <span
-              key={index}
-              className={part.numeric ? "font-mono tabular-nums" : undefined}
-            >
-              {part.text}
-            </span>
-          ))}
         </span>
         {canCollapse ? (
           <ChevronDown

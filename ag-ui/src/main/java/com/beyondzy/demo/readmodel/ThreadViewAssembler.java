@@ -98,7 +98,7 @@ public final class ThreadViewAssembler {
                 item.role(),
                 text,
                 item.completion() == MessageCompletion.STREAMING,
-                item.purpose(), item.completion(), item.uiSubmission());
+                item.purpose(), item.completion(), item.uiSubmission(), item.turnDurationMs());
     }
 
     private static ThreadView.ToolCardViewModel toolCard(ChatItems.Item item) {

@@ -21,28 +21,9 @@ import { formatRunDuration } from "@/components/chat/formatRunDuration";
 import { TurnProcessHeader } from "@/components/chat/TurnProcessHeader";
 import { cn } from "@/lib/utils";
 
-type ProcessTitleActivity =
-  | "thinking"
-  | "read"
-  | "readImage"
-  | "search"
-  | "write"
-  | "edit"
-  | "commands"
-  | "code"
-  | "webSearch"
-  | "webFetch"
-  | "subagents"
-  | "plan"
-  | "questions"
-  | "tools"
-  | "context";
+import type { ProcessActivity as ProcessTitleActivity } from "@/components/chat/processActivity";
 
-/**
- * Harness ChatGroupSeat process container.
- * 思考过程默认收起，手动展开后保持到正文开始显示。
- * Closed: TurnProcess “已完成，用时 …” + foldable activity summary.
- */
+/** 运行中和完成后分别保存展开状态，完成时默认收起。 */
 export function ProcessGroup({
   title,
   closed = true,
@@ -109,54 +90,18 @@ export function ProcessGroup({
     >
       <TurnProcessHeader
         open={turnOpen}
-        hasReasoning={hasReasoning}
         durationMs={durationMs}
         failed={failed}
         stopped={stopped}
         canCollapse
         onToggle={() => setTurnOpen((value) => !value)}
       />
-      {turnOpen && hasReasoning ? (
-        <div className="mt-2 flex flex-col gap-1" data-step-process-body>{children}</div>
-      ) : turnOpen ? (
-        <>
-          <button
-            type="button"
-            className={cn(
-              "group/process flex max-w-full items-center gap-1.5 border-0 bg-transparent p-0 text-left text-[13px] leading-6 text-muted-foreground transition-colors hover:text-foreground/80",
-              groupOpen && "pb-2",
-            )}
-            aria-expanded={groupOpen}
-            aria-controls={bodyId}
-            onClick={(event) => {
-              event.currentTarget.focus();
-              setGroupOpen((value) => !value);
-            }}
-          >
-            <span className="relative inline-flex size-4 shrink-0 items-center justify-center" aria-hidden>
-              <FileText
-                className={cn(
-                  "size-3.5 transition-opacity",
-                  groupOpen ? "opacity-0" : "opacity-100 group-hover/process:opacity-0",
-                )}
-              />
-              <span className="absolute inset-0 flex items-center justify-center">
-                {groupOpen ? (
-                  <ChevronUp className="size-3.5 opacity-100" />
-                ) : (
-                  <ChevronDown className="size-3.5 opacity-0 group-hover/process:opacity-100" />
-                )}
-              </span>
-            </span>
-            <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>
-          </button>
-          {groupOpen ? (
-            <div id={bodyId} className="flex flex-col gap-1" data-step-process-body>
-              {children}
-            </div>
-          ) : null}
-        </>
-      ) : null}
+      {turnOpen && (
+        <div className="mt-2 flex flex-col gap-1" data-step-process-body>
+          {!hasReasoning && !failed && !stopped && <span className="text-sm text-muted-foreground">{title}</span>}
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -246,6 +191,7 @@ function activityIcon(activity: ProcessTitleActivity): ReactNode {
     case "readImage":
     case "webFetch":
       return <Link2 className={className} />;
+    case "knowledge":
     case "search":
       return <Search className={className} />;
     case "write":

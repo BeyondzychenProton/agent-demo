@@ -71,25 +71,6 @@ export function transcriptRows(items: readonly ViewItem[], status?: ProjectionSt
   return rows;
 }
 
-function processDurationMs(members: readonly ViewItem[]): number | undefined {
-  let start = Number.POSITIVE_INFINITY;
-  let end = Number.NEGATIVE_INFINITY;
-  for (const entry of members) {
-    const item = entry.item;
-    if (item.kind !== "tool-card") continue;
-    if (item.startedAt) {
-      const ms = Date.parse(item.startedAt);
-      if (Number.isFinite(ms)) start = Math.min(start, ms);
-    }
-    if (item.endedAt) {
-      const ms = Date.parse(item.endedAt);
-      if (Number.isFinite(ms)) end = Math.max(end, ms);
-    }
-  }
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
-  return Math.max(1000, end - start);
-}
-
 /**
  * Wrap reasoning, tools and intervening assistant narration for a turn into one process row.
  * Closed vs live only changes the header title / fold policy — members stay grouped.
@@ -115,15 +96,18 @@ export function groupTranscriptRows(
       members.push(next);
       index += 1;
     }
-    // 首段正文常早于运行结束到达。仍在执行的工具保留自己的进度。
-    const closed = !members.some(isLiveMember) && (
-      !activeRun || !members.some(member => member.item.runId === activeRun) || hasVisibleAnswer(items[index])
-    );
+    // 正文首段只表示开始输出。审批续跑的回答和前面的工具可能属于不同 run。
+    const next = items[index];
+    const answer = next?.item.kind === "message" && next.item.turnId === turnId
+      && next.item.role === "assistant" ? next.item : undefined;
+    const durationMs = answer?.turnDurationMs ?? undefined;
+    const active = !!activeRun && (answer?.runId === activeRun || members.some(m => m.item.runId === activeRun));
+    const closed = !members.some(isLiveMember) && !answer?.partial && (!active || durationMs != null);
     const summary = processActivityFromItems(members);
-    const failed = members.some(
+    const failed = durationMs == null && members.some(
       (member) => member.item.kind === "tool-card" ? member.item.status === "failed" : member.item.completion === "incomplete",
     );
-    const stopped = members.some(
+    const stopped = durationMs == null && members.some(
       (member) => member.item.kind === "tool-card" && member.item.status === "interrupted",
     );
     rows.push({
@@ -135,8 +119,9 @@ export function groupTranscriptRows(
       activity: closed
         ? (summary.counts[0]?.kind ?? "thinking")
         : (summary.running ?? "thinking"),
-      title: closed ? processTitle(summary) : liveProcessTitle(summary),
-      durationMs: closed ? processDurationMs(members) : undefined,
+      title: closed ? processTitle(summary)
+        : !summary.running && answer && hasVisibleAnswer(next) ? "正在生成回答" : liveProcessTitle(summary),
+      durationMs: closed ? durationMs : undefined,
       failed,
       stopped,
     });

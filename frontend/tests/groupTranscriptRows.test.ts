@@ -140,7 +140,7 @@ test("wraps live process members under an open process group", () => {
   assert.match(rows[1].title, /Langfuse license MIT/);
 });
 
-test("工具返回后显示整理进度，首段可见正文到达即结束过程提示", () => {
+test("工具返回后显示整理进度，正文流式生成期间仍未完成", () => {
   const tool = item({ kind: "tool-card", toolCallId: "c", turnId: "t", runId: "r", name: "lookup", displayTitle: "查询", status: "completed" }, 1);
   const answer = item({ kind: "message", messageId: "a", turnId: "t", runId: "r", role: "assistant", partial: true, text: "已找到两条记录" }, 2);
   const waiting = groupTranscriptRows([tool], "r")[0];
@@ -148,7 +148,12 @@ test("工具返回后显示整理进度，首段可见正文到达即结束过�
   assert.equal(waiting.title, "正在整理回复");
   const streaming = groupTranscriptRows([tool, answer], "r")[0];
   assert.equal(streaming.kind, "process");
-  assert.equal(streaming.closed, true);
+  assert.equal(streaming.closed, false);
+  assert.equal(streaming.title, "正在生成回答");
+  const rag = item({ kind: "tool-card", toolCallId: "kb", turnId: "t", runId: "r", name: "ragflow_retrieval", displayTitle: "检索", status: "running" }, 1);
+  const live = groupTranscriptRows([rag], "r")[0];
+  assert.equal(live.kind, "process");
+  assert.equal(live.title, "正在检索知识库");
 });
 
 test("collapses closed process members under turn process", () => {
@@ -188,7 +193,7 @@ test("collapses closed process members under turn process", () => {
       startedAt: "2026-01-01T00:01:00.000Z",
       endedAt: "2026-01-01T00:16:19.000Z",
     }, 5),
-    item({ kind: "message", messageId: "a1", turnId: "t1", runId: "r1", role: "assistant", text: "done" }, 6),
+    item({ kind: "message", messageId: "a1", turnId: "t1", runId: "r1", role: "assistant", text: "done", turnDurationMs: 1005000 }, 6),
   ];
   const rows = groupTranscriptRows(items, null);
   assert.equal(rows.length, 3);
@@ -197,7 +202,10 @@ test("collapses closed process members under turn process", () => {
   if (rows[1]?.kind !== "process") throw new Error("expected process");
   assert.equal(rows[1].members.length, 4);
   assert.equal(rows[1].closed, true);
-  assert.equal(rows[1].durationMs, 16 * 60_000 + 19_000);
+  assert.equal(rows[1].durationMs, 1005000);
+  const legacy = groupTranscriptRows(items.slice(0, -1), null)[1];
+  assert.equal(legacy.kind, "process");
+  assert.equal(legacy.durationMs, undefined);
   assert.match(rows[1].title, /已访问网页/);
   assert.equal(rows[2]?.kind, "item");
 });

@@ -20,12 +20,12 @@ test("思考过程默认收起，手动展开后逐段显示，正文到达后�
   await page.screenshot({ path: testInfo.outputPath("thinking-stream.png") });
   await expect(page.getByText("明天上午有一场会议。", { exact: true })).toBeVisible();
   await expect(thought).toBeHidden();
-  await page.getByRole("button", { name: "思考过程", exact: true }).click();
+  await page.getByRole("button", { name: /^已完成，用时 \d+ 秒$/ }).click();
   await expect(thought).toBeVisible();
   await expect(page.getByLabel("回答操作", { exact: true })).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole("button", { name: "思考过程", exact: true })).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("button", { name: "思考过程", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^已完成，用时 \d+ 秒$/ })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: /^已完成，用时 \d+ 秒$/ }).click();
   await expect(thought).toHaveText("先核对日期和时区。再查看当天的会议安排。");
   await expect(page.getByText("明天上午有一场会议。", { exact: true })).toBeVisible();
 });
@@ -74,7 +74,7 @@ test("后端增量分类归入过程，执行中无操作栏，完成与刷新�
   const header = process.locator(".dsh-turn-process");
   await expect(header).toHaveAttribute("aria-expanded", "false");
   await header.click();
-  await process.getByRole("button", { name: "已调用工具", exact: true }).click();
+  await expect(process.getByText("已调用工具", { exact: true })).toBeVisible();
   await expect(process.getByText(preamble, { exact: true })).toBeVisible();
   await expect(process.getByLabel("回答操作", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "复制回答", exact: true })).toHaveCount(1);
@@ -102,7 +102,7 @@ test("真实日志经过工具调用后明确区分说明与最终回答，刷�
   expect((await page.request.get(`/api/threads/${thread}/answers/${preamble}/variants/original`)).status()).toBe(400);
   expect((await page.request.put(`/api/threads/${thread}/answers/${preamble}/feedback`, { data: { version_key: "original", rating: "up", reason: "", expected_revision: 0 } })).status()).toBe(400);
   await page.locator(".dsh-turn-process").click();
-  await page.locator("[data-step-process]").getByRole("button", { name: "已调用工具", exact: true }).click();
+  await expect(page.locator("[data-step-process]").getByText("已调用工具", { exact: true })).toBeVisible();
   await expect(page.locator("[data-step-process]").getByText("我先看下预约流程和当前时间。", { exact: true })).toBeVisible();
   await expect(page.locator("[data-step-process]").getByLabel("回答操作", { exact: true })).toHaveCount(0);
   await page.reload();

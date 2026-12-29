@@ -6,6 +6,7 @@ export type ProcessActivity =
   | "read"
   | "readImage"
   | "search"
+  | "knowledge"
   | "write"
   | "edit"
   | "commands"
@@ -29,6 +30,7 @@ export interface ProcessActivitySummary {
 }
 
 export function toolActivity(name: string): RunningProcessActivity {
+  if (name === "ragflow_retrieval") return "knowledge";
   if (name === "read" || name === "read_file") return "read";
   if (name === "read_image") return "readImage";
   if (name === "grep" || name === "glob" || name.endsWith("_inspect")) return "search";
@@ -147,9 +149,10 @@ export function processActivityFromItems(items: readonly ViewItem[]): ProcessAct
       || chat.status === "running"
       || chat.status === "suspended";
     if (live) {
-      running = kind;
+      running = chat.status === "suspended" ? "questions" : kind;
       preparing = chat.status === "generating_arguments" || undefined;
-      runningDetail = normalizeLiveToolDetail(chat.progress) || liveToolDetail(chat.name, chat.arguments);
+      runningDetail = kind === "knowledge" || chat.status === "suspended" ? ""
+        : normalizeLiveToolDetail(chat.progress) || liveToolDetail(chat.name, chat.arguments);
     }
   }
 

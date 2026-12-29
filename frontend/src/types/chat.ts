@@ -77,6 +77,7 @@ export interface ToolCardViewModel {
 }
 
 export interface MessageItem {
+  turnDurationMs?: number | null;
   uiSubmission?: import("../components/openui/submissionReceipt").SubmissionReceipt | null;
   kind: "message";
   messageId: string;

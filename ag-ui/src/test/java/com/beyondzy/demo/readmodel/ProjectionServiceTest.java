@@ -43,6 +43,24 @@ class ProjectionServiceTest {
                 "content", List.of(Map.of("type", "thinking", "thinking", text, "metadata", Map.of("signature", "private-marker"))))));
     }
 
+    @Test void 跨检查点累加整轮耗时并排除审批等待() {
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, new SessionEvent(1, "start", 1, 1000, "run/start", "first", "turn", true, "{}"),
+                    new SessionEvent(1, "pause", 2, 3500, "run/end", "first", "turn", true, "{\"status\":\"suspended\"}"),
+                    new SessionEvent(1, "resume", 3, 90000, "run/start", "run", "turn", true, "{}"),
+                    event(4, "turn/output", Map.of("message", Msg.builder().id("answer").role(MsgRole.ASSISTANT)
+                            .textContent("已处理").build(), "status", "completed")));
+            sessions.projection().sync("thread");
+            assertNull(sessions.projection().store().page("thread", 50, null).items().getLast().item().get("turnDurationMs"));
+        }
+        try (var sessions = database.sessions(workspace, new ModelStub())) {
+            append(sessions, new SessionEvent(1, "end", 5, 95000, "run/end", "run", "turn", true, "{\"status\":\"completed\"}"));
+            sessions.projection().sync("thread");
+            var answer = sessions.projection().store().page("thread", 50, null).items().getLast().item();
+            assertEquals(7500, answer.get("turnDurationMs"));
+        }
+    }
+
     @Test void 思考独立增量展示并在首段正文到达时收口() {
         String cursor;
         try (var sessions = database.sessions(workspace, new ModelStub())) {
