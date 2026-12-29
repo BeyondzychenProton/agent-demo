@@ -98,6 +98,16 @@ public final class ReadModelTestServer {
                                 .text("\n\n长文结束标识").build())).finishReason("stop").build())
                         .delayElements(Duration.ofMillis(1400));
             }
+            if (text.contains("思考流验证")) {
+                return Flux.just(
+                        ChatResponse.builder().id("thought-answer").content(List.of(ThinkingBlock.builder()
+                                .thinking("先核对日期和时区。").build())).build(),
+                        ChatResponse.builder().id("thought-answer").content(List.of(ThinkingBlock.builder()
+                                .thinking("再查看当天的会议安排。").build())).build(),
+                        ChatResponse.builder().id("thought-answer").content(List.of(TextBlock.builder()
+                                .text("明天上午有一场会议。").build())).finishReason("stop").build())
+                        .delayElements(Duration.ofMillis(1200));
+            }
             if (text.contains("过程说明验证")) {
                 boolean checked = messages.stream().flatMap(message -> message.getContentBlocks(ToolResultBlock.class).stream())
                         .anyMatch(result -> "check-time".equals(result.getId()));

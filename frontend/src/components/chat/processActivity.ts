@@ -149,7 +149,7 @@ export function processActivityFromItems(items: readonly ViewItem[]): ProcessAct
     if (live) {
       running = kind;
       preparing = chat.status === "generating_arguments" || undefined;
-      runningDetail = liveToolDetail(chat.name, chat.arguments);
+      runningDetail = normalizeLiveToolDetail(chat.progress) || liveToolDetail(chat.name, chat.arguments);
     }
   }
 

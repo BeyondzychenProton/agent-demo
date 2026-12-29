@@ -22,8 +22,10 @@ const DONE: Record<ProcessActivity, string> = {
   context: "已注入上下文",
 };
 
+export const THINKING_TITLE = "正在思考";
+
 const RUNNING: Record<RunningProcessActivity | "thinking", string> = {
-  thinking: "正在分析请求",
+  thinking: THINKING_TITLE,
   read: "正在读取文件",
   readImage: "正在读取图片",
   write: "正在写入文件",
@@ -83,6 +85,9 @@ export function processTitle(summary: ProcessActivitySummary): string {
  * Live ChatGroupSeat ProcessGroupHeader title: activity / prepare label + optional detail.
  */
 export function liveProcessTitle(summary: ProcessActivitySummary): string {
+  if (!summary.running && !summary.preparing) {
+    return !summary.runningDetail && summary.counts.length ? "正在整理回复" : THINKING_TITLE;
+  }
   const activity: RunningProcessActivity | "thinking" = summary.running ?? "thinking";
   const label = summary.preparing
     ? PREPARE[activity === "thinking" ? "tools" : activity]

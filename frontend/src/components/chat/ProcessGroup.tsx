@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 
 import { TextShimmer } from "@/components/chat/TextShimmer";
+import { formatRunDuration } from "@/components/chat/formatRunDuration";
 import { TurnProcessHeader } from "@/components/chat/TurnProcessHeader";
 import { cn } from "@/lib/utils";
 
@@ -39,13 +40,14 @@ type ProcessTitleActivity =
 
 /**
  * Harness ChatGroupSeat process container.
- * Live (`!closed`): shimmer activity title + collapsed members by default.
+ * 思考过程默认收起，手动展开后保持到正文开始显示。
  * Closed: TurnProcess “已完成，用时 …” + foldable activity summary.
  */
 export function ProcessGroup({
   title,
   closed = true,
   activity = "thinking",
+  hasReasoning = false,
   durationMs,
   failed,
   stopped,
@@ -56,6 +58,7 @@ export function ProcessGroup({
   title: string;
   closed?: boolean;
   activity?: ProcessTitleActivity;
+  hasReasoning?: boolean;
   durationMs?: number;
   failed?: boolean;
   stopped?: boolean;
@@ -106,13 +109,16 @@ export function ProcessGroup({
     >
       <TurnProcessHeader
         open={turnOpen}
+        hasReasoning={hasReasoning}
         durationMs={durationMs}
         failed={failed}
         stopped={stopped}
         canCollapse
         onToggle={() => setTurnOpen((value) => !value)}
       />
-      {turnOpen ? (
+      {turnOpen && hasReasoning ? (
+        <div className="mt-2 flex flex-col gap-1" data-step-process-body>{children}</div>
+      ) : turnOpen ? (
         <>
           <button
             type="button"
@@ -151,6 +157,29 @@ export function ProcessGroup({
           ) : null}
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** 尚无详情时只显示进度，不提供空的展开按钮。计时从服务端接收开始。 */
+export function PendingReply({ title, acceptedAt }: { title: string; acceptedAt?: number }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!acceptedAt) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [acceptedAt]);
+  const elapsed = acceptedAt ? now - acceptedAt : 0;
+  return (
+    <div role="status" className="flex items-center gap-1.5 text-sm leading-6 text-muted-foreground">
+      <Brain aria-hidden className="size-4 shrink-0 text-primary" />
+      <TextShimmer active className="text-foreground/80">{title}</TextShimmer>
+      {elapsed >= 3000 && (
+        <span aria-live="off" className="text-xs tabular-nums">
+          · 已等待 {formatRunDuration(elapsed).map(part => part.text).join(" ")}
+        </span>
+      )}
     </div>
   );
 }
@@ -203,6 +232,7 @@ function LiveProcessHeader({
       <TextShimmer active contentClassName="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
         <span className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">{title}</span>
       </TextShimmer>
+      {!open && activity === "thinking" && <ChevronDown aria-hidden className="size-3.5 shrink-0 group-hover/process:opacity-0" />}
     </button>
   );
 }

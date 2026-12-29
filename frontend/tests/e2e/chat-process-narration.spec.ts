@@ -1,6 +1,35 @@
 import { test, expect } from "@playwright/test";
 import type { ChatItem } from "../../src/types/chat";
 
+test("思考过程默认收起，手动展开后逐段显示，正文到达后可一键回看", async ({ page }, testInfo) => {
+  const thread = `thought-${Date.now()}`;
+  await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
+  await page.goto("/");
+  const input = page.getByPlaceholder("向海豚提问，或按@调用技能");
+  await input.fill("思考流验证：我明天有哪些会议？");
+  await input.press("Enter");
+  const thought = page.locator('[data-variant="think"]');
+  const toggle = page.locator('[data-live] [data-process-activity="thinking"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false", { timeout: 10000 });
+  await expect(toggle).toHaveAccessibleName("正在思考");
+  await expect(thought).toHaveCount(0);
+  await toggle.click();
+  await expect(thought).toHaveText("先核对日期和时区。", { timeout: 10000 });
+  await expect(thought).toHaveText("先核对日期和时区。再查看当天的会议安排。");
+  await expect(page.getByText("明天上午有一场会议。")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("thinking-stream.png") });
+  await expect(page.getByText("明天上午有一场会议。", { exact: true })).toBeVisible();
+  await expect(thought).toBeHidden();
+  await page.getByRole("button", { name: "思考过程", exact: true }).click();
+  await expect(thought).toBeVisible();
+  await expect(page.getByLabel("回答操作", { exact: true })).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "思考过程", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "思考过程", exact: true }).click();
+  await expect(thought).toHaveText("先核对日期和时区。再查看当天的会议安排。");
+  await expect(page.getByText("明天上午有一场会议。", { exact: true })).toBeVisible();
+});
+
 test("后端增量分类归入过程，执行中无操作栏，完成与刷新后只有最终回答可评价", async ({ page }) => {
   const thread = `narration-${Date.now()}`;
   const preamble = "我先看下预约流程和当前时间。";

@@ -32,8 +32,8 @@ import java.util.Set;
  * 按 toolCallId 聚合成卡片、run/end 时收口中间态。支持全量重放和持久化增量投影。
  */
 public final class ChatItems {
-    // 旧投影中的待选卡片缺少 requiresInput，首次读取时从原始请求重新生成。
-    public static final int CHECKPOINT_FORMAT = 9;
+    // 旧投影未生成独立的思考项，首次读取时按原日志顺序重建。
+    public static final int CHECKPOINT_FORMAT = 10;
     private final UserMessageOrigin origin = new UserMessageOrigin();
 
     /** 只有明确完整的 turn/output 可以成为可复制、评价和重写的源回答。 */
@@ -471,6 +471,10 @@ public final class ChatItems {
             // 最终输出事实优先于普通消息和历史基线的重放，不能被其覆盖为完整回答。
             if (entry.purpose == MessagePurpose.FINAL && !"turn/output".equals(event.type())) return;
             entry.awaitingOutput = "assistant".equals(entry.role) && "message/assistant".equals(event.type());
+            // 部分模型落定消息只保留正文，仍需收口先前已展示的思考分片。
+            if ("assistant".equals(entry.role) && content.stream().noneMatch(ThinkingBlock.class::isInstance)) {
+                entry.content.stream().filter(ThinkingBlock.class::isInstance).forEach(content::add);
+            }
             entry.content = content;
             entry.uiSubmission = "user".equals(entry.role) ? com.beyondzy.demo.contract.UiSubmissionReceipt.read(message.getMetadata()) : null;
             entry.status = "completed";

@@ -1,13 +1,44 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupTranscriptRows } from "../src/components/chat/groupTranscriptRows.ts";
-import type { ViewItem } from "../src/readmodel/threadStore.ts";
+import { groupTranscriptRows, transcriptRows } from "../src/components/chat/groupTranscriptRows.ts";
+import type { ProjectionStatus, ViewItem } from "../src/readmodel/threadStore.ts";
 import type { ChatItem } from "../src/types/chat.ts";
 
 function item(chat: ChatItem, orderKey: number): ViewItem {
   const itemId = chat.kind === "message" ? chat.messageId : chat.toolCallId;
   return { itemId, orderKey, contentVersion: 1, item: chat, details: {} };
 }
+
+test("发送、排队和运行分别提示，待确认、失败和历史消息不占位", () => {
+  const user = item({ kind: "message", messageId: "u", turnId: "t", runId: "r", role: "user", text: "查询" }, 1);
+  const idle: ProjectionStatus = { activeRun: null, pendingCount: 0, syncState: "ready", execSeq: 1, inboxSeq: 1, revision: 1 };
+  const active = { ...idle, activeRun: "r" };
+  const title = (entry: ViewItem, status: ProjectionStatus) => {
+    const row = transcriptRows([entry], status)[1];
+    return row?.kind === "pending" ? row.title : undefined;
+  };
+  assert.equal(title({ ...user, localPhase: "sending" }, idle), "正在发送");
+  assert.equal(title(user, { ...idle, commands: [{ commandId: "c", turnId: "t", runId: null, status: "queued" }] }), "正在准备回复");
+  assert.equal(title(user, active), "正在思考");
+  assert.equal(transcriptRows([user], active, false).length, 1);
+  assert.equal(title(user, { ...active, pendingCount: 1 }), undefined);
+  assert.equal(title(user, { ...active, activeRun: "other" }), undefined);
+  assert.equal(title(user, idle), undefined);
+  assert.equal(title({ ...user, localPhase: "uncertain" }, idle), undefined);
+  assert.equal(title({ ...user, localPhase: "rejected" }, idle), undefined);
+  assert.equal(title(user, { ...active, commands: [{ commandId: "c", turnId: "t", runId: "r", status: "failed" }] }), undefined);
+});
+
+test("过渡句被过滤时保持思考提示，有真实过程后只显示一个可展开的进度", () => {
+  const status = { activeRun: "r", pendingCount: 0, syncState: "ready", execSeq: 1, inboxSeq: 1, revision: 1 };
+  const placeholder = item({ kind: "message", messageId: "a", turnId: "t", runId: "r", role: "assistant", text: "正在等待回复" }, 1);
+  assert.equal(transcriptRows([placeholder], status)[1]?.kind, "pending");
+  const tool = item({ kind: "tool-card", toolCallId: "c", turnId: "t", runId: "r", name: "lookup", displayTitle: "查询", status: "running", progress: "已核对 2 场会议", arguments: { query: "会议" } }, 2);
+  const rows = transcriptRows([placeholder, tool], status);
+  assert.deepEqual(rows.map(row => row.kind), ["item", "process"]);
+  assert.equal(rows[1].kind, "process");
+  assert.equal(rows[1].title, "正在调用工具 · 已核对 2 场会议");
+});
 
 test("tool preamble belongs to the process and only the final answer stays standalone", () => {
   const items = [
@@ -107,6 +138,17 @@ test("wraps live process members under an open process group", () => {
   assert.equal(rows[1].members.length, 2);
   assert.match(rows[1].title, /正在搜索网页/);
   assert.match(rows[1].title, /Langfuse license MIT/);
+});
+
+test("工具返回后显示整理进度，首段可见正文到达即结束过程提示", () => {
+  const tool = item({ kind: "tool-card", toolCallId: "c", turnId: "t", runId: "r", name: "lookup", displayTitle: "查询", status: "completed" }, 1);
+  const answer = item({ kind: "message", messageId: "a", turnId: "t", runId: "r", role: "assistant", partial: true, text: "已找到两条记录" }, 2);
+  const waiting = groupTranscriptRows([tool], "r")[0];
+  assert.equal(waiting.kind, "process");
+  assert.equal(waiting.title, "正在整理回复");
+  const streaming = groupTranscriptRows([tool, answer], "r")[0];
+  assert.equal(streaming.kind, "process");
+  assert.equal(streaming.closed, true);
 });
 
 test("collapses closed process members under turn process", () => {

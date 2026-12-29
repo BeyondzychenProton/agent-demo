@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 /** Port of deepseek-harness `TurnProcessNodeView` completion chrome. */
 export function TurnProcessHeader({
   open,
+  hasReasoning = false,
   durationMs,
   failed = false,
   stopped = false,
@@ -13,6 +14,7 @@ export function TurnProcessHeader({
   onToggle,
 }: {
   open: boolean;
+  hasReasoning?: boolean;
   durationMs?: number;
   failed?: boolean;
   stopped?: boolean;
@@ -28,8 +30,8 @@ export function TurnProcessHeader({
     : failed
       ? "处理失败"
       : duration === undefined
-        ? "已完成"
-        : "已完成，用时 ";
+        ? hasReasoning ? "思考过程" : "已完成"
+        : hasReasoning ? "思考与工具过程，用时 " : "已完成，用时 ";
   const announcement = stopped ? "已停止" : failed ? "处理失败" : "已完成";
 
   return (

@@ -8,10 +8,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { CopilotChatAssistantMessage } from "@copilotkit/react-core/v2";
 import { AnswerActionsProvider, AssistantAnswer } from "@/components/chat/AnswerActions";
 import { SoftMessageBubble } from "@/components/chat/SoftMessageBubble";
-import { groupTranscriptRows, type TranscriptRow } from "@/components/chat/groupTranscriptRows";
+import { transcriptRows, type TranscriptRow } from "@/components/chat/groupTranscriptRows";
 import { messageChrome } from "@/components/chat/messageChrome";
 import { omitWaitingStatus, visibleUserText } from "@/components/chat/waitingStatus";
-import { ProcessGroup } from "@/components/chat/ProcessGroup";
+import { PendingReply, ProcessGroup } from "@/components/chat/ProcessGroup";
 import { isNearBottom, stickScrollToBottom } from "@/components/chat/scrollFollow";
 import { ToolCardView } from "@/components/ToolCardView";
 import { useThreadView, type ViewItem } from "@/readmodel/threadStore";
@@ -34,8 +34,8 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
   const lastScrollTop = useRef(0);
   const anchor = useRef<{ id: string; offset: number } | null>(null);
   const rows = useMemo(
-    () => groupTranscriptRows(view.items, view.status?.activeRun ?? null),
-    [view.items, view.status?.activeRun],
+    () => transcriptRows(view.items, view.status, !view.loading && !view.error),
+    [view.items, view.status, view.loading, view.error],
   );
   const virtual = useVirtualizer({
     count: rows.length, getScrollElement: () => scroll.current, estimateSize: () => 140,
@@ -43,6 +43,9 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
     // 前插和回收会同时改变多行尺寸，将测量移出 ResizeObserver 的同步布局循环。
     useAnimationFrameWithResizeObserver: true,
   });
+  // 跟随末尾时由下方逻辑统一定位。虚拟列表对上方行高的补偿会产生一次反向滚动，
+  // 不应把它误判成用户主动上翻。阅读历史时仍保留默认的锚点补偿。
+  virtual.shouldAdjustScrollPositionOnItemSizeChange = following.current ? () => false : undefined;
   const totalHeight = virtual.getTotalSize();
   const disclosures = useRef(new Map<string, { turnOpen: boolean; groupOpen: boolean }>());
   const visibleMessages = virtual.getVirtualItems().flatMap(row => {
@@ -154,6 +157,9 @@ const TranscriptRowView = memo(function TranscriptRowView({
   row: TranscriptRow; threadId: string; onChanged: () => Promise<void>;
 }) {
   const disclosures = useContext(ProcessDisclosures);
+  if (row.kind === "pending") {
+    return <PendingReply title={row.title} acceptedAt={row.acceptedAt} />;
+  }
   if (row.kind === "item") {
     return <TranscriptItem entry={row.entry} threadId={threadId} onChanged={onChanged} />;
   }
@@ -162,6 +168,7 @@ const TranscriptRowView = memo(function TranscriptRowView({
       saved={disclosures.get(row.key)}
       onDisclosure={state => disclosures.set(row.key, state)}
       title={row.title}
+      hasReasoning={row.members.some(({ item }) => item.kind === "message" && item.role === "reasoning")}
       closed={row.closed}
       activity={row.activity}
       durationMs={row.durationMs}
@@ -187,6 +194,14 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
       <ToolCardView card={item} threadId={threadId} onChanged={() => void onChanged()} />
       {Object.entries(entry.details).map(([field, detail]) =>
         <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}
+    </div>;
+  }
+  if (inProcess && item.role === "reasoning") {
+    // 思考过程独立于回答，按纯文本展示，不执行其中的 Markdown 图片或交互组件。
+    return <div data-variant="think" className="my-1 border-l-2 border-border pl-3 text-[13px] leading-6 text-muted-foreground">
+      <p className="whitespace-pre-wrap break-words">{item.text}</p>
+      {entry.details.text && <ContentDetail key={entry.contentVersion} threadId={threadId} entry={entry}
+        field="text" bytes={entry.details.text.bytes} />}
     </div>;
   }
   if (item.role === "assistant") {

@@ -193,6 +193,14 @@ public final class ProjectionService implements AutoCloseable {
         long nextOrder = rebuild || raw.isEmpty() ? 0 : store.maxOrder(thread);
         var hitl = new HitlService();
         for (var item : raw.values()) {
+            // 同一模型消息可先返回思考再返回正文。两项各自更新，复用同一事务、游标和长文本分页。
+            var reasoning = ThreadViewAssembler.reasoning(item);
+            if (reasoning != null) {
+                String id = reasoning.messageId();
+                views.put(id, reasoning);
+                Long order = rebuild ? null : store.order(thread, id);
+                orders.put(id, order == null ? ++nextOrder : order);
+            }
             var view = ThreadViewAssembler.item(item);
             if (view == null) continue;
             var base = new ThreadView.SnapshotResponse(thread, List.of(view), List.of(), head.seq(), thread + ":" + head.seq(), null);
