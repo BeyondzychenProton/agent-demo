@@ -93,9 +93,8 @@ public interface KnowledgeAdminMapper {
     @Select("""
             <script>
             SELECT u.id FROM app_user u JOIN app_directory_user d ON d.source_id=u.mantianxing_user_id
-            JOIN app_directory_department p ON p.source_id=d.department_id
             WHERE u.is_deleted=0 AND u.local_disabled='0' AND d.is_deleted=0 AND d.status='0'
-              AND p.is_deleted=0 AND p.status='0' AND u.id IN
+              AND u.is_admin IN (0,1) AND u.id IN
             <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
             </script>
             """)
