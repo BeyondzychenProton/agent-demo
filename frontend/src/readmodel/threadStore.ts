@@ -19,6 +19,7 @@ export interface ProjectionStatus {
   commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string; acceptedAt?: number }[];
 }
 export interface Submission {
+  workReference?: string;
   attachmentIds?: readonly string[];
   uiSubmission?: SubmissionSpec;
   uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
@@ -165,11 +166,11 @@ class ThreadStore {
 
   /** 同步取得提交锁，拦截同一帧内的连按；锁直到任务终态，而非 HTTP 回执。 */
   setRewriting = (rewriting: boolean) => this.publish({ rewriting });
-  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec, attachments?: readonly string[]): Submission | undefined {
+  beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec, attachments?: readonly string[], workReference?: string): Submission | undefined {
     if (!this.current || submissionBlocked(this.state)) return;
     this.readingHistory = false;
     this.cancelPage();
-    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, attachmentIds: attachments?.length ? [...attachments] : undefined, ...currentUiDeclaration(), phase: "sending" };
+    const submission: Submission = { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, workReference, attachmentIds: attachments?.length ? [...attachments] : undefined, ...currentUiDeclaration(), phase: "sending" };
     this.publish({ submission, fetching: false, historyError: undefined });
     if (this.state.hasNewer) void this.reload();
     return submission;

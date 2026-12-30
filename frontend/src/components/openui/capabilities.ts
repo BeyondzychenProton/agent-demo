@@ -4,7 +4,7 @@ import { clearResultReads } from "./resultReads";
 import { clearArtifactReads } from "../htmlui/artifactReads";
 
 export interface HtmlUiCapabilities { version: string; generationEnabled: boolean; renderEnabled: boolean; policyRevision: string }
-export interface UiCapabilities { files?: { uploadEnabled: boolean; downloadEnabled: boolean; inputFormats: string[]; outputFormats: string[] }; htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
+export interface UiCapabilities { specialists?: boolean; files?: { uploadEnabled: boolean; downloadEnabled: boolean; inputFormats: string[]; outputFormats: string[] }; htmlUi?: HtmlUiCapabilities; uiVersion?: string; generationEnabled: boolean; generationMode: string;
   renderEnabled: boolean; interactionEnabled: boolean; openUrlEnabled: boolean; policyRevision: string }
 const disabled: UiCapabilities = { generationEnabled: false, generationMode: "inline", renderEnabled: false,
   interactionEnabled: false, openUrlEnabled: false, policyRevision: "unavailable" };

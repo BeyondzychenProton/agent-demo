@@ -60,6 +60,7 @@ public final class SkillTurn {
     }
 
     String instructions(AgentSkill skill) {
+        if (tool == null) return skill.getSkillContent();
         return skill.getSkillContent() + "\n\n本轮为当前业务检索时，调用 " + tool
                 + "，传入 question 和 skillId=" + SkillJson.write(skill.getSkillId())
                 + "。同轮处理多个业务时，每次按问题选择对应标识。请在正文加载完成后的下一批检索。";
@@ -98,7 +99,7 @@ public final class SkillTurn {
                         if (candidate == null) valid = false;
                         else loaded.put(candidate.skillId(), candidate);
                     }
-                    if (tool.equals(call.getName()) && result.getState() == ToolResultState.ERROR)
+                    if (tool != null && tool.equals(call.getName()) && result.getState() == ToolResultState.ERROR)
                         restoreCorrection(call, result);
                 }
             }
@@ -144,7 +145,7 @@ public final class SkillTurn {
         boolean mixed = loading.values().stream().anyMatch(c -> c == null || !loaded.containsKey(c.skillId()));
         var before = List.copyOf(loaded.values());
         for (var call : batch) {
-            if (!tool.equals(call.getName())) continue;
+            if (tool == null || !tool.equals(call.getName())) continue;
             if (!(call.getInput().get("question") instanceof String question)) continue;
             calls.put(call.getId(), new Call(user, call.getId(), before, mixed,
                     () -> corrections.merge(question.strip(), 1, Integer::sum) <= 2));
@@ -159,6 +160,19 @@ public final class SkillTurn {
         else loaded.put(candidate.skillId(), candidate);
     }
 
+    /** 专业岗位的依赖工具只认本轮已成功加载的技能。未加载、混批或恢复证据不完整时不授予。 */
+    public static Set<Long> loadedIds(RuntimeContext context) {
+        var state = context.get(SkillTurn.class);
+        if (state == null) return Set.of();
+        synchronized (state) {
+            if (!state.valid || !state.turn.equals(context.get(SessionRecorder.TURN_ID_KEY))
+                    || !state.user.equals(context.getUserId()) || !state.session.equals(context.getSessionId()))
+                return Set.of();
+            return state.loaded.values().stream().filter(Candidate::visible)
+                    .map(Candidate::platformId).collect(java.util.stream.Collectors.toUnmodifiableSet());
+        }
+    }
+
     public static Call forCall(RuntimeContext context, ToolUseBlock request) {
         var state = context == null ? null : context.get(SkillTurn.class);
         if (state == null || request == null) return null;
@@ -166,7 +180,7 @@ public final class SkillTurn {
             var recorder = SessionRecorder.from(context);
             if (!state.valid || recorder == null || !state.turn.equals(recorder.turnId())
                     || !state.user.equals(context.getUserId()) || !state.session.equals(context.getSessionId())
-                    || !state.tool.equals(request.getName())) return null;
+                    || state.tool == null || !state.tool.equals(request.getName())) return null;
             return state.calls.get(request.getId());
         }
     }

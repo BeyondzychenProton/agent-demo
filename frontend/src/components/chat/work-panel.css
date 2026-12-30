@@ -1,0 +1,67 @@
+.work-panel { margin: 0 0 6px; color: var(--foreground); font-size: 14px; }
+.work-panel button { cursor: pointer; font: inherit; }
+.work-panel button:disabled { opacity: .5; cursor: not-allowed; }
+.work-panel :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.work-trigger, .work-top, .work-line, .work-actions, .work-dialog button {
+  display: flex; align-items: center; gap: 8px;
+}
+.work-trigger {
+  border: 1px solid var(--border); border-radius: 12px; padding: 9px 12px; width: 100%;
+  background: var(--card); white-space: nowrap; color: inherit;
+}
+.work-trigger svg:first-child, .work-summary, .work-line > span { color: var(--chat-link, var(--primary)); }
+.work-caption { flex: 1; color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; text-align: right; font-size: 13px; }
+.work-dialog {
+  position: fixed; inset: 0; margin: auto; border-radius: 18px; border: 1px solid var(--border);
+  background: var(--card); color: var(--foreground); width: min(540px, calc(100% - 24px));
+  max-height: min(84dvh, 800px); padding: 0; overflow: auto; line-height: 1.6; overscroll-behavior: contain;
+  box-shadow: 0 24px 80px #0002; overflow-wrap: anywhere;
+}
+.work-dialog::backdrop { background: #15223663; }
+.work-top { position: sticky; z-index: 1; top: 0; background: var(--card); padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.work-top strong { margin-right: auto; font-size: 17px; }
+.work-dialog button { padding: 6px 10px; border-radius: 8px; min-height: 34px; background: transparent; color: inherit; }
+.work-dialog button:enabled:hover, .work-trigger:hover { background: var(--chat-hover, var(--accent)); }
+.work-content { padding: 4px 20px 18px; }
+.work-content section { padding-top: 16px; }
+.work-content section + section { margin-top: 16px; border-top: 1px solid var(--border); }
+.work-content article { padding: 14px 0 8px 14px; margin: 10px 0; border-left: 2px solid var(--border); }
+.work-line { justify-content: space-between; }
+.work-line h3 { font-size: 16px; font-weight: 650; line-height: 1.4; }
+.work-line > span { font-size: 13px; flex-shrink: 0; }
+.work-content p { margin: 5px 0; white-space: pre-wrap; }
+.work-goal, .work-content details, .work-request dt { color: var(--muted-foreground); font-size: 13px; }
+.work-warning { color: var(--chat-warning, #985020); }
+.work-content summary { cursor: pointer; }
+.work-result { max-height: 30dvh; overflow: auto; }
+.work-dialog .work-quote, .work-receipt { color: var(--chat-link, var(--primary)); font-weight: 500; }
+.work-dialog .work-quote { font-size: 13px; padding-left: 0; }
+.work-reference { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px;
+  font-size: 13px; background: var(--accent); color: var(--foreground); }
+.work-reference span { flex: 1; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.work-reference button { padding: 6px; cursor: pointer; }
+.work-welcome { display: grid; justify-items: center; gap: 10px; padding: clamp(30px,12vh,120px) 8px 24px; text-align: center; }
+.work-welcome > svg { color: var(--primary); }
+.work-welcome h2 { font-size: 22px; font-weight: 650; }
+.work-welcome p { font-size: 14px; color: var(--muted-foreground); }
+.work-prompts { display: grid; width: min(360px,100%); margin-top: 16px; gap: 8px; }
+.work-prompts button { display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+  padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; font-size: 14px; text-align: left; }
+.work-prompts button:hover { background: var(--accent); }
+.work-request { padding: 14px; margin: 12px 0; border: 1px solid var(--border); border-radius: 12px; }
+.work-request dl > div { display: grid; grid-template-columns: minmax(70px, 26%) 1fr; gap: 10px; padding: 5px 0; white-space: pre-wrap; }
+.work-request textarea, .work-request select {
+  display: block; width: 100%; margin: 10px 0; border-radius: 8px; background: var(--card);
+  padding: 8px; border: 1px solid var(--border); color: inherit;
+}
+.work-actions { flex-wrap: wrap; margin-block: 8px; }
+.work-dialog .work-primary, .work-dialog .work-primary:enabled:hover { background: var(--primary); color: #fff; }
+.work-dialog .work-review { color: var(--chat-link, var(--primary)); border: 1px solid var(--border); }
+@media(max-width: 600px) {
+  .work-dialog { max-height: calc(var(--h5-viewport-height, 100dvh) - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+  .work-top { padding: 8px 12px; }
+  .work-content { padding: 2px 12px 14px; }
+  .work-content article { padding-left: 9px; }
+  .work-request { padding: 10px; }
+  .work-panel button { min-height: 42px; }
+}

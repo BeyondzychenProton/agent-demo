@@ -71,9 +71,15 @@ public final class ManagedMcpServer implements McpServer {
     @Override
     public McpCallResult callTool(String name, Map<String, Object> args, String userId,
             com.beyondzy.demo.config.skill.SkillTurn.Call call) {
+        return callScoped(name, args, userId, call, null);
+    }
+
+    @Override
+    public McpCallResult callScoped(String name, Map<String, Object> args, String userId,
+            com.beyondzy.demo.config.skill.SkillTurn.Call call, McpGrant grant) {
         // 发现时的目录不是授权快照；执行时重新校验，撤销权限后立即阻断调用。
         try {
-            if (!permissions.allowed(id(), name, userId))
+            if (!(grant == null ? permissions.allowed(id(), name, userId) : grant.allows(id(), name, userId)))
                 return McpCallResult.failure(
                         com.beyondzy.demo.enums.mcp.McpCallCode.FORBIDDEN,
                         McpToolAccessPolicy.resolve(id(), name).denialMessage(),
@@ -85,6 +91,7 @@ public final class ManagedMcpServer implements McpServer {
                     "暂时无法校验权限，请稍后重试",
                     null);
         }
+        if (grant != null) return delegate.callScoped(name, args, userId, call, grant);
         return call == null ? delegate.callTool(name, args, userId) : delegate.callTool(name, args, userId, call);
     }
 }

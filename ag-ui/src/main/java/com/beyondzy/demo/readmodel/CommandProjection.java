@@ -50,9 +50,19 @@ public final class CommandProjection {
         }
     }
 
-    public Checkpoint checkpoint() {
+    /** 任务办理需要所有原始回执，不能依赖只保留最近 64 条的展示检查点。 */
+    public List<Command> allCommands() {
+        resolveEnds();
+        return List.copyOf(commands.values());
+    }
+
+    private void resolveEnds() {
         commands.replaceAll((id, command) -> command.runId() != null && runEnds.containsKey(command.runId())
                 && command.busy() ? new Command(id, command.turnId(), command.runId(), runEnds.get(command.runId()), null, command.acceptedAt()) : command);
+    }
+
+    public Checkpoint checkpoint() {
+        resolveEnds();
         // 保留所有未完成命令及最近64个已收口回执，避免普通多轮会话使状态体无限增长。
         int settled = (int) commands.values().stream().filter(command -> !command.busy()).count();
         var iterator = commands.values().iterator();

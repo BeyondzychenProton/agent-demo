@@ -31,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -176,6 +177,25 @@ class RagflowMcpClientTest {
         assertThrows(McpCallException.class, client::listTools);
         assertFalse(client.callTool(TOOL, args, "7", ordinary).success());
         assertEquals(1, methods.stream().filter("tools/call"::equals).count());
+    }
+
+    @Test void specialistScopeIsEnforcedBeforeAndAfterTheHttpCall() {
+        var client = new RagflowMcpClient(config(), (p, t, u) -> {}, access);
+        client.listTools();
+        var enabled = new java.util.concurrent.atomic.AtomicBoolean(true);
+        var grant = new com.beyondzy.demo.mcp.McpGrant("7","analysis","ragflow",TOOL,Set.of(2L),enabled::get);
+        when(access.forAgent(7,"analysis",null,Set.of(2L))).thenReturn(List.of(B));
+        hit = "B";
+        var args = Map.<String,Object>of("question","岗位查询");
+        assertTrue(client.callScoped(TOOL,args,"7",ordinary,grant).success());
+        assertEquals("B", sent.get().path("arguments").path("dataset_ids").get(0).asText());
+        returning = () -> enabled.set(false);
+        var revoked = client.callScoped(TOOL,args,"7",ordinary,grant);
+        assertFalse(revoked.success());
+        assertNull(revoked.body());
+        assertFalse(client.callScoped(TOOL,args,"7",ordinary,grant).success());
+        assertEquals(2,methods.stream().filter("tools/call"::equals).count());
+        verify(access, never()).accessible(anyLong());
     }
 
     @Test void rejectsChangesWhileUpstreamIsResponding() {

@@ -155,6 +155,22 @@ class HitlIntegrationTest {
             assertFalse(Files.exists(workspace.resolve("notes/审批记录.md")));
         }
     }
+    @Test void rollbackAllowsNewTurnAfterCancelledApproval() throws Exception {
+        Files.writeString(workspace.resolve(".chat-files-instance"), "fixture");
+        try (var sessions = database.sessions(workspace, new ScriptModel())) {
+            pending(sessions);
+            var c = card(sessions);
+            assertThrows(IllegalStateException.class, () -> sessions.submit("test", "too-early", "不能唤醒未答请求"));
+            sessions.cancelPending("test", c.turnId());
+            assertEquals("cancelled", card(sessions).hitl().interactionStatus());
+            var next = sessions.submit("test", "read-next", "只读查询");
+            assertNotEquals(c.turnId(), next.turnId());
+            waitFor(() -> sessions.task("test", next.commandId()).settled());
+            assertEquals(0, dispatchCount(sessions));
+            assertFalse(Files.exists(workspace.resolve("notes/审批记录.md")));
+        }
+    }
+
     @Test void 取消后旧卡片不能恢复任务() throws Exception {
         try (var sessions = database.sessions(workspace, new ScriptModel())) {
             pending(sessions);

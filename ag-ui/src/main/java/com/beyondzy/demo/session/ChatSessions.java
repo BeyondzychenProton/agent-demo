@@ -44,6 +44,7 @@ import com.beyondzy.demo.config.skill.SkillTurnMiddleware;
 import com.beyondzy.demo.config.skill.SkillTurn;
 import com.beyondzy.demo.service.skill.SkillVisibilityService;
 import io.agentscope.core.middleware.MiddlewareBase;
+import com.beyondzy.demo.config.chat.DelegationTools;
 import io.agentscope.core.skill.SkillFilter;
 import io.agentscope.core.skill.repository.AgentSkillRepository;
 import java.nio.file.Path;
@@ -68,8 +69,13 @@ public final class ChatSessions implements AutoCloseable {
     private final HitlService hitl = new HitlService();
     private final HarnessAgent agent;
     private final List<String> mcpToolNames;
+    private final List<McpBoundTool> mountedTools;
+
+    /** 岗位只复制已发现工具的定义，不能再次触发启动发现或覆盖进程注册表。 */
+    public List<McpBoundTool> mountedTools() { return mountedTools; }
     private final java.util.Set<String> approvalUpgraded = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final SessionLogStore store;
+    private final DelegationTools delegationTools;
     private final UserWorkspaceLog userLog;
     private final String defaultUserId;
     private final AgentSessionService agentSessions;
@@ -299,6 +305,9 @@ public final class ChatSessions implements AutoCloseable {
         // 时钟用于将会议中的相对日期转换为绝对时间。
         Toolkit toolkit = office == null ? new Toolkit() :
                 new Toolkit(io.agentscope.core.tool.ToolkitConfig.builder().parallel(false).build());
+        delegationTools = tracingMiddlewares == null ? null : tracingMiddlewares.stream()
+                .filter(DelegationTools.class::isInstance).map(DelegationTools.class::cast).findFirst().orElse(null);
+        if (delegationTools != null) delegationTools.install(toolkit);
         toolkit.registerTool(new ClockTools());
         toolkit.registerTool(new com.beyondzy.demo.tools.UserChoiceTools());
         if (users != null) toolkit.registerAgentTool(new CurrentUserTool(users));
@@ -321,6 +330,7 @@ public final class ChatSessions implements AutoCloseable {
         if (toolkit.getToolNames().contains(com.beyondzy.demo.config.chat.HtmlUiPolicy.TOOL_NAME))
             throw new IllegalStateException("内部HTML工具名称与已注册工具冲突");
         toolkit.registerAgentTool(new com.beyondzy.demo.tools.HtmlArtifactTool(htmlArtifacts, htmlUiPolicy));
+        mountedTools = List.copyOf(mcpTools);
         boolean mcpToolsMounted = !mcpTools.isEmpty();
         if (!servers.isEmpty() && !mcpToolsMounted) {
             logger.warn("MCP 已配置，但没有挂上工具");
@@ -382,6 +392,7 @@ public final class ChatSessions implements AutoCloseable {
                     .middleware(new FileTurnMiddleware(office, this::publishInputs));
         }
         // 先挂 OtelTracingMiddleware，再挂补属性的 middleware。列表前者在洋葱外层，后者才能写到已打开的 span。
+        if (delegationTools == null) agentBuilder.middleware(DelegationTools.disabledGuard());
         if (tracingMiddlewares != null) {
             for (MiddlewareBase middleware : tracingMiddlewares) {
                 if (middleware != null) {
@@ -522,11 +533,26 @@ public final class ChatSessions implements AutoCloseable {
     private AgentSession executionSession(String id) {
         var handle = session(id);
         // submit/respond 内部也会调用 start。回退后即使本轮无附件，也不能顺带唤醒旧任务。
-        if (rollback && (!handle.pending().isEmpty() || handle.tasks().stream().anyMatch(t ->
-                !Set.of("completed", "failed", "cancelled", "rejected").contains(t.status()))))
+        if (rollback && (!handle.pending().isEmpty() || hasUnfinishedTasks(handle)))
             throw new IllegalStateException("文件任务尚未收口，已暂停自动恢复");
         if (office != null) upgradeApproval(office.bind(activeUserId(), id));
         return handle;
+    }
+
+    private static boolean hasUnfinishedTasks(AgentSession handle) {
+        // Task 取 run/end 的状态。取消待答只追加 turn/cancelled，不会重写已挂起的 run。
+        // 仅豁免同一轮已明确取消的挂起记录，排队、运行中、异常中断及未知状态仍阻止恢复。
+        var suspended = new java.util.HashSet<String>();
+        for (var task : handle.tasks()) {
+            if (Set.of("completed", "failed", "cancelled", "rejected").contains(task.status())) continue;
+            if (!"suspended".equals(task.status())) return true;
+            suspended.add(task.turnId());
+        }
+        if (suspended.isEmpty()) return false;
+        for (var turn : io.agentscope.core.session.SessionTurns.read(handle.log()).turns()) {
+            if ("cancelled".equals(turn.status())) suspended.remove(turn.turnId());
+        }
+        return !suspended.isEmpty();
     }
 
     private synchronized void upgradeApproval(RuntimeContext context) {
@@ -1020,16 +1046,25 @@ public final class ChatSessions implements AutoCloseable {
         return submitWithActivity(session, requestId, text, selected, uiVersion, uiChannel, uiSubmission, htmlUiVersion, null);
     }
 
-    public synchronized Submission submitWithActivity(String session, String requestId, String text,
+    public Submission submitWithActivity(String session, String requestId, String text,
             com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
             com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion,
             List<String> attachmentIds) {
+        return submitWithActivity(session,requestId,text,selected,uiVersion,uiChannel,uiSubmission,htmlUiVersion,attachmentIds,null);
+    }
+
+    public synchronized Submission submitWithActivity(String session, String requestId, String text,
+            com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+            com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion,
+            List<String> attachmentIds, String workReference) {
         validateText(text);
         String checked = id(session);
         String request = id(requestId);
         if (attachmentIds != null && attachmentIds.stream().anyMatch(java.util.Objects::isNull))
             throw new IllegalArgumentException("INVALID_ATTACHMENTS");
         List<String> ids = attachmentIds == null ? List.of() : List.copyOf(attachmentIds);
+        if (workReference != null && (delegationTools == null || !ids.isEmpty() || selected != null || uiSubmission != null))
+            throw new IllegalArgumentException("成果引用仅支持单独的只读提问");
         boolean fileMode = files != null && files.enabled();
         if (!ids.isEmpty() && !fileMode) throw new IllegalArgumentException("FILES_DISABLED");
         if (!fileMode) assertAccessible(checked);
@@ -1065,6 +1100,8 @@ public final class ChatSessions implements AutoCloseable {
             if (!FileInbox.input(accepted).equals(ids)) throw new IllegalStateException("ATTACHMENT_MISMATCH");
             accepted.messages().stream().map(Msg::getMetadata)
                     .findFirst().ifPresent(metadata::putAll);
+            if (!java.util.Objects.equals(workReference,metadata.get(DelegationTools.REFERENCE)))
+                throw new IllegalStateException("同一请求不能更换引用成果");
         } else if (chatSkills != null) {
             var snapshot = visibleSkills();
             if (selected != null && snapshot.skills().stream().noneMatch(skill -> skill.getName().equals(selected.name())
@@ -1076,6 +1113,10 @@ public final class ChatSessions implements AutoCloseable {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
         if (accepted == null) {
+            if (workReference != null) {
+                delegationTools.validateReference(activeUserId(),checked,workReference);
+                metadata.put(DelegationTools.REFERENCE,workReference);
+            }
             if (!ids.isEmpty()) {
                 files.validateBatch(scope, ids, FileInbox.occupied(sessionLog));
                 metadata.put(FileInbox.KEY, Map.of("attachment_ids", ids));

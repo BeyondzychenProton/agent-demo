@@ -12,6 +12,7 @@ import io.agentscope.core.permission.PermissionDecision;
 import io.agentscope.core.tool.ToolBase;
 import io.agentscope.core.tool.ToolCallParam;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import reactor.core.publisher.Mono;
 
@@ -29,8 +30,17 @@ public final class McpBoundTool extends ToolBase {
     private final String sourceName;
     private final boolean write;
     private final McpToolDefinition definition;
+    private final McpGrant.Factory specialist;
+
+    public McpBoundTool forSpecialist(McpGrant.Factory factory) {
+        return new McpBoundTool(server, getName(), definition, java.util.Objects.requireNonNull(factory));
+    }
 
     public McpBoundTool(McpServer server, String registeredName, McpToolDefinition definition) {
+        this(server, registeredName, definition, null);
+    }
+
+    private McpBoundTool(McpServer server, String registeredName, McpToolDefinition definition, McpGrant.Factory specialist) {
         super(ToolBase.builder()
                 .name(registeredName)
                 .description(describe(server, definition))
@@ -39,6 +49,7 @@ public final class McpBoundTool extends ToolBase {
                 .concurrencySafe(!definition.write()));
         if (server == null) throw new IllegalArgumentException("MCP 服务不能为空");
         this.server = server;
+        this.specialist = specialist;
         this.sourceName = definition.name();
         this.write = definition.write();
         this.definition = definition;
@@ -56,6 +67,22 @@ public final class McpBoundTool extends ToolBase {
         return write;
     }
 
+    /** 调用时动态确认只读属性和平台策略。 */
+    public boolean canCheckMeeting() {
+        return !write && "mantianxing".equals(server.id()) && "calendar.verify".equals(sourceName)
+                && server.approvalPolicy(sourceName) == com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO;
+    }
+
+    public boolean checkMeeting(String meeting, Map<String,Object> approved, McpGrant grant) {
+        if (!canCheckMeeting() || !grant.allows(server.id(), sourceName, grant.userId())) return false;
+        var args = com.beyondzy.demo.mcp.mantianxing.MeetingVerification.arguments(approvalSchema(),meeting,approved);
+        if (args.isEmpty()) return false;
+        var result = server.callScoped(sourceName, args, grant.userId(), null, grant);
+        var facts = com.beyondzy.demo.mcp.mantianxing.MeetingReceipt.metadata(approvalIdentity(), false, args, result);
+        return facts.get(com.beyondzy.demo.mcp.mantianxing.MeetingReceipt.KEY) instanceof Map<?,?> data
+                && "VERIFIED".equals(data.get("status")) && meeting.equals(data.get("meeting"));
+    }
+
     public Map<String, String> approvalIdentity() {
         return Map.of("serviceKey", server.id(), "sourceToolKey", sourceName, "registeredName", getName(),
                 "definitionHash", McpDefinitions.hash(definition));
@@ -68,7 +95,8 @@ public final class McpBoundTool extends ToolBase {
             Map<String, Object> toolInput, PermissionContextState context) {
         return Mono.fromCallable(() -> {
             var policy = java.util.Objects.requireNonNull(server.approvalPolicy(sourceName));
-            if (policy == com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO)
+            if (policy == com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO
+                    && (specialist == null || (!write && !specialist.requireApproval(server.id(), sourceName))))
                 return PermissionDecision.allow(getName());
             // SDK 的 safety 自检优先于 ALLOW/BYPASS 回退，避免管理员的 ASK 被放行。
             return PermissionDecision.builder().behavior(io.agentscope.core.permission.PermissionBehavior.ASK)
@@ -84,6 +112,20 @@ public final class McpBoundTool extends ToolBase {
         Map<String, Object> arguments = param == null || param.getInput() == null
                 ? Map.of()
                 : param.getInput();
+        if (specialist != null) {
+            if ("mantianxing".equals(server.id()) && "room.reserve".equals(sourceName)
+                    && !com.beyondzy.demo.mcp.mantianxing.MeetingVerification.bookingIssues(arguments).isEmpty())
+                return Mono.just(ToolResultBlock.error("预约参数不完整或无效，未发送"));
+            var grant = specialist.authorize(runtime, param.getToolUseBlock());
+            if (grant == null || !grant.allows(server.id(), sourceName, userId))
+                return Mono.just(ToolResultBlock.error("当前岗位无权执行该操作"));
+            var call = isKnowledgeRetrieval() ? SkillTurn.forCall(runtime, param.getToolUseBlock()) : null;
+            var response = server.callScoped(sourceName, arguments, userId, call, grant);
+            var result = toResult(response);
+            var facts = com.beyondzy.demo.mcp.mantianxing.MeetingReceipt.metadata(
+                    approvalIdentity(), write, arguments, response);
+            return Mono.just(facts.isEmpty() ? result : ToolResultBlock.of(result.getOutput(), facts).withState(result.getState()));
+        }
         McpCallResult result = isKnowledgeRetrieval()
                 ? server.callTool(sourceName, arguments, userId,
                         SkillTurn.forCall(runtime, param == null ? null : param.getToolUseBlock()))

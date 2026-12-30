@@ -31,14 +31,14 @@ WHERE b.agent_id=#{agentId} AND (b.version_id IS NULL OR v.state='PUBLISHED')
 
     @Select(
             """
-SELECT DISTINCT s.id, s.name, s.status, v.visible_scope, v.owner_dept_id, v.created_by AS create_by
+SELECT DISTINCT s.id, s.name, s.status, b.version_id, v.visible_scope, v.owner_dept_id, v.created_by AS create_by
 FROM ai_agent_skill b JOIN agentscope_skills s ON s.id=b.skill_id
 JOIN ai_skill_version v ON v.id=b.version_id AND v.skill_id=s.id AND v.state='PUBLISHED'
 JOIN ai_skill_version_dependency d ON d.version_id=v.id
 WHERE b.agent_id=#{agentId} AND d.mapping_state='CONFIRMED'
   AND d.target_kind='MCP_TOOL' AND d.target_provider_key=#{provider} AND d.target_tool_key=#{tool}
 UNION
-SELECT DISTINCT s.id, s.name, s.status, v.visible_scope, v.owner_dept_id, v.created_by AS create_by
+SELECT DISTINCT s.id, s.name, s.status, b.version_id, v.visible_scope, v.owner_dept_id, v.created_by AS create_by
 FROM app_permission_tool_baseline baseline
 JOIN ai_agent_skill b ON b.skill_id=baseline.skill_id AND b.version_id=baseline.version_id
 JOIN agentscope_skills s ON s.id=b.skill_id

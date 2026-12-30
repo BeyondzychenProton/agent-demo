@@ -22,6 +22,15 @@ public interface KnowledgeAccessService {
     /** 纠错提示只列出当前可用的候选，不在这里授予检索权限。 */
     java.util.Set<Long> availableSkills(long userId, Collection<Long> candidates);
 
+    default java.util.Set<Long> availableSkills(long userId, String agentId, Collection<Long> candidates) {
+        return java.util.Set.of();
+    }
+
     /** 只接受本轮已核实的稳定 Skill ID，当前准入失效时终止调用。 */
     List<Target> forSkill(long userId, long skillId);
+
+    /** 岗位默认范围仅在 Skill 未指定库时生效。旧实现不自动放开范围。 */
+    default List<Target> forAgent(long userId, String agentId, Long skillId, java.util.Set<Long> defaults) {
+        return List.of();
+    }
 }

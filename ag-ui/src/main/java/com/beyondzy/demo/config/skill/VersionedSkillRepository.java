@@ -58,11 +58,12 @@ public final class VersionedSkillRepository implements RuntimeContextSkillReposi
             originalIds = Map.copyOf(originalIds);
         }
 
-        /** 文件模式只保留获准技能及其检索身份。 */
+        /** 文件模式移除本次被过滤的技能。恢复时已撤权的历史 ID 仅用于识别旧请求，不能还原正文。 */
         public Snapshot filter(java.util.function.Predicate<AgentSkill> approved) {
             var allowed = skills.stream().filter(approved).toList();
             var ids = new java.util.HashMap<>(originalIds);
-            ids.keySet().retainAll(allowed.stream().map(AgentSkill::getName).toList());
+            var names = allowed.stream().map(AgentSkill::getName).collect(java.util.stream.Collectors.toSet());
+            for (var skill : skills) if (!names.contains(skill.getName())) ids.remove(skill.getName());
             return new Snapshot(allowed, ids);
         }
     }

@@ -86,7 +86,8 @@ public class ChatController {
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
         return json(() -> {
             var submission = sessions.submitWithActivity(id, body.request_id(), body.message(), body.selected_skill(),
-                    body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version(), body.attachment_ids());
+                    body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version(), body.attachment_ids(),
+                    body.work_reference());
             var task = submission.task();
             return new TurnReceipt(task.commandId(), task.turnId(), task.runId(), task.status(), task.error(),
                     submission.lastMessageTime());

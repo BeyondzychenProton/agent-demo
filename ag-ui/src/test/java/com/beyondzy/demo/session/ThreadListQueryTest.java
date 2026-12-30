@@ -51,7 +51,10 @@ class ThreadListQueryTest {
             assertEquals(1001, last.threads().get(3).updatedAt());
             assertNull(last.nextCursor());
             assertEquals(1L, db.agentSessions.findUserId("session-chat", "row-0"));
-            db.agentSessions.register(2, "session-chat", "row-0");
+            assertThrows(SessionNotFoundException.class, () -> db.agentSessions.register(2, "session-chat", "row-0"));
+            // 正常登记已拦截异主写入。直接模拟 V26 之前的冲突行，仍需验证分页读取拒绝冲突。
+            db.jdbc.update("INSERT INTO agent_session(user_id,agent_id,session_id,gmt_create,gmt_modified) "
+                    + "VALUES (2,'session-chat','row-0',NOW(),NOW())");
             assertThrows(SessionNotFoundException.class, () -> sessions.threads(20, second.nextCursor()));
             assertTrue(firstQueries > 0 && firstQueries == 1, "首页查询数 " + firstQueries);
             assertTrue(nextQueries > 0 && nextQueries == 1, "续页查询数 " + nextQueries);

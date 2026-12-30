@@ -9,6 +9,7 @@ import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
 import { clearSkillManagementRoute, hasSkillManagementRoute } from "@/components/skillPackages";
 import { ApprovalBar } from "@/components/ApprovalBar";
+import { WorkPanel, type WorkReference } from "@/components/chat/WorkPanel";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { WindowedTranscript } from "@/components/WindowedTranscript";
 import { useThreadCatalog } from "@/readmodel/threadCatalog";
@@ -49,6 +50,18 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const config = useCopilotChatConfiguration();
   const threadId = config?.threadId;
   const catalog = useThreadCatalog(h5);
+  const [quote,setQuote] = useState<WorkReference & { target: string }>();
+  const reference = quote?.target === threadId ? quote : undefined;
+  const startQuote = (source: WorkReference) => {
+    if (!config) return;
+    const target = crypto.randomUUID();
+    sessionStorage.removeItem("session-chat.active-thread");
+    catalog.startNewThread();
+    setQuote({ ...source,target });
+    config.setActiveThreadId(target, { explicit: true });
+    closeNarrowSidebar();
+  };
+  const quoteProps = { reference, onQuote: startQuote, clearQuote: () => setQuote(undefined) };
   const sidebarScroll = useRef(0);
   const newThread = () => {
     sessionStorage.removeItem("session-chat.active-thread");
@@ -95,7 +108,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
             <button type="button" onClick={newThread} disabled={!threadId}>新对话</button>
           </nav>
         </header>
-        {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} h5 /></OpenUiUser.Provider> : (
+        {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} h5 {...quoteProps} /></OpenUiUser.Provider> : (
           <p className="m-auto text-sm text-muted-foreground" role="status">正在初始化会话…</p>
         )}
       </section>
@@ -137,7 +150,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}
             </header>
-            <OpenUiTheme.Provider value={theme}><OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} /></OpenUiUser.Provider></OpenUiTheme.Provider>
+            <OpenUiTheme.Provider value={theme}><OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} {...quoteProps} /></OpenUiUser.Provider></OpenUiTheme.Provider>
           </section>
         ) : (
           <div className="relative flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -155,18 +168,25 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
 }
 
 const suggestedPrompts = ["安排一场会议", "查看我的会议", "你可以帮我做什么？"];
+const referencePrompts = ["概括这份成果的主要结论", "检查结论的依据和缺口", "整理成一段简短的工作汇报"];
+const receiptPrompts = ["当时的办理结果是什么？", "这条回执能证明什么？", "还有哪些信息需要另查？"];
 
-function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) {
+type QuoteProps = { reference?: WorkReference; clearQuote: () => void };
+function ChatBody({ threadId, h5 = false, onQuote, ...quote }: QuoteProps & {
+  threadId: string; h5?: boolean; onQuote: (source: WorkReference) => void;
+}) {
   const [text, setText] = useState("");
   return <>
     <div className={h5 ? "h5-transcript" : "chat-transcript flex min-h-0 min-w-0 flex-1 flex-col"}>
-      <WindowedTranscript pcFiles={!h5} threadId={threadId} emptyState={h5 ? (
-        <div className="h5-welcome">
+      <WindowedTranscript pcFiles={!h5} threadId={threadId} emptyState={h5 || quote.reference ? (
+        <div className={h5 ? "h5-welcome" : "work-welcome"}>
           <Sparkle aria-hidden size={36} />
-          <h2>你好，我是海卓大脑</h2>
-          <p>想做什么，直接告诉我。</p>
-          <div className="h5-prompts">
-            {suggestedPrompts.map(prompt => (
+          <h2>{quote.reference?.receiptOnly ? "想了解这条历史回执的什么信息？" :
+            quote.reference ? "想怎样使用这份成果？" : "你好，我是海卓大脑"}</h2>
+          <p>{quote.reference?.receiptOnly ? "仅引用当时的办理状态。本轮不会查询现状或再次办理。" :
+            quote.reference ? "本轮只读引用选定版本，不执行操作。" : "想做什么，直接告诉我。"}</p>
+          <div className={h5 ? "h5-prompts" : "work-prompts"}>
+            {(quote.reference?.receiptOnly ? receiptPrompts : quote.reference ? referencePrompts : suggestedPrompts).map(prompt => (
               <button type="button" key={prompt} onClick={() => setText(prompt)}>
                 {prompt}<ArrowRight size={16} aria-hidden />
               </button>
@@ -176,19 +196,20 @@ function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) 
       ) : undefined} />
     </div>
     <div className={h5 ? "h5-composer-footer" : "chat-footer min-w-0 shrink-0"}>
+      <WorkPanel threadId={threadId} onQuote={onQuote} />
       <ApprovalBar threadId={threadId} />
-      <ChatInput threadId={threadId} text={text} setText={setText} h5={h5} />
+      <ChatInput threadId={threadId} text={text} setText={setText} h5={h5} {...quote} />
     </div>
   </>;
 }
 
-function ChatInput({ threadId, text, setText, h5 }: {
+function ChatInput({ threadId, text, setText, h5, reference, clearQuote }: QuoteProps & {
   threadId: string; text: string; setText: (text: string) => void; h5: boolean;
 }) {
   const view = useThreadView(threadId);
   const submission = view.submission;
   const caps = useContext(UiCapabilitiesContext).files;
-  const upload = caps?.uploadEnabled === true && !h5;
+  const upload = caps?.uploadEnabled === true && !h5 && !reference;
   const draft = useChatAttachments(threadId, upload, caps?.inputFormats);
   const [selectedSkill, setSelectedSkill] = useState<ChatSkill>();
   useEffect(() => {
@@ -200,12 +221,15 @@ function ChatInput({ threadId, text, setText, h5 }: {
   const send = async (message: string, retry = false) => {
     if (!retry && draft.blocked) return;
     await submitMessage(threadId, message, { retry, selectedSkill, attachmentIds: upload ? draft.ids : undefined,
-      onStarted: () => { if (!retry) { draft.clear(); setText(""); setSelectedSkill(undefined); } } });
+      workReference: reference?.reference,
+      onStarted: () => { if (!retry) { if (reference) clearQuote(); draft.clear(); setText(""); setSelectedSkill(undefined); } } });
   };
   const notice = submission?.phase === "uncertain" || submission?.phase === "rejected" ? submission.error
     : "";
   return (
     <div data-copilotkit className="w-full min-w-0 pt-1">
+      {reference && <div className="work-reference"><span>只读引用 · {reference.label}</span>
+        <button type="button" onClick={clearQuote} aria-label="移除引用">移除</button></div>}
       {notice && <p role="status" className="mb-2 text-xs text-muted-foreground">{notice}</p>}
       {submission?.phase === "uncertain" && (
         <><button type="button" onClick={() => void view.refresh()} className="mb-2 mr-3 text-xs underline">核对原请求</button>
@@ -222,7 +246,7 @@ function ChatInput({ threadId, text, setText, h5 }: {
           </button>
         </form>
       ) : <ChatComposer attachments={upload ? draft : undefined} text={text} setText={setText} disabled={view.submissionBlocked}
-        selected={selectedSkill} onSelect={setSelectedSkill} onSend={() => void send(text)} />}
+        selected={selectedSkill} onSelect={setSelectedSkill} allowSkills={!reference} onSend={() => void send(text)} />}
     </div>
   );
 }

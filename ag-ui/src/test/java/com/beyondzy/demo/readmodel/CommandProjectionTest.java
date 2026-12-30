@@ -16,6 +16,18 @@ class CommandProjectionTest {
         return event("inbox/accepted", null, new SessionInbox.Command(id, kind, "turn", List.of(), List.of()));
     }
 
+    @Test void 任务视图可读取早期命令且不扩大聊天检查点() {
+        var projection=new CommandProjection();
+        for (int i=0;i<70;i++) {
+            projection.inbox(accepted("job-"+i,"submit"));
+            projection.inbox(event("inbox/opened","run-"+i,Map.of()));
+            projection.execution(event("run/end","run-"+i,Map.of("status","completed")));
+        }
+        assertEquals(70,projection.allCommands().size());
+        assertEquals("completed",projection.allCommands().getFirst().status());
+        assertEquals(64,projection.checkpoint().commands().size());
+    }
+
     @Test void 已接收与执行收尾都不能被视为完成() {
         var projection = new CommandProjection(); projection.inbox(accepted("one", "submit"));
         assertEquals("queued", projection.checkpoint().commands().get(0).status());

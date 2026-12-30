@@ -6,7 +6,8 @@ import { apiFetch } from "@/auth/api";
 export interface ChatSkill { name: string; description: string; contentHash: string }
 
 /** 受控文本输入与单次技能选择，仅桌面文件模式提供附件。 */
-export function ChatComposer({ text, setText, disabled, selected, onSelect, onSend, attachments }: {
+export function ChatComposer({ text, setText, disabled, selected, onSelect, onSend, attachments, allowSkills = true }: {
+  allowSkills?: boolean;
   text: string; setText: (value: string) => void; disabled: boolean;
   attachments?: Attachments; selected?: ChatSkill; onSelect: (skill?: ChatSkill) => void; onSend: () => void;
 }) {
@@ -50,9 +51,10 @@ export function ChatComposer({ text, setText, disabled, selected, onSelect, onSe
     {attachments && <FileDrafts draft={attachments} />}
     {selected && <div className="chat-selected-skill"><span>@{selected.name}</span>
       <button type="button" disabled={disabled} aria-label="移除选定技能" onClick={() => onSelect(undefined)}><X size={13}/></button></div>}
-    <textarea ref={input} aria-label="消息" rows={2} placeholder="向海豚提问，或按@调用技能" value={text} disabled={disabled}
+    <textarea ref={input} aria-label="消息" rows={2}
+      placeholder={allowSkills ? "向海豚提问，或按@调用技能" : "针对引用内容提问"} value={text} disabled={disabled}
       aria-controls={open ? "chat-skills" : undefined} aria-expanded={open} aria-activedescendant={open ? `chat-skill-${index}` : undefined}
-      onChange={event => { const value = event.target.value; setText(value); setOpen(!selected && /(?:^|\s)@[^\s@]*$/.test(value)); }}
+      onChange={event => { const value = event.target.value; setText(value); setOpen(allowSkills && !selected && /(?:^|\s)@[^\s@]*$/.test(value)); }}
       onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;

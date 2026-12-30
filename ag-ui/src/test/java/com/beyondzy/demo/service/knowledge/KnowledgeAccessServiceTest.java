@@ -82,6 +82,19 @@ class KnowledgeAccessServiceTest {
     }
 
     @Test
+    void specialistUsesOwnBindingsAndExplicitEmptyIntersectionNeverFallsBack() {
+        assertEquals(List.of("product"), ids(service.forAgent(11,"meeting",null,Set.of(1L))));
+        assertThrows(IllegalStateException.class, () -> service.forAgent(11,"meeting",9L,Set.of(1L)));
+        var assigned = skills.listBound("session-chat");
+        when(skills.listBound("meeting")).thenReturn(assigned);
+        assertEquals(List.of("product"), ids(service.forAgent(11,"meeting",9L,Set.of(1L))));
+        when(bindings.bySkills(List.of(9L))).thenReturn(List.of(binding(2)));
+        assertEquals(List.of("policy"), ids(service.forAgent(11,"meeting",9L,Set.of(1L))));
+        when(bindings.bySkills(List.of(9L))).thenReturn(List.of(binding(3)));
+        assertTrue(service.forAgent(11,"meeting",9L,Set.of(1L)).isEmpty());
+    }
+
+    @Test
     void skillCanOnlyNarrowCurrentUserAccess() {
         assertEquals(List.of("product", "policy"), ids(service.accessible(11)));
         assertEquals(List.of("product", "policy"), ids(service.forSkill(11, 9)));

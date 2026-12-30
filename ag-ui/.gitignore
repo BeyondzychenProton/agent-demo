@@ -1,4 +1,5 @@
 /target/
+/config/application.properties
 .agentscope/
 .env
 .env.*

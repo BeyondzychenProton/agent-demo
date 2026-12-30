@@ -82,6 +82,9 @@ public final class HitlService {
         SessionLog log = session.log();
         SessionLog inbox = log.inbox();
         for (int attempt = 0; attempt < 4; attempt++) {
+            // 恢复后下一条排队命令可能正在连续追加。仅退避重读，不重复提交答复。
+            if (attempt > 0) java.util.concurrent.locks.LockSupport.parkNanos(
+                    java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(10L << (attempt - 1)));
             long seq = log.head().seq(), inputSeq = inbox.head().seq();
             List<SessionEvent> facts = new ArrayList<>(), inputs = new ArrayList<>();
             log.scan(0, seq).forEach(facts::add);
@@ -185,7 +188,8 @@ public final class HitlService {
                     reason = decision.getReason();
                 } else state = "reconciling";
             }
-            if (cancelled.contains(request.turnId())) state = "cancelled";
+            // 选择已经生效，稍后取消同轮待审批操作不能改写该选择的事实。
+            if (cancelled.contains(request.turnId()) && !"selected".equals(state)) state = "cancelled";
             boolean canRespond = state.equals("pending");
             // 审批摘要只使用请求产生之前的查询事实，后续取消结果或空列表不能改写已审批的内容。
             Object payload = call.getMetadata().containsKey(com.beyondzy.demo.contract.ApprovalPresentation.METADATA_VERSION_KEY)
@@ -405,11 +409,23 @@ public final class HitlService {
      * 重复取消返回已保存结果；不使用 close/interrupt 冒充任务取消。
      */
     public Map<String, String> cancel(AgentSession session, String turnId) {
+        return cancel(session, turnId, null);
+    }
+
+    /** 指定请求时只允许取消当前待答步骤。同轮较早完成的业务选择没有外部写入效果。 */
+    public Map<String, String> cancel(AgentSession session, String turnId, String requestId) {
         return coordinated(session.sessionId(), () -> {
             var turn = SessionTurns.read(session.log()).latest();
             if (turn == null || !turn.turnId().equals(turnId)) throw new IllegalStateException("只能取消当前待答任务");
             if (turn.status().equals("cancelled")) return Map.of("turnId", turnId, "status", "cancelled");
-            var related = interactions(session).values().stream().filter(i -> i.turnId().equals(turnId)).toList();
+            var current = interactions(session);
+            if (requestId != null) {
+                var target = current.get(requestId);
+                if (target == null || !turnId.equals(target.turnId()) || !target.hitl().canRespond())
+                    throw new IllegalStateException("只能取消当前待答请求");
+            }
+            var related = current.values().stream().filter(i -> i.turnId().equals(turnId))
+                    .filter(i -> requestId == null || !"selected".equals(i.hitl().interactionStatus())).toList();
             if (related.isEmpty() || related.stream().anyMatch(i -> !i.hitl().interactionStatus().equals("pending")))
                 throw new IllegalStateException("任务已接收答复或不再等待审批，不能按待答方式取消");
             try {

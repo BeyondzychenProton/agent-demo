@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pickOldestPending } from "../src/components/chat/pickOldestPending.ts";
+import { canStopWait, pickOldestPending } from "../src/components/chat/pickOldestPending.ts";
 import type { ViewItem } from "../src/readmodel/threadStore.ts";
 
 function tool(id: string, canRespond: boolean, status: "suspended" | "completed" = "suspended"): ViewItem {
@@ -25,4 +25,17 @@ test("picks first suspended canRespond item", () => {
 
 test("returns null when none actionable", () => {
   assert.equal(pickOldestPending([tool("a", false), tool("b", false, "completed")]), null);
+});
+
+test("只允许结束唯一未答复的框架等待，不动业务审批或已接收的请求", () => {
+  const card = tool("a", true).item;
+  if (card.kind !== "tool-card" || !card.hitl) throw new Error("缺少测试审批");
+  card.hitl.interactionStatus = "pending";
+  assert.equal(canStopWait(card, 1), false);
+  card.name = "wait_async_results";
+  assert.equal(canStopWait(card, 1), true);
+  assert.equal(canStopWait(card, 2), false);
+  assert.equal(canStopWait({ ...card, status: "interrupted" }, 1), false);
+  card.hitl.commandId = "accepted";
+  assert.equal(canStopWait(card, 1), false);
 });

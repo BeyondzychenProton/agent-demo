@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>海卓大脑 · 会议服务单人试点</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#f3f6f6;color:#193549;font:15px/1.75 "Microsoft Yahei",sans-serif}
+main{max-width:780px;margin:auto;padding:38px 20px}header,form{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+header{color:#126f65;padding-bottom:14px;border-bottom:2px solid #18786d;font-weight:bold}h1{font-size:29px;margin:23px 0 0}h2{font-size:18px;margin:0 0 12px}
+article{background:white;border:1px solid #d8e4e3;border-radius:12px;padding:24px;margin:17px 0}a{color:#11685f}
+p{margin:6px 0;color:#506679}form{justify-content:start;margin:18px 0}input,button{font:inherit;border-radius:7px;padding:8px 14px;max-width:100%}
+input{border:1px solid #9bb4bd}button{background:#116c61;color:white;border:0;cursor:pointer}button:disabled{background:#dce5e8;color:#576974;cursor:default}
+#state{padding:12px 15px;border-left:4px solid #127569;background:#edf7f3;overflow-wrap:anywhere}
+#state[data-error=true]{background:#fff6e6;border-color:#b17416}#publish{margin-top:16px}
+</style>
+<main>
+<header>海卓大脑　/　本地试点<a href="/">返回工作台</a></header>
+<h1>会议服务 · 单人发布</h1>
+<p>meeting-pilot　·　仅首次发布，已有版本不会覆盖。</p>
+<article>
+<h2>授权范围</h2>
+<p>岗位和两个工具只授予同一名员工，不授权部门。一次预约须由本人审批，核验只使用原会议、原名单和原时段。未配置取消、知识库或材料转发。</p>
+<form id="lookup">
+<label for="employee">员工姓名</label><input id="employee" autocomplete="off" required maxlength="80">
+<button id="preview" disabled>核对授权</button>
+</form>
+<div id="state" role="status">正在检查本机岗位开关与登录会话…</div>
+<button id="publish" disabled>发布单人岗位</button>
+</article>
+<p>发布只改变岗位授权，不发起预约。遇到响应中断时，先刷新核对已发布版本。</p>
+</main>
+<script type="module">
+import template from '../ag-ui/src/test/resources/pilot/会议服务试点.json'
+import { prepare, same } from './scripts/meeting-pilot.mjs'
+
+const get = id => document.getElementById(id)
+const state = (text, error=false) => {
+  get('state').textContent = text
+  get('state').dataset.error = String(error)
+}
+const path = '/api/admin/specialists'
+let preview
+async function api(url, options) {
+  const res = await fetch(url, {credentials:'same-origin', cache:'no-store', redirect:'error', ...options})
+  if (!res.ok) throw new Error('接口返回 '+res.status+'，请检查登录状态、管理员权限和当前版本。')
+  return res.json()
+}
+async function check() {
+  if (!import.meta.env.DEV || !['localhost','127.0.0.1'].includes(location.hostname) || window.top !== window.self)
+    throw new Error('仅限本机开发服务。')
+  const me = await api('/api/auth/me')
+  if (!me.admin || me.mustChangePassword) throw new Error('需要当前有效的管理员会话。')
+  const caps = await api('/api/chat/ui-capabilities?channel=web-pc')
+  if (caps.specialists !== true) throw new Error('岗位功能未开启。')
+  return me.userId
+}
+async function current() {
+  return (await api(path)).find(r => r.agentId === 'meeting-pilot')
+}
+function reset() {
+  preview = null
+  get('publish').disabled = true
+}
+get('employee').oninput = reset
+get('lookup').onsubmit = async event => {
+  event.preventDefault()
+  reset()
+  const name = get('employee').value.trim()
+  get('preview').disabled = true
+  try {
+    const admin = await check()
+    const def = prepare(template,await api('/api/admin/permissions'),name)
+    const previous = await current()
+    if (name !== get('employee').value.trim()) throw new Error('姓名已变化，请重新核对。')
+    if (previous) {
+      if (!same(previous.definition,def)) throw new Error('已有其他配置，未覆盖。')
+      state('已发布修订 '+previous.revision+'，仅授权 '+name+'。岗位和两个工具均与单人模板一致。')
+      return
+    }
+    preview = {admin, name, def}
+    state('未发布。仅授权 '+name+'，已唯一匹配启用中的平台账号。岗位与两个工具的授权人数均为 1。')
+    get('publish').disabled = false
+  } catch(e) { state(e.message,true) }
+  finally { get('preview').disabled = false }
+}
+get('publish').onclick = async () => {
+  if (!preview) return
+  const {admin, name, def} = preview
+  reset()
+  get('employee').disabled = get('preview').disabled = true
+  let sent = false
+  try {
+    if (admin !== await check() || !same(def,prepare(template,await api('/api/admin/permissions'),name)) || await current())
+      throw new Error('账号、权限或版本已变化，未写入。')
+    sent = true
+    const release = await api(path+'/meeting-pilot',{method:'PUT',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({expectedRevision:0,definition:def})})
+    const result = await current()
+    if (release.revision !== 1 || result?.revision !== 1 || !same(result.definition,def)) throw new Error('回读不一致')
+    state('修订 1 已发布并回读。仅授权 '+name+'，岗位和两个工具均与单人模板一致。')
+  } catch(e) { state(sent?'发布结果待核对。请刷新后重新查询，勿重复提交。':e.message,true) }
+}
+try {
+  const admin = await check()
+  const visible = (await api('/api/specialists')).some(s=>s.agentId==='meeting-pilot')
+  const role = await current()
+  state('管理员已登录，岗位功能已开启。'+(role?'当前修订 '+role.revision+'。':'当前未发布。')+
+    (visible?'当前账号可见此岗位。':'当前账号不可见此岗位。'))
+  get('preview').disabled = false
+} catch(e) {state(e.message,true)}
+</script>
+</html>

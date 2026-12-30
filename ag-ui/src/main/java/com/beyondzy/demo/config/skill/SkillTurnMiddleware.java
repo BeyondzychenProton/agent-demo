@@ -97,9 +97,10 @@ public final class SkillTurnMiddleware implements MiddlewareBase {
                 return Flux.error(new IllegalStateException("本轮选定技能不可用或当前授权已变化，请重新发起请求"));
             SkillTurn turn = null;
             // SDK 先分配轮次 ID，再进入 onAgent，随后才创建当前执行的日志记录器。
-            if (retrievalTool != null && snapshot != null && context.get(SessionRecorder.TURN_ID_KEY) != null
+            if ((retrievalTool != null || !SkillJdbc.SESSION_AGENT.equals(agentId))
+                    && snapshot != null && context.get(SessionRecorder.TURN_ID_KEY) != null
                     && selected.get(VersionedSkillRepository.TURN_PINS) instanceof String
-                    && retrievalTool.equals(selected.getOrDefault(SkillTurn.TOOL_NAME, retrievalTool))) {
+                    && java.util.Objects.equals(retrievalTool, selected.getOrDefault(SkillTurn.TOOL_NAME, retrievalTool))) {
                 turn = new SkillTurn(context, retrievalTool, name);
                 if (continuation) turn.restore(turnFacts.apply(context));
                 context.put(SkillTurn.class, turn);

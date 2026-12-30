@@ -13,7 +13,13 @@ public record SubmitTurnRequest(
         @Schema(description = "本次Web展示渠道，可空") String ui_channel,
         @Schema(description = "表单提交展示说明，可空") com.beyondzy.demo.contract.UiSubmissionReceipt.Spec ui_submission,
         @Schema(description = "本次HTML协议版本，可空") String html_ui_version,
-        @Schema(description = "按选择顺序提交的暂存文件 ID，可空") java.util.List<String> attachment_ids) {
+        @Schema(description = "按选择顺序提交的暂存文件 ID，可空") java.util.List<String> attachment_ids,
+        @Schema(description = "员工主动引用的固定岗位成果版本，可空") String work_reference) {
+    public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill, String ui_version,
+            String ui_channel, com.beyondzy.demo.contract.UiSubmissionReceipt.Spec ui_submission, String html_ui_version,
+            java.util.List<String> attachment_ids) {
+        this(request_id, message, selected_skill, ui_version, ui_channel, ui_submission, html_ui_version, attachment_ids, null);
+    }
     public SubmitTurnRequest(String request_id, String message, SelectedChatSkill selected_skill, String ui_version,
             String ui_channel, com.beyondzy.demo.contract.UiSubmissionReceipt.Spec ui_submission, String html_ui_version) {
         this(request_id, message, selected_skill, ui_version, ui_channel, ui_submission, html_ui_version, null);

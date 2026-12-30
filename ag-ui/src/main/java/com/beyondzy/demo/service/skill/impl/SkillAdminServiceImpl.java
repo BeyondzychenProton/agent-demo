@@ -38,6 +38,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SkillAdminServiceImpl implements SkillAdminService {
     private com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle;
+    private com.beyondzy.demo.service.agent.SpecialistCatalog specialists;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSpecialists(com.beyondzy.demo.service.agent.SpecialistCatalog specialists) {
+        this.specialists = specialists;
+    }
 
     @org.springframework.beans.factory.annotation.Autowired
     public void setLifecycle(com.beyondzy.demo.service.skill.SkillLifecycleService lifecycle) { this.lifecycle = lifecycle; }
@@ -205,7 +211,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
     @Override
     @Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public SkillAdminView.Agent agent(String agentId) {
-        requireAgent(agentId);
+        String title = requireAgent(agentId);
         var config = bindingConfigs.selectOne(new LambdaQueryWrapper<AgentSkillConfigBean>()
                 .select(AgentSkillConfigBean::getRevision).eq(AgentSkillConfigBean::getAgentId, agentId));
         if (config == null) throw new SkillException(503, "缺少智能体绑定配置，请先执行 V24 迁移");
@@ -227,7 +233,7 @@ public class SkillAdminServiceImpl implements SkillAdminService {
                             version == null ? null : Integer.toString(version.getVersionNo()));
                 })
                 .toList();
-        return new SkillAdminView.Agent(SkillJdbc.SESSION_AGENT, AGENT_TITLE, revision, skillsBound);
+        return new SkillAdminView.Agent(agentId, title, revision, skillsBound);
     }
 
     @Override
@@ -387,8 +393,10 @@ public class SkillAdminServiceImpl implements SkillAdminService {
         return row;
     }
 
-    private static void requireAgent(String agentId) {
-        if (!SkillJdbc.SESSION_AGENT.equals(agentId)) throw new SkillException(404, "智能体不存在: " + agentId);
+    private String requireAgent(String agentId) {
+        if (SkillJdbc.SESSION_AGENT.equals(agentId)) return AGENT_TITLE;
+        if (specialists == null) throw new SkillException(404, "智能体不存在: " + agentId);
+        return specialists.title(agentId);
     }
 
     private SkillAdminView.Detail toDetail(SkillBean row) {

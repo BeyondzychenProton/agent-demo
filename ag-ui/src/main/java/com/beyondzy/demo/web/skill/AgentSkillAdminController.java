@@ -17,8 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
-/** 维护 session-chat 的技能绑定。其他 agentId 由服务返回 404。 */
-@Tag(name = "技能绑定", description = "维护 session-chat 的技能绑定")
+/** 主聊天与已登记的专业岗位各自维护绑定版本。 */
+@Tag(name = "技能绑定", description = "按智能体维护技能绑定")
 @RestController
 @RequestMapping(value = "/api/admin/agents", produces = MediaType.APPLICATION_JSON_VALUE)
 public class AgentSkillAdminController {

@@ -36,7 +36,8 @@ class OfficeCoexistenceTest {
                      new ChatFileSettings(true, true, f.root, "test@sha256:" + "a".repeat(64)),
                      f.files, "", "", "", f.db.display, f.db.readModels, f.db.agentSessions,
                      "http://127.0.0.1:1", "/chat/completions", "isolated", "test", root.resolve("logs").toString(),
-                     f.users, beans.getBeanProvider(McpServer.class), null, null, tracing, 100,
+                     f.users, beans.getBeanProvider(McpServer.class),
+                     beans.getBeanProvider(com.beyondzy.demo.service.agent.WorkCoordinator.class), null, null, tracing, 100,
                      ChatTestDatabase.openUiPolicy(), HtmlUiPolicy.disabled(), null)) {
             assertEquals(true, sessions.fileCapabilities().get("uploadEnabled"));
             assertEquals(true, sessions.fileCapabilities().get("downloadEnabled"));

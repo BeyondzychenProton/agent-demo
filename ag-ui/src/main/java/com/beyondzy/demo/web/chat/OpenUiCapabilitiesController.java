@@ -16,6 +16,8 @@ import reactor.core.publisher.Mono;
 @RestController
 public final class OpenUiCapabilitiesController {
     private final ChatSessions sessions;
+    @org.springframework.beans.factory.annotation.Value("${chat.specialists.enabled:false}")
+    private boolean specialists;
     public OpenUiCapabilitiesController(ChatSessions sessions) { this.sessions = sessions; }
     @GetMapping("/api/chat/ui-capabilities")
     @Operation(summary = "查询当前用户的Web表达能力")
@@ -24,6 +26,7 @@ public final class OpenUiCapabilitiesController {
             String user = UserContext.require();
             var caps = new java.util.LinkedHashMap<String,Object>(sessions.openUiPolicy().capabilities(user, channel));
             caps.put("htmlUi", sessions.htmlUiPolicy().capabilities(user, channel));
+            if (specialists) caps.put("specialists", true);
             if ("web-pc".equals(channel)) caps.put("files", sessions.fileCapabilities());
             return Map.copyOf(caps);
         });

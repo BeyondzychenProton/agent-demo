@@ -22,7 +22,7 @@ import reactor.core.publisher.Flux;
 public final class ReadModelTestServer {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    @Import({ChatController.class, com.beyondzy.demo.web.chat.OpenUiCapabilitiesController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class,
+    @Import({WorkFixture.class, ChatController.class, com.beyondzy.demo.web.chat.OpenUiCapabilitiesController.class, ReadModelController.class, AguiController.class, AguiServiceImpl.class, TestAuth.class,
             com.beyondzy.demo.web.chat.ChatAnswerController.class, com.beyondzy.demo.handler.chat.ChatAnswerExceptionHandler.class,
             com.beyondzy.demo.web.chat.ChatShareController.class, com.beyondzy.demo.web.chat.SharedPageController.class})
     static class Config {
@@ -41,13 +41,17 @@ public final class ReadModelTestServer {
         @Bean org.springframework.web.server.WebFilter testIdentity() {
             return (exchange, chain) -> chain.filter(exchange).contextWrite(ChatTestDatabase.security());
         }
-        @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database) throws Exception {
+        @Bean(destroyMethod = "close") ChatSessions sessions(ChatTestDatabase database,
+                org.springframework.beans.factory.ObjectProvider<com.beyondzy.demo.service.agent.WorkCoordinator> coordinator) throws Exception {
             Path workspace = System.getProperty("demo.test.workspace") == null ? Files.createTempDirectory("展示联调-")
                     : Path.of(System.getProperty("demo.test.workspace"));
             var policy = "on-demand".equals(System.getenv("READ_MODEL_TEST_OPENUI_MODE"))
                     ? new com.beyondzy.demo.config.chat.OpenUiPolicy(true, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.ON_DEMAND,
                             true, true, true, true, Set.of("1"), "isolated-on-demand") : ChatTestDatabase.openUiPolicy();
-            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()), policy);
+            var work = coordinator.getIfAvailable();
+            var sessions = work == null ? database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()), policy)
+                    : database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool(), WorkFixture.booking()), policy,
+                        List.of(new com.beyondzy.demo.config.chat.DelegationTools(work)));
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
@@ -67,10 +71,37 @@ public final class ReadModelTestServer {
             String title = ChatTestDatabase.titleInput(messages, tools);
             if (title != null) return Flux.just(ChatResponse.builder().id("title")
                     .content(List.of(TextBlock.builder().text(title).build())).finishReason("stop").build());
+            if (messages.getLast().getTextContent()!=null && messages.getLast().getTextContent().startsWith("会议系统回执：")) {
+                if (!tools.isEmpty()) throw new AssertionError("自动核验后不能执行其他动作");
+                return Flux.just(ChatResponse.builder().id("checked").content(List.of(TextBlock.builder()
+                        .text("已交回会议办理记录").build())).usage(new io.agentscope.core.model.ChatUsage(160,10,0))
+                        .finishReason("stop").build());
+            }
+            if (messages.stream().anyMatch(m -> m.getTextContent()!=null && m.getTextContent().startsWith("仅供参考的岗位成果"))) {
+                if (!tools.isEmpty()) throw new AssertionError("引用不应允许调用工具");
+                if (messages.stream().anyMatch(m -> m.getTextContent()!=null && m.getTextContent().contains("私有附注")))
+                    throw new AssertionError("其他消息不得跨会话传入");
+                var material = messages.getLast().getTextContent();
+                if (material.contains("历史会议回执")) {
+                    if (material.contains("7182") || material.contains("已交回会议办理记录") || material.contains("回执对账"))
+                        throw new AssertionError("跨会话不应收到编号、原目标或岗位原文");
+                    return Flux.just(ChatResponse.builder().id("receipt-only").content(List.of(TextBlock.builder()
+                            .text("预约当时已核验，当前状态需要另查。").build())).finishReason("stop").build());
+                }
+                return Flux.just(ChatResponse.builder().id("reference").content(List.of(TextBlock.builder()
+                        .text(messages.getLast().getTextContent().contains("甲组达成率") ? "按引用成果，甲组达成率为 90%。" : "未取回").build()))
+                        .finishReason("stop").build());
+            }
             if (tools.isEmpty()) return Flux.just(ChatResponse.builder().id("rewrite")
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            if (text.startsWith("请汇总协作任务（")) {
+                if (tools.size()!=1 || !"review_work".equals(tools.getFirst().getName()))
+                    throw new AssertionError("汇总不应获得执行能力");
+                return WorkFixture.respond(text,messages);
+            }
+            if (text.contains("协作联调")) return WorkFixture.respond(text,messages);
             if (text.startsWith("普通性能样本")) return Flux.range(0, 5).delayElements(Duration.ofMillis(100))
                     .map(index -> ChatResponse.builder().id("latency-" + text).content(List.of(TextBlock.builder()
                             .text(index == 0 ? "首段::" + text : index == 4 ? "完成" : "片段").build()))

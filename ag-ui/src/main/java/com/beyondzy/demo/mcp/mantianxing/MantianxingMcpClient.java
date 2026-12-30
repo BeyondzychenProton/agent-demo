@@ -127,6 +127,12 @@ public final class MantianxingMcpClient implements McpServer {
 
     @Override
     public McpCallResult callTool(String toolName, Map<String, Object> arguments, String userId) {
+        return callScoped(toolName, arguments, userId, null, null);
+    }
+
+    @Override
+    public McpCallResult callScoped(String toolName, Map<String, Object> arguments, String userId,
+            com.beyondzy.demo.config.skill.SkillTurn.Call call, com.beyondzy.demo.mcp.McpGrant grant) {
         String phone;
         try {
             phone = userId == null || userId.isBlank() ? null : phones.phoneOf(userId);
@@ -137,7 +143,7 @@ public final class MantianxingMcpClient implements McpServer {
         if (phone == null || phone.isBlank()) {
             return McpCallResult.failure(McpCallCode.UNAUTHENTICATED, "当前登录用户没有可用手机号", null);
         }
-        return callWithPhone(toolName, arguments, phone, userId);
+        return callWithPhone(toolName, arguments, phone, userId, grant);
     }
 
     private List<McpToolDefinition> listToolsFor(String userPhone) {
@@ -159,7 +165,8 @@ public final class MantianxingMcpClient implements McpServer {
         } finally { discoveryDeadline.remove(); }
     }
 
-    private McpCallResult callWithPhone(String toolName, Map<String, Object> arguments, String userPhone, String userId) {
+    private McpCallResult callWithPhone(String toolName, Map<String, Object> arguments, String userPhone, String userId,
+            com.beyondzy.demo.mcp.McpGrant grant) {
         if (toolName == null || toolName.isBlank()) {
             return McpCallResult.failure(McpCallCode.INVALID_ARGUMENT, "工具名不能为空", null);
         }
@@ -168,7 +175,7 @@ public final class MantianxingMcpClient implements McpServer {
             Map<String, Object> params = new LinkedHashMap<>();
             params.put("name", toolName);
             params.put("arguments", arguments == null ? new LinkedHashMap<>() : new LinkedHashMap<>(arguments));
-            JsonNode result = exchange(userPhone, session, "tools/call", params, true, userId).result();
+            JsonNode result = exchange(userPhone, session, "tools/call", params, true, userId, grant).result();
             return interpret(result);
         } catch (McpCallException error) {
             logger.warn("MCP 工具 {} 调用失败 code={}", toolName, error.code());
@@ -201,12 +208,12 @@ public final class MantianxingMcpClient implements McpServer {
 
     private RpcMessage exchange(
             String userPhone, String sessionId, String method, Map<String, Object> params, boolean expectResult) {
-        return exchange(userPhone, sessionId, method, params, expectResult, null);
+        return exchange(userPhone, sessionId, method, params, expectResult, null, null);
     }
 
     private RpcMessage exchange(
             String userPhone, String sessionId, String method, Map<String, Object> params, boolean expectResult,
-            String userId) {
+            String userId, com.beyondzy.demo.mcp.McpGrant grant) {
         String phone = requirePhone(userPhone);
         int id = ids.incrementAndGet();
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -228,7 +235,11 @@ public final class MantianxingMcpClient implements McpServer {
                     .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload)));
             if (sessionId != null && !sessionId.isBlank()) request.header("Mcp-Session-Id", sessionId);
             // 最终检查必须晚于 initialize，也覆盖用户批准后恢复执行的调用。
-            if ("tools/call".equals(method)) invocationCheck.check(id(), String.valueOf(params.get("name")), userId);
+            if ("tools/call".equals(method)) {
+                String tool = String.valueOf(params.get("name"));
+                if (grant == null) invocationCheck.check(id(), tool, userId);
+                else invocationCheck.check(id(), tool, userId, grant);
+            }
             HttpResponse<String> response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
             String nextSession = response.headers().firstValue("Mcp-Session-Id").orElse(sessionId);
             int status = response.statusCode();
@@ -293,7 +304,7 @@ public final class MantianxingMcpClient implements McpServer {
         }
     }
 
-    private static McpCallResult interpret(JsonNode result) {
+    static McpCallResult interpret(JsonNode result) {
         if (result == null || result.isNull()) {
             return McpCallResult.failure(McpCallCode.PROTOCOL, "MCP 工具结果为空", null);
         }
@@ -329,16 +340,19 @@ public final class MantianxingMcpClient implements McpServer {
         }
     }
 
-    private static JsonNode selectRpc(String raw, int id) throws IOException {
+    static JsonNode selectRpc(String raw, int id) throws IOException {
         List<JsonNode> messages = messages(raw);
-        JsonNode fallback = null;
+        JsonNode matched = null;
         for (JsonNode message : messages) {
             if (!message.isObject()) continue;
             JsonNode messageId = message.get("id");
-            if (messageId != null && !messageId.isNull() && messageId.asInt() == id) return message;
-            if (fallback == null && (message.has("result") || message.has("error"))) fallback = message;
+            if (messageId == null || !messageId.isIntegralNumber()
+                    || !messageId.canConvertToInt() || messageId.intValue() != id) continue;
+            if (matched != null || !"2.0".equals(message.path("jsonrpc").asText())
+                    || message.has("result") == message.has("error") || message.has("method")) return null;
+            matched = message;
         }
-        return fallback;
+        return matched;
     }
 
     private static List<JsonNode> messages(String raw) throws IOException {

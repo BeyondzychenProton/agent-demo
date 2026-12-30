@@ -104,6 +104,12 @@ public final class RagflowMcpClient implements McpServer {
 
     @Override
     public McpCallResult callTool(String name, Map<String, Object> arguments, String userId, SkillTurn.Call call) {
+        return callScoped(name, arguments, userId, call, null);
+    }
+
+    @Override
+    public McpCallResult callScoped(String name, Map<String, Object> arguments, String userId, SkillTurn.Call call,
+            com.beyondzy.demo.mcp.McpGrant grant) {
         if (!TOOL.equals(name) || arguments == null || !Set.of("question", "skillId").containsAll(arguments.keySet())
                 || !(arguments.get("question") instanceof String question) || question.isBlank()
                 || (arguments.containsKey("skillId") && (!(arguments.get("skillId") instanceof String id) || id.isBlank())))
@@ -121,15 +127,15 @@ public final class RagflowMcpClient implements McpServer {
             SkillTurn.Candidate selected = null;
             if (requested != null) {
                 selected = candidates.stream().filter(c -> c.skillId().equals(requested)).findFirst().orElse(null);
-                if (selected == null) return correction(user, call, McpCallCode.SKILL_CONTEXT_INVALID);
+                if (selected == null) return correction(user, call, McpCallCode.SKILL_CONTEXT_INVALID, grant);
             } else if (candidates.size() > 1) {
-                return correction(user, call, McpCallCode.SKILL_CONTEXT_REQUIRED);
+                return correction(user, call, McpCallCode.SKILL_CONTEXT_REQUIRED, grant);
             } else if (candidates.size() == 1) selected = candidates.getFirst();
             if (selected != null && !selected.visible())
                 return McpCallResult.failure(McpCallCode.FORBIDDEN, "本次 Skill 已不可用，请重新发起", null);
             var session = transport.open();
             // 目录复核也可能耗时，最后再查工具和账号开关。外部调用不占用数据库事务。
-            var sent = targets(user, selected);
+            var sent = targets(user, selected, grant);
             if (sent.isEmpty()) return McpCallResult.failure(McpCallCode.KNOWLEDGE_UNAVAILABLE,
                     "当前没有可用的知识库，未执行检索", null);
             Map<String, Object> args = new LinkedHashMap<>();
@@ -138,12 +144,14 @@ public final class RagflowMcpClient implements McpServer {
             args.put("page_size", config.pageSize());
             args.put("similarity_threshold", config.similarityThreshold());
             if (!config.rerankId().isEmpty()) args.put("rerank_id", config.rerankId());
-            guard.check(id(), TOOL, userId);
+            if (grant == null) guard.check(id(), TOOL, userId);
+            else guard.check(id(), TOOL, userId, grant);
             JsonNode result = session.request("tools/call", Map.of("name", TOOL, "arguments", args));
             // 同一个 dataset_id 不能跨租户、来源或平台库复用。新授权也不能接纳原请求之外的片段。
-            var stillAllowed = new HashSet<>(targets(user, selected));
+            var stillAllowed = new HashSet<>(targets(user, selected, grant));
             stillAllowed.retainAll(sent);
-            guard.check(id(), TOOL, userId);
+            if (grant == null) guard.check(id(), TOOL, userId);
+            else guard.check(id(), TOOL, userId, grant);
             if (stillAllowed.isEmpty()) return McpCallResult.failure(McpCallCode.KNOWLEDGE_SCOPE_INVALID,
                     "检索期间可用范围已变化，已丢弃结果", null);
             var ids = stillAllowed.stream().map(Target::datasetId).collect(java.util.stream.Collectors.toSet());
@@ -160,18 +168,21 @@ public final class RagflowMcpClient implements McpServer {
         }
     }
 
-    private List<Target> targets(long user, SkillTurn.Candidate selected) {
-        var targets = selected == null ? access.accessible(user) : access.forSkill(user, selected.platformId());
+    private List<Target> targets(long user, SkillTurn.Candidate selected, com.beyondzy.demo.mcp.McpGrant grant) {
+        var targets = grant != null ? access.forAgent(user, grant.agentId(),
+                selected == null ? null : selected.platformId(), grant.knowledgeBases())
+                : selected == null ? access.accessible(user) : access.forSkill(user, selected.platformId());
         if (targets.stream().anyMatch(t -> t.datasetId() == null || t.datasetId().isBlank()))
             throw new McpCallException(McpCallCode.KNOWLEDGE_SCOPE_INVALID, "知识库来源无效");
         return targets;
     }
 
-    private McpCallResult correction(long user, SkillTurn.Call call, McpCallCode code) {
+    private McpCallResult correction(long user, SkillTurn.Call call, McpCallCode code, com.beyondzy.demo.mcp.McpGrant grant) {
         if (call.candidates().isEmpty())
             return McpCallResult.failure(code, "本轮没有加载该 Skill，禁止通过 skillId 指定范围", null);
         var visible = call.candidates().stream().filter(SkillTurn.Candidate::visible).toList();
-        var allowed = access.availableSkills(user, visible.stream().map(SkillTurn.Candidate::platformId).toList());
+        var ids = visible.stream().map(SkillTurn.Candidate::platformId).toList();
+        var allowed = grant == null ? access.availableSkills(user, ids) : access.availableSkills(user, grant.agentId(), ids);
         var choices = visible.stream().filter(c -> allowed.contains(c.platformId()))
                 .map(c -> Map.of("skillId", c.skillId(), "description", brief(c.description()))).toList();
         if (choices.isEmpty()) return McpCallResult.failure(McpCallCode.FORBIDDEN, "当前 Skill 不可用", null);

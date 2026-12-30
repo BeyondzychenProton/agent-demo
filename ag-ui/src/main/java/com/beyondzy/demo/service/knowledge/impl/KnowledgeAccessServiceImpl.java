@@ -92,8 +92,17 @@ public class KnowledgeAccessServiceImpl implements KnowledgeAccessService {
     }
 
     private List<Target> resolve(long userId, Long skillId, Long baseId) {
+        return resolve(userId, skillId, baseId, AgentIdentifier.SESSION_CHAT.code(), Set.of());
+    }
+
+    @Override
+    public List<Target> forAgent(long userId, String agentId, Long skillId, Set<Long> defaults) {
+        return resolve(userId, skillId, null, agentId, defaults);
+    }
+
+    private List<Target> resolve(long userId, Long skillId, Long baseId, String agentId, Set<Long> defaults) {
         if (userId <= 0) return List.of();
-        var local = read.execute(tx -> candidates(userId, skillId, baseId));
+        var local = read.execute(tx -> candidates(userId, skillId, baseId, agentId, defaults));
         if (local.isEmpty()) return List.of();
 
         // 更换凭据后同一目录可能属于不同租户。只核验已授权的候选，目录异常直接中止。
@@ -110,19 +119,20 @@ public class KnowledgeAccessServiceImpl implements KnowledgeAccessService {
         if (verified.isEmpty()) return List.of();
 
         // 目录请求可能耗时。按完整库身份取前后交集，既去掉期间撤权的库，也不引入未经核验的新库。
-        var latest = read.execute(tx -> candidates(userId, skillId, baseId));
+        var latest = read.execute(tx -> candidates(userId, skillId, baseId, agentId, defaults));
         return latest.stream().filter(verified::contains)
                 .map(row -> new Target(row.id(), row.sourceKey(), row.tenantId(), row.datasetId())).toList();
     }
 
-    private List<Candidate> candidates(long userId, Long skillId, Long baseId) {
+    private List<Candidate> candidates(long userId, Long skillId, Long baseId, String agentId, Set<Long> defaults) {
         var employees = access.employees(userId);
         if (employees.isEmpty()) return List.of();
         var employee = employees.getFirst();
         var path = KnowledgeAudience.ancestry(employee.departmentId(), departments());
 
         // 先读全量绑定，再过滤停用、未授权和无效来源。仅原始绑定为空时允许普通范围。
-        Set<Long> bound = skillId == null ? Set.of() : boundBases(userId, skillId);
+        Set<Long> explicit = skillId == null ? Set.of() : boundBases(userId, skillId, agentId);
+        Set<Long> bound = explicit.isEmpty() ? defaults : explicit;
         var bases = access.candidates(catalog.sourceKey(), baseId).stream()
                 .filter(row -> bound.isEmpty() || bound.contains(row.id())).toList();
         if (bases.isEmpty()) return List.of();
@@ -134,20 +144,25 @@ public class KnowledgeAccessServiceImpl implements KnowledgeAccessService {
 
     @Override
     public Set<Long> availableSkills(long userId, Collection<Long> candidates) {
-        if (userId <= 0 || candidates.isEmpty()) return Set.of();
-        return read.execute(tx -> allowedSkills(userId, Set.copyOf(candidates)));
+        return availableSkills(userId, AgentIdentifier.SESSION_CHAT.code(), candidates);
     }
 
-    private Set<Long> allowedSkills(long userId, Set<Long> candidates) {
+    @Override
+    public Set<Long> availableSkills(long userId, String agentId, Collection<Long> candidates) {
+        if (userId <= 0 || candidates.isEmpty()) return Set.of();
+        return read.execute(tx -> allowedSkills(userId, Set.copyOf(candidates), agentId));
+    }
+
+    private Set<Long> allowedSkills(long userId, Set<Long> candidates, String agentId) {
         var policy = permissions.readView(userId);
-        return agentSkills.listBound(AgentIdentifier.SESSION_CHAT.code()).stream()
+        return agentSkills.listBound(agentId).stream()
                 .filter(row -> candidates.contains(row.getId()) && SkillBean.STATUS_ENABLED.equals(row.getStatus()))
                 .filter(row -> policy.visibleTo(userId, row) && policy.granted(userId, row))
                 .map(SkillBean::getId).collect(Collectors.toUnmodifiableSet());
     }
 
-    private Set<Long> boundBases(long userId, long skillId) {
-        if (!allowedSkills(userId, Set.of(skillId)).contains(skillId))
+    private Set<Long> boundBases(long userId, long skillId, String agentId) {
+        if (!allowedSkills(userId, Set.of(skillId), agentId).contains(skillId))
             throw new IllegalStateException("当前账号无权使用此 Skill");
         return bindings.bySkills(List.of(skillId)).stream()
                 .map(KnowledgeSkillBean::getKnowledgeBaseId).collect(Collectors.toUnmodifiableSet());

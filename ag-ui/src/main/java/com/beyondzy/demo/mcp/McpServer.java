@@ -11,6 +11,12 @@ import java.util.Map;
  */
 public interface McpServer {
 
+    /** 适配器必须显式支持在真实发送前复查岗位授权。 */
+    default McpCallResult callScoped(String name, Map<String, Object> args, String userId,
+            com.beyondzy.demo.config.skill.SkillTurn.Call call, McpGrant grant) {
+        return McpCallResult.failure(com.beyondzy.demo.enums.mcp.McpCallCode.FORBIDDEN, "工具不支持岗位调用", null);
+    }
+
     /** 稳定标识，用于区分多家服务上的同名工具。 */
     String id();
 

@@ -8,6 +8,7 @@ import com.beyondzy.demo.mapper.skill.SkillVersionMapper;
 import com.beyondzy.demo.mapper.skill.SkillVersionFileMapper;
 import com.beyondzy.demo.domain.user.UserBean;
 import com.beyondzy.demo.mcp.McpServer;
+import com.beyondzy.demo.service.agent.WorkspaceOwner;
 import com.beyondzy.demo.mcp.mantianxing.MantianxingMcpClient;
 import com.beyondzy.demo.service.mcp.*;
 import java.time.Duration;
@@ -150,6 +151,24 @@ public class ChatConfiguration {
     }
 
     @Bean(destroyMethod = "close")
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="chat.specialists.enabled",havingValue="true")
+    WorkspaceOwner workspaceOwner(@Value("${chat.workspace}") String workspace,
+            @Value("${chat.specialists.takeover-wait-seconds:0}") int waitSeconds) throws java.io.IOException, InterruptedException {
+        return WorkspaceOwner.acquire(Path.of(workspace),waitSeconds);
+    }
+
+    @Bean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="chat.specialists.enabled",havingValue="true")
+    com.beyondzy.demo.service.agent.WorkCoordinator workCoordinator(
+            WorkspaceOwner owner,
+            com.beyondzy.demo.mapper.agent.SpecialistMapper mapper,
+            com.beyondzy.demo.service.agent.SpecialistCatalog catalog, AgentSessionService directory,
+            ObjectProvider<com.beyondzy.demo.service.agent.SpecialistRuntime> runtime) {
+        // 协调器先取得工作区所有权，之后才能构造主会话和岗位调度器。Spring 按反向依赖释放。
+        return new com.beyondzy.demo.service.agent.WorkCoordinator(mapper,catalog,directory,runtime::getObject);
+    }
+
+    @Bean(destroyMethod = "close")
     ChatSessions sessions(
             ChatFileSettings files,
             ChatFileService fileService,
@@ -166,6 +185,7 @@ public class ChatConfiguration {
             @Value("${chat.workspace}") String workspace,
             UserService users,
             ObjectProvider<McpServer> mcpServers,
+            ObjectProvider<com.beyondzy.demo.service.agent.WorkCoordinator> coordinator,
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
             LangfuseTracing langfuseTracing,
@@ -187,9 +207,11 @@ public class ChatConfiguration {
                         .build();
         // sessionLogStore 传 null：由 ChatSessions 按官方 USER 工作区创建日志后端。
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
+        var middleware = new java.util.ArrayList<io.agentscope.core.middleware.MiddlewareBase>(langfuseTracing.middlewares());
+        coordinator.ifAvailable(c -> middleware.add(new DelegationTools(c)));
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy,
+                skillRepository, users, middleware, skillVisibility, pollMillis, openUiPolicy,
                 htmlUiPolicy, htmlArtifacts, fileService, office);
     }
 

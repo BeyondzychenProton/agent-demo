@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, ChevronUp, CheckCircle2, LoaderCircle, Pencil, ShieldCheck, X } from "lucide-react";
 
 import { apiFetch } from "@/auth/api";
-import { pickOldestPending } from "@/components/chat/pickOldestPending";
+import { canStopWait, pickOldestPending } from "@/components/chat/pickOldestPending";
 import { getThreadStore, useThreadView, type ViewItem } from "@/readmodel/threadStore";
 import { approvalPresentation } from "@/components/chat/approvalPresentation";
 import type { ToolCardViewModel } from "@/types/chat";
@@ -182,6 +182,22 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
     }
   };
 
+  const stopWait = async () => {
+    if (!card || submitting.current || !canStopWait(card, pendingCount)) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      const url = `/api/threads/${encodeURIComponent(threadId)}/turns/${encodeURIComponent(card.turnId)}/cancel`;
+      const response = await apiFetch(url, { method: "POST", signal: AbortSignal.timeout(15000) });
+      if (!response.ok || (await response.json()).status !== "cancelled") throw new Error();
+      if (shownId.current === itemId) setAcceptedId(itemId ?? null);
+    } catch {
+      if (shownId.current === itemId) setNotice("停止结果尚未确认，请核对当前状态");
+    } finally {
+      void getThreadStore(threadId).refresh().then(() => reload()).catch(() => setError("暂时无法读取，请稍后重试"));
+    }
+  };
+
   const disabled = busy || !card?.hitl?.canRespond;
   const rows = presentation?.fields ?? [];
   const showChoice = isChoice && !finished;
@@ -218,6 +234,8 @@ function ApprovalPanel({ threadId }: { threadId: string }) {
           disabled={disabled || action.id === "approve" && missingDetails} onClick={() => { if (action.id === "modify") { setEditing(true); setNotice(""); } else void act(action.decision, action.id); }}>
           {working && action.id === "approve" ? "处理中…" : action.label}
         </button>)}
+        {canStopWait(card, pendingCount) && <button type="button" disabled={disabled}
+          onClick={() => void stopWait()}>停止本轮等待，保留协作任务</button>}
       </div>}
       {editing && !finished && <form className="chat-approval-edit" onSubmit={event => { event.preventDefault(); void act("reject", "modify"); }}>
         <label htmlFor="approval-modification">修改要求</label>

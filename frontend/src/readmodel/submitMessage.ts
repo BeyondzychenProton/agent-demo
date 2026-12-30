@@ -5,17 +5,18 @@ import { getThreadStore, type Submission } from "@/readmodel/threadStore";
 export async function submitMessage(threadId: string, message: string, options: {
   selectedSkill?: Submission["selectedSkill"]; retry?: boolean; onStarted?: () => void;
   attachmentIds?: readonly string[];
+  workReference?: string;
   uiSubmission?: Submission["uiSubmission"];
 } = {}): Promise<"accepted" | "uncertain" | "rejected" | "blocked"> {
   const store = getThreadStore(threadId);
   if (!message.trim()) return "blocked";
-  const command = options.retry ? store.retrySubmission() : store.beginSubmission(message, options.selectedSkill, options.uiSubmission, options.attachmentIds);
+  const command = options.retry ? store.retrySubmission() : store.beginSubmission(message, options.selectedSkill, options.uiSubmission, options.attachmentIds, options.workReference);
   if (!command) return "blocked";
   options.onStarted?.();
   try {
     const response = await apiFetch(`/api/sessions/${encodeURIComponent(threadId)}/turns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request_id: command.requestId, message: command.text, attachment_ids: command.attachmentIds, selected_skill: command.selectedSkill, ui_version: command.uiVersion, html_ui_version: command.htmlUiVersion, ui_channel: command.uiChannel, ui_submission: command.uiSubmission }),
+      body: JSON.stringify({ request_id: command.requestId, message: command.text, attachment_ids: command.attachmentIds, work_reference: command.workReference, selected_skill: command.selectedSkill, ui_version: command.uiVersion, html_ui_version: command.htmlUiVersion, ui_channel: command.uiChannel, ui_submission: command.uiSubmission }),
       signal: AbortSignal.timeout(15000),
     });
     if (!store.current) return "blocked";
@@ -24,7 +25,7 @@ export async function submitMessage(threadId: string, message: string, options: 
       if (body.error === "ATTACHMENT_MISMATCH" || /同一|已有请求|commandId|request_id|Idempotency key already used/.test(body.error ?? "")) {
         store.uncertain(command.requestId, "输入与原请求冲突，请核对原请求状态，勿更换请求重复提交");
         if (store.current) await store.refresh();
-      } else store.rejected(command.requestId, command.attachmentIds
+      } else store.rejected(command.requestId, command.workReference ? "未接收引用提问，请回原会话核对成果版本和权限后重新引用。" : command.attachmentIds
         ? "消息未被接收，请重新选择附件后发送" : "消息未被接收，请修改后重新发送");
       return store.outcome(command.requestId);
     }
