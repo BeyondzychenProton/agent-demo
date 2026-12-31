@@ -34,6 +34,10 @@ export function ChatComposer({ text, setText, disabled, selected, onSelect, onSe
     return () => abort.abort();
   }, [open]);
   useEffect(() => { setIndex(0); }, [text]);
+  const updateDraft = (value: string) => {
+    setText(value);
+    setOpen(!selected && /(?:^|\s)@[^\s@]*$/.test(value));
+  };
   const choose = (skill: ChatSkill) => {
     onSelect(skill); setText(text.replace(/(^|\s)@[^\s@]*$/, "$1")); setOpen(false); input.current?.focus();
   };
@@ -50,7 +54,17 @@ export function ChatComposer({ text, setText, disabled, selected, onSelect, onSe
       <button type="button" disabled={disabled} aria-label="移除选定技能" onClick={() => onSelect(undefined)}><X size={13}/></button></div>}
     <textarea ref={input} aria-label="消息" rows={2} placeholder="向海豚提问，或按@调用技能" value={text} disabled={disabled}
       aria-controls={open ? "chat-skills" : undefined} aria-expanded={open} aria-activedescendant={open ? `chat-skill-${index}` : undefined}
-      onChange={event => { const value = event.target.value; setText(value); setOpen(!selected && /(?:^|\s)@[^\s@]*$/.test(value)); }}
+      onChange={event => updateDraft(event.target.value)}
+      onPaste={event => {
+        const pasted = event.clipboardData.getData("text/plain");
+        const cleaned = pasted.replace(/[\r\n]\s*$/, "");
+        if (cleaned === pasted) return;
+        event.preventDefault();
+        if (!cleaned.trim()) return;
+        const field = event.currentTarget;
+        field.setRangeText(cleaned.replace(/\r\n?/g, "\n"), field.selectionStart, field.selectionEnd, "end");
+        updateDraft(field.value);
+      }}
       onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; }}
       onKeyDown={event => {
         if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return;
