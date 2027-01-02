@@ -18,15 +18,16 @@ import java.util.Objects;
  */
 public final class UserMessageOrigin {
     public enum Stage { RECEIVED, APPLIED }
-    public record State(String turn, String run, String kind, Map<String, Stage> inputs) {}
+    public record State(String turn, String run, String kind, Map<String, Stage> inputs, java.util.Set<String> supplements) {}
 
+    private final java.util.Set<String> supplements = new java.util.HashSet<>();
     private String turn;
     private String run;
     private String kind;
     private final Map<String, Stage> inputs = new HashMap<>();
 
     public State checkpoint() {
-        return new State(turn, run, kind, Map.copyOf(inputs));
+        return new State(turn, run, kind, Map.copyOf(inputs), java.util.Set.copyOf(supplements));
     }
 
     public void restore(State saved) {
@@ -35,6 +36,8 @@ public final class UserMessageOrigin {
         kind = saved.kind();
         inputs.clear();
         inputs.putAll(saved.inputs());
+        supplements.clear();
+        supplements.addAll(saved.supplements());
     }
 
     /** 旧版 SSE 可从任意执行序号接续，补齐游标之前的输入身份，不回发旧消息。 */
@@ -47,6 +50,7 @@ public final class UserMessageOrigin {
     /** 无命令日志的历史和迁移基线也要排除确定的内部消息，不能按正文关键词过滤。 */
     public static boolean chatInput(Msg message) {
         return message.getRole() == MsgRole.USER
+                && !message.getMetadata().containsKey("chat_operation_result")
                 && !ConversationCompactor.SUMMARY_MSG_NAME.equals(message.getName())
                 && !Objects.toString(message.getId(), "").startsWith(ConversationCompactor.SUMMARY_MSG_NAME + ":")
                 && !Boolean.TRUE.equals(message.getMetadata().get(Msg.METADATA_SYNTHETIC))
@@ -64,7 +68,10 @@ public final class UserMessageOrigin {
             case "inbox/started" -> {
                 String next = Objects.toString(event.data().get("kind"), "unknown");
                 // 恢复只继承同一轮未展示的输入，新 run 必须重新看到 input/applied。
-                if (!Objects.equals(turn, event.turnId()) || "submit".equals(next)) inputs.clear();
+                if (!Objects.equals(turn, event.turnId()) || "submit".equals(next)) {
+                    inputs.clear();
+                    supplements.clear();
+                }
                 else inputs.replaceAll((id, stage) -> Stage.RECEIVED);
                 kind = next;
                 turn = event.turnId();
@@ -93,6 +100,15 @@ public final class UserMessageOrigin {
                 // 早期只有执行日志。出现命令边界后永久进入严格模式，后续缺失证据不能降级。
                 if (kind == null) return message;
                 if ("ended".equals(kind) || !matches(event)) return null;
+                // 服务端只给纯文本 steer 冻结这组标记。message/user 已能定位气泡；
+                // 是否应用由 CommandProjection 等待 inbox/applied 独立确认。
+                var metadata = message.getMetadata();
+                if (metadata.get("chat_input_request") instanceof String id
+                        && turn != null && turn.equals(metadata.get("chat_input_turn"))
+                        && metadata.get("chat_input_hash") instanceof String
+                        && metadata.get("chat_input_accepted_at") instanceof Number
+                        && ("input-" + id + "-0").equals(message.getId()))
+                    return supplements.add(id) ? message : null;
                 return inputs.remove(message.getId(), Stage.APPLIED) ? message : null;
             }
             default -> { }

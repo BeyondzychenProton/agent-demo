@@ -1,3 +1,4 @@
+import { ChoiceDrafts } from "./components/chat/BusinessChoice";
 import { UiCapabilitiesProvider } from "@/components/openui/capabilities";
 import { useCopilotChatConfiguration } from "@copilotkit/react-core/v2";
 import "@copilotkit/react-core/v2/styles.css";
@@ -7,11 +8,13 @@ import type { AuthUser } from "@/auth/api";
 import { apiFetch } from "@/auth/api";
 import { AdminPage } from "@/components/AdminPage";
 import { clearSkillManagementRoute, hasSkillManagementRoute } from "@/components/skillPackages";
+import { OperationDeck } from "@/components/chat/OperationDeck";
 import { ApprovalBar } from "@/components/ApprovalBar";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { WindowedTranscript } from "@/components/WindowedTranscript";
 import { useThreadCatalog } from "@/readmodel/threadCatalog";
-import { useThreadView } from "@/readmodel/threadStore";
+import { useThreadView, getThreadStore } from "@/readmodel/threadStore";
+import { InputQueue } from "@/components/chat/InputQueue";
 import { submitMessage } from "@/readmodel/submitMessage";
 import { publishThreadTitle } from "@/readmodel/threadTitles";
 import { OpenUiTheme, OpenUiUser } from "@/components/openui/scope";
@@ -29,7 +32,7 @@ export default function App({ user, onLogout, h5 = false }: { user?: AuthUser; o
     return <Suspense fallback={<p>正在加载兼容页面…</p>}><LegacyChatApp /></Suspense>;
   }
   if (!user || !onLogout) return <p>未登录</p>;
-  return <UiCapabilitiesProvider key={String(user.userId) + String(h5)} userId={String(user.userId)} channel={h5 ? "web-h5" : "web-pc"}><WindowedApp user={user} onLogout={onLogout} h5={h5} /></UiCapabilitiesProvider>;
+  return <UiCapabilitiesProvider key={String(user.userId) + String(h5)} userId={String(user.userId)} channel={h5 ? "web-h5" : "web-pc"}><ChoiceDrafts><WindowedApp user={user} onLogout={onLogout} h5={h5} /></ChoiceDrafts></UiCapabilitiesProvider>;
 }
 
 function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => void; h5: boolean }) {
@@ -37,6 +40,14 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const [adminOpen, setAdminOpen] = useState(() => !h5 && hasSkillManagementRoute());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    if (h5) return;
+    // 窄屏下展开的侧栏会完全遮住聊天区。仅在跨入窄屏时收起，保留用户手动打开的能力。
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const collapse = () => { if (narrow.matches) setSidebarHidden(true); };
+    narrow.addEventListener("change", collapse);
+    return () => narrow.removeEventListener("change", collapse);
+  }, [h5]);
   const [searching, setSearching] = useState(false);
   const closeNarrowSidebar = () => {
     if (window.matchMedia("(max-width: 760px)").matches) setSidebarHidden(true);
@@ -49,7 +60,33 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   const threadId = config?.threadId;
   const catalog = useThreadCatalog(h5);
   const sidebarScroll = useRef(0);
+  // 只记录主动切换，浏览器回退不能再次压栈。历史条目不携带正文或表单值。
+  const drafts=useRef(new Map<string,string>());
+  const navigating=useRef<string|undefined>(undefined);
+  function rememberThread() {
+    if (!threadId) return;
+    history.replaceState({...history.state,chatOwner:user.userId,chatThread:threadId},"");
+    navigating.current=threadId;
+  }
+  useEffect(()=>{
+    if (threadId && navigating.current && navigating.current!==threadId) {
+      history.pushState({chatOwner:user.userId,chatThread:threadId},"");
+      navigating.current=undefined;
+    }
+    const restore=(event:PopStateEvent)=>{
+      const state=event.state;
+      if (!config || state?.chatOwner!==user.userId || typeof state.chatThread!=="string") return;
+      navigating.current=undefined;
+      sessionStorage.setItem("session-chat.active-thread",state.chatThread);
+      config.setActiveThreadId(state.chatThread,{explicit:true});
+      setHistoryOpen(false);
+      setSearching(false);
+    };
+    window.addEventListener("popstate",restore);
+    return ()=>window.removeEventListener("popstate",restore);
+  },[config,threadId,user.userId]);
   const newThread = () => {
+    rememberThread();
     sessionStorage.removeItem("session-chat.active-thread");
     catalog.startNewThread();
     config?.startNewThread();
@@ -85,7 +122,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
   if (h5) return (
     <main className="h5-shell">
       <ThreadListPanel catalog={catalog} user={user} onLogout={onLogout} h5 hidden={!historyOpen}
-        onCollapse={() => setHistoryOpen(false)} onSelect={() => setHistoryOpen(false)} onNewThread={newThread} />
+        onCollapse={() => setHistoryOpen(false)} onSelect={() => {rememberThread();setHistoryOpen(false);}} onNewThread={newThread} />
       <section className="h5-chat" hidden={historyOpen}>
         <header className="h5-header">
           <h1>海卓大脑</h1>
@@ -94,7 +131,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
             <button type="button" onClick={newThread} disabled={!threadId}>新对话</button>
           </nav>
         </header>
-        {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} h5 /></OpenUiUser.Provider> : (
+        {threadId ? <OpenUiUser.Provider value={String(user.userId)}><ChatBody drafts={drafts.current} key={threadId} threadId={threadId} h5 /></OpenUiUser.Provider> : (
           <p className="m-auto text-sm text-muted-foreground" role="status">正在初始化会话…</p>
         )}
       </section>
@@ -105,7 +142,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
     <main className={`pc-chat-shell ${theme === "dark" ? "dark" : ""} flex h-screen w-screen overflow-hidden bg-background`}>
       <div className="flex h-full w-full min-w-0 max-[760px]:flex-col">
         <ThreadListPanel catalog={catalog} scrollPosition={sidebarScroll} user={user} onLogout={onLogout} onAdmin={() => setAdminOpen(true)} hidden={sidebarHidden} onCollapse={() => setSidebarHidden(true)}
-          searching={searching} onSearch={setSearching} onSelect={closeNarrowSidebar} onNewThread={newThread} />
+          searching={searching} onSearch={setSearching} onSelect={()=>{rememberThread();closeNarrowSidebar();}} onNewThread={newThread} />
         {threadId ? (
           <section className="chat-main flex min-h-0 min-w-0 flex-1 flex-col bg-card">
             <header className="relative flex shrink-0 items-center">
@@ -136,7 +173,7 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
               )}
               {titleError && <span role="alert" className="absolute top-full z-10 rounded-md border border-border bg-card px-2 py-1 text-xs text-destructive shadow-sm">{titleError}</span>}
             </header>
-            <OpenUiTheme.Provider value={theme}><OpenUiUser.Provider value={String(user.userId)}><ChatBody key={threadId} threadId={threadId} /></OpenUiUser.Provider></OpenUiTheme.Provider>
+            <OpenUiTheme.Provider value={theme}><OpenUiUser.Provider value={String(user.userId)}><ChatBody drafts={drafts.current} key={threadId} threadId={threadId} /></OpenUiUser.Provider></OpenUiTheme.Provider>
           </section>
         ) : (
           <div className="relative flex flex-1 items-center justify-center text-sm text-muted-foreground">
@@ -155,8 +192,12 @@ function WindowedApp({ user, onLogout, h5 }: { user: AuthUser; onLogout: () => v
 
 const suggestedPrompts = ["安排一场会议", "查看我的会议", "你可以帮我做什么？"];
 
-function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) {
-  const [text, setText] = useState("");
+function ChatBody({ threadId, drafts, h5 = false }: { threadId: string; drafts: Map<string,string>; h5?: boolean }) {
+  const [text, updateText] = useState(()=>drafts.get(threadId)??"");
+  function setText(value:string) {
+    if (value) drafts.set(threadId,value); else drafts.delete(threadId);
+    updateText(value);
+  }
   return <>
     <div className={h5 ? "h5-transcript" : "chat-transcript flex min-h-0 min-w-0 flex-1 flex-col"}>
       <WindowedTranscript threadId={threadId} emptyState={h5 ? (
@@ -176,7 +217,8 @@ function ChatBody({ threadId, h5 = false }: { threadId: string; h5?: boolean }) 
     </div>
     <div className={h5 ? "h5-composer-footer" : "chat-footer min-w-0 shrink-0"}>
       <ApprovalBar threadId={threadId} />
-      <ChatInput threadId={threadId} text={text} setText={setText} h5={h5} />
+      <OperationDeck key={"deck-"+threadId} thread={threadId} />
+      <ChatInput key={threadId} threadId={threadId} text={text} setText={setText} h5={h5} />
     </div>
   </>;
 }
@@ -186,6 +228,14 @@ function ChatInput({ threadId, text, setText, h5 }: {
 }) {
   const view = useThreadView(threadId);
   const submission = view.submission;
+  const protocol = view.status?.inputQueue?.protocolVersion;
+  useEffect(() => {
+    // 仅当前挂载的会话保存已受理状态，避免旧请求迟到时覆盖新会话。
+    if (protocol && protocol >= 2) {
+      try { sessionStorage.setItem("session-chat.active-thread", threadId); }
+      catch { /* 浏览器禁用存储时仍可在当前页继续对话。 */ }
+    }
+  }, [threadId, protocol]);
   const [selectedSkill, setSelectedSkill] = useState<ChatSkill>();
   useEffect(() => {
     if (submission?.phase === "rejected" && !text) {
@@ -193,28 +243,45 @@ function ChatInput({ threadId, text, setText, h5 }: {
       setSelectedSkill(submission.selectedSkill ? { ...submission.selectedSkill, description: "" } : undefined);
     }
   }, [submission?.requestId, submission?.phase]);
+  const [attachment,setAttachment]=useState<{id:string;name:string}>();
+  const [uploading,setUploading]=useState(false);
   const send = async (message: string, retry = false) => {
-    await submitMessage(threadId, message, { retry, selectedSkill, onStarted: () => { setText(""); setSelectedSkill(undefined); } });
+    await submitMessage(threadId, message, { retry, selectedSkill, attachment, onStarted: () => { setAttachment(undefined); setText(""); setSelectedSkill(undefined); } });
   };
+  const disabled = view.status?.inputQueue ? view.status.inputQueue.accepting===false || view.loading || !!view.rewriting : view.submissionBlocked;
   const notice = submission?.phase === "uncertain" || submission?.phase === "rejected" ? submission.error
     : "";
   return (
     <div data-copilotkit className="w-full min-w-0 pt-1">
+      {view.status?.inputQueue?.accepting===false && <p role="status">暂时停止接收新消息和卡片答复，已受理的任务继续处理。</p>}
+      {view.status?.inputQueue && <InputQueue key={threadId} thread={threadId}
+        revision={Math.max(view.inputRevision ?? 0,view.status.inputQueue.interactionRevision)} />}
+      {view.inputs?.map(row => <div key={row.requestId} className="truncate text-xs" role="status">
+        {row.phase === "sending" ? "发送中" : row.error}
+        {row.phase === "uncertain" && <button onClick={() => void submitMessage(threadId,row.text,{retryId:row.requestId})}>核对并重试</button>}
+        {row.phase === "rejected" && <button disabled={!!text} onClick={()=>{
+          setText(row.text); setAttachment(row.attachment);
+          setSelectedSkill(row.selectedSkill ? {...row.selectedSkill,description:""} : undefined);
+          getThreadStore(threadId).finishInput(row);
+        }}>恢复草稿</button>} · {row.text.slice(0,40)}
+      </div>)}
       {notice && <p role="status" className="mb-2 text-xs text-muted-foreground">{notice}</p>}
       {submission?.phase === "uncertain" && (
         <button onClick={() => void send(submission.text, true)} className="mb-2 text-xs underline">
           重试同一请求
         </button>
       )}
-      {h5 ? (
+      {h5 && !view.status?.inputQueue ? (
         <form className="h5-composer" onSubmit={event => { event.preventDefault(); void send(text); }}>
           <textarea aria-label="消息" placeholder="发消息…" rows={2} value={text}
-            disabled={view.submissionBlocked} onChange={event => setText(event.target.value)} />
-          <button type="submit" aria-label="发送消息" disabled={!text.trim() || view.submissionBlocked}>
+            disabled={disabled} onChange={event => setText(event.target.value)} />
+          <button type="submit" aria-label="发送消息" disabled={!text.trim() || disabled}>
             <ArrowUp size={20} aria-hidden />
           </button>
         </form>
-      ) : <ChatComposer text={text} setText={setText} disabled={view.submissionBlocked}
+      ) : <ChatComposer mobile={h5} text={text} setText={setText} disabled={disabled || uploading}
+        uploadThread={view.status?.inputQueue?.attachments ? threadId : undefined}
+        attachment={attachment} onAttachment={setAttachment} onUploading={setUploading}
         selected={selectedSkill} onSelect={setSelectedSkill} onSend={() => void send(text)} />}
     </div>
   );

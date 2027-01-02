@@ -190,6 +190,15 @@ html[data-view="h5"] [class*="openui-theme-portal-"] {
   background: #f5f8f7;
 }
 
+/* 软键盘只改变 visualViewport 时，两个列表分别滚动，给输入与发送按钮留出空间。 */
+.h5-composer-footer:has(.chat-queue-rows) .chat-approval-body {
+  max-height: clamp(42px, calc(var(--h5-viewport-height, 100dvh) * .45 - 160px), 320px);
+}
+.h5-composer-footer .chat-queue-rows {
+  max-height: clamp(32px, calc(var(--h5-viewport-height, 100dvh) * .2 - 48px), 160px);
+  overscroll-behavior: contain;
+}
+
 .h5-composer {
   display: flex;
   align-items: flex-end;

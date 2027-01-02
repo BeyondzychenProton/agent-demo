@@ -44,8 +44,8 @@ test("审批位于输入框上方，可收起与定位，回执不冒充预约�
   expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y);
   await approval.getByRole("button", { name: "收起审批卡片" }).click();
   await expect(approval.getByRole("button", { name: "确认预约", exact: true })).toBeHidden();
-  await page.getByRole("button", { name: /正在调用工具 · room_reserve/ }).click();
-  await page.getByRole("button", { name: /等待你确认/ }).click();
+  await page.getByRole("button", { name: "等待你的操作", exact: true }).click();
+  await page.getByRole("button", { name: /等待你确认.*room_reserve/ }).click();
   await expect(approval.getByRole("button", { name: "确认预约", exact: true })).toBeVisible();
   await approval.getByRole("button", { name: "确认预约", exact: true }).click();
   await expect(approval.getByRole("button", { name: "处理中…" })).toBeDisabled();

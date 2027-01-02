@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
-import { meetingPrompt } from "../src/components/openui/catalog.ts";
-import { sharedPrompt, governedPrompt, governedPromptR2, governedPromptR3, governedPromptR4, governedPromptR5, governedPromptR6 } from "../src/components/openui/sharedCatalog.ts";
+import { createMeetingLibrary, meetingPrompt } from "../src/components/openui/catalog.ts";
+import { createSharedLibrary, sharedPrompt, governedPrompt, governedPromptR2, governedPromptR3, governedPromptR4, governedPromptR5, governedPromptR6 } from "../src/components/openui/sharedCatalog.ts";
 import { openUiBootstrap } from "../src/components/openui/triggerPolicy.ts";
 import { build } from "esbuild";
 import postcss from "postcss";
@@ -24,7 +24,11 @@ const catalogs = Object.entries(revisions).map(([catalogRevision, generate]) => 
   const body = generate().replace(/\r\n/g, "\n").trimEnd() + "\n";
   return { uiVersion: "chat-ui-v1", catalogRevision, sha256: sha(body), resource: `/openui/catalogs/chat-ui-v1/${catalogRevision}.txt`, body };
 });
+const meeting = createMeetingLibrary(() => null, () => null);
+const schemas = [false,true].map(current => createSharedLibrary(() => null,current)
+  .extend({components:{add:Object.values(meeting.components)}}).toJSONSchema());
 const assets = [
+  ["./card-schemas.json", JSON.stringify(schemas) + "\n"],
   ...catalogs.map(({ resource, body }) => [`../../ag-ui/src/main/resources${resource}`, body]),
   ["../../ag-ui/src/main/resources/openui/chat-ui-bootstrap-v1.txt", bootstrap],
   ["../../ag-ui/src/main/resources/openui/catalog-manifest.json", JSON.stringify({ format: 1, catalogs: catalogs.map(({ body, ...entry }) => entry), bootstrapSha256: sha(bootstrap), dependencies: { "react-lang": "1.0.0", "lang-core": "1.0.0", "react-ui": "0.18.0", "react-headless": "0.18.0" } }, null, 2) + "\n"],

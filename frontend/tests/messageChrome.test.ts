@@ -20,3 +20,7 @@ test("reasoning chrome uses DeepSeek think title", () => {
   assert.equal(messageChrome({ role: "reasoning", partial: false }).eyebrow, "思考");
   assert.equal(messageChrome({ role: "reasoning", partial: false }).showCaret, false);
 });
+
+test("已交付的补充输入独立提示处理中", () => {
+  assert.equal(messageChrome({role:"user",localPhase:"processing"}).eyebrow,"用户 · 处理中");
+});

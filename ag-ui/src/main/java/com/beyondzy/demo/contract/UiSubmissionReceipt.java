@@ -7,6 +7,10 @@ import java.util.*;
 
 /** 表单提交的有界展示摘要；原始正文仍是模型输入和完整核对依据。 */
 public record UiSubmissionReceipt(int format, String action, int totalFields, List<Field> fields) {
+    /** 回看通过原卡鉴权，摘要不复制模型定义的标签或用户值。 */
+    public static UiSubmissionReceipt card(int size) {
+        return new UiSubmissionReceipt(1,size==0?"已提交操作":"已提交表单（"+size+" 项）",Math.max(1,size),List.of());
+    }
     public static final String METADATA_KEY = "chat_ui_submission";
     public record Field(String label, String value) {}
     public record Choice(@Schema(description = "选项原始值") String value, @Schema(description = "选项展示文字") String label) {}

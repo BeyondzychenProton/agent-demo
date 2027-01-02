@@ -13,16 +13,17 @@ async function setup(page: Page) {
       text: `受控采购计划。\n\n\`\`\`openui-lang\n${source}\n\`\`\``, purpose: "final", completion: "completed", partial: false } }], snapshotToken: "snapshot", nextCursor: null, hasMore: false, eventCursor: "0" },
     status: { syncState: "ready", activeRun: null, busy: false, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
   } }));
-  await page.route(`**/api/v2/threads/${id}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
+  await page.route(`**/api/v2/threads/${id}/events*`, () => {});
   await page.route(`**/api/threads/${id}/answers/metadata`, route => route.fulfill({ json: {} }));
 }
 async function firstUi(page: Page) {
   const start = performance.now(); await page.goto("/", { waitUntil: "domcontentloaded" });
-  await expect(page.getByText("采购计划合计：100", { exact: true })).toBeVisible();
+  await page.getByText("采购计划合计：100", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
   return performance.now() - start;
 }
 test("生产资产冷30热100首见及真实浏览器官方解析100次", async ({ browser, page }) => {
-  test.setTimeout(300000);
+  // 130 次串行页面加载的总预算，与下方单次解析的性能门槛分开。
+  test.setTimeout(130 * 10000);
   const cold: number[] = [], warm: number[] = [];
   for (let i=0; i<30; i++) {
     const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });

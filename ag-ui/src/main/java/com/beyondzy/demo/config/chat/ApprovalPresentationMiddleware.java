@@ -45,7 +45,7 @@ public final class ApprovalPresentationMiddleware implements MiddlewareBase {
                 var metadata = new LinkedHashMap<>(call.getMetadata());
                 metadata.remove(ApprovalPresentation.METADATA_KEY);
                 metadata.remove(ApprovalPresentation.METADATA_VERSION_KEY);
-                if (!"request_user_choice".equals(call.getName())) {
+                if (!"request_user_choice".equals(call.getName()) && !com.beyondzy.demo.tools.UserChoiceTools.CARD.equals(call.getName())) {
                     var tool = tools.get(call.getName());
                     var identity = tool == null ? Map.of("registeredName", call.getName()) : tool.approvalIdentity();
                     var schema = tool == null ? Map.<String, Object>of() : tool.approvalSchema();

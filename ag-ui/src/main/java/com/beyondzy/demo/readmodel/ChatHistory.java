@@ -128,10 +128,18 @@ public final class ChatHistory {
         return transcript(head, facts.stream().filter(new UserMessageOrigin()::accept).toList());
     }
 
+    // 原卡答复正文只供执行使用，旧版历史和事件流也只暴露摘要。
+    private static Msg publicMessage(Msg msg) {
+        if (msg.getRole()!=MsgRole.USER || !msg.getMetadata().containsKey("chat_card_id")) return msg;
+        return Msg.builder().id(msg.getId()).role(MsgRole.USER)
+                .content(io.agentscope.core.message.TextBlock.builder().text("已提交业务答复").build()).build();
+    }
+
     private static List<Msg> transcript(SessionLog.Head head, List<SessionEvent> visible) {
         // transcript 还会从 migration/baseline 直接读取历史上下文。
         return SessionViews.transcript(new Prefix(head, visible)).messages().stream()
                 .filter(msg -> msg.getRole() != MsgRole.USER || UserMessageOrigin.chatInput(msg))
+                .map(ChatHistory::publicMessage)
                 .toList();
     }
 
@@ -159,6 +167,11 @@ public final class ChatHistory {
                         "message", "requestId", "kind", "call", "status",
                         "reason", "modelCallId", "toolCallId"))
             if (payload.get(key) != null) data.put(key, payload.get(key));
+        if ("message/user".equals(fact.type()) && data.get("message")!=null) {
+            var raw=com.beyondzy.demo.support.Payloads.message(data.get("message"));
+            var safe=publicMessage(raw);
+            if (safe!=raw) data.put("message",safe);
+        }
         return new Frame(
                 fact.seq(), fact.eventId(), fact.type(),
                 fact.turnId(), fact.executionRunId(), data);

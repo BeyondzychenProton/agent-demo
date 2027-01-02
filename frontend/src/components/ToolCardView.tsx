@@ -16,9 +16,12 @@ export function ToolCardView({ card, threadId }: {
   card: ToolCardViewModel; threadId?: string | null; onChanged?: () => void;
 }) {
   if (card.name === "load_ui_catalog") return <p className="text-xs text-muted-foreground">界面规范记录</p>;
+  if (card.hitl?.interactionStatus==="expired") return <p className="text-sm">{card.displayTitle} · 审批已超时，本次操作未执行</p>;
+  if (card.hitl?.interactionStatus==="reconciling") return <p className="text-sm">{card.displayTitle} · 审批结果需要核对</p>;
+  if (card.status === "suspended" && card.hitl?.decisionSource) return <p className="text-sm">{card.displayTitle} · 已接收决定，正在处理</p>;
   if (card.status === "suspended") {
     return (
-      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("chat-approval-focus", { detail: { threadId } }))}
+      <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("chat-approval-focus", { detail: { threadId, turnId:card.turnId, requestId:card.hitl?.requestId } }))}
         className="flex h-6 max-w-[92%] items-center text-[13px] leading-6 text-muted-foreground hover:text-primary" title="查看输入框上方的审批卡片">
         <PauseCircle className="mr-1.5 size-3.5 shrink-0 text-primary" />
         <span className="shrink-0">{card.name === "request_user_choice" ? "等待你选择" : "等待你确认"}</span>
@@ -28,6 +31,11 @@ export function ToolCardView({ card, threadId }: {
     );
   }
 
+  const action=card.hitl?.action;
+  if (action && card.hitl?.decisionSource) {
+    const label:Record<string,string>={approve:"已批准",modify:"已要求修改",abandon:"已放弃",reject:"已拒绝",cancel:"已取消"};
+    return <div><p className="text-xs text-muted-foreground">{label[action]}</p><ToolProcessRow card={card} /></div>;
+  }
   return <ToolProcessRow card={card} />;
 }
 

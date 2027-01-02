@@ -217,7 +217,8 @@ public final class AguiServiceImpl implements AguiService {
                     .orElse(null);
             // queued/starting 回执允许 runId=null，重连应关联持久命令。
             // 只读轻量 Inbox 判断是否仍有未收口命令，避免为每个历史 turn 重扫完整执行日志。
-            var task = sessions.pendingTask(tid);
+            // 只跟踪已进入 Inbox 的命令，尚可撤回的应用输入没有可订阅的执行轮。
+            var task = sessions.executionPending(tid);
             if (task != null && !task.settled()) {
                 return new ConnectState(history, task.runId(), task.commandId());
             }

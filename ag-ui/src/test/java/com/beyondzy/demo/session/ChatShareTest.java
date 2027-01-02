@@ -24,7 +24,9 @@ class ChatShareTest {
             append(sessions, "安排会议", "请填写会议条件。\n\n```openui-lang\nroot = MeetingForm()\n```\n\n北京时间，查询后仍需确认。");
             var service = new ChatShareServiceImpl(sessions, db.shares, db.agentSessions);
             UserContext.run("1", () -> {
+                assertFalse(service.preview("shared").toString().contains("MeetingForm"));
                 var link = service.shareNow("shared", "ui-share");
+                assertFalse(service.current("shared").toString().contains("MeetingForm"));
                 String html = service.html(key(link.path()));
                 assertTrue(html.contains("请填写会议条件"), html);
                 assertTrue(html.contains("交互或可视化内容仅在原会话中查看"), html);

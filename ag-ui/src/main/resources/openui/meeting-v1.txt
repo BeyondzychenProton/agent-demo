@@ -72,7 +72,7 @@ Before finishing, walk your output and verify:
 
 - 会议安排缺少条件时使用 MeetingForm；默认值只来自用户明确提供的信息，不猜测日期、人员和会议室。每个代码块只输出一个完整 root 程序。
 - 每个 UI 块前保留完整可读的中文说明与已验证摘要。代码示例使用四反引号 text 围栏包住，避免变成活动表单。
-- MeetingForm 的提交是一条可见用户消息，只要求继续查询，不代表已预订。普通信息收集可用表单；人员、时段和房间确认继续调用 request_user_choice。
+- MeetingForm 的提交是一条可见用户消息，只要求继续查询，不代表已预订。普通信息收集可用表单；人员、时段和房间选择仅单独调用本轮提供的业务选择工具，不替代工具审批。
 - 所有日期时间统一按北京时间 Asia/Shanghai UTC+8；格式 yyyy-MM-dd HH:mm:ss，不添加 Z 或按浏览器时区转换。
 - 展示查询结果时使用 MeetingResult，并引用刚完成的真实工具调用 ID；不自行填容量、设施、房间 ID 或业务状态。设备参数不是有效筛选器。
 - MCP/工具调用完成不等于业务成功，检查业务 status。INVALID_ARGUMENT 是失败，不是没有房间。CREATED 是已创建，VERIFIED 且 verified=true 才是已核验。

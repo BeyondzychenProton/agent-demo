@@ -209,3 +209,22 @@ test("collapses closed process members under turn process", () => {
   assert.match(rows[1].title, /已访问网页/);
   assert.equal(rows[2]?.kind, "item");
 });
+
+test("同轮补充保留在两个过程之间，两个相同正文分别显示", () => {
+  const row = (id:string, role:"user"|"reasoning", n:number) => item({
+    kind:"message", messageId:id, turnId:"A", runId:"r", role, text:"same" },n);
+  const rows = groupTranscriptRows([row("p","reasoning",1), row("B","user",2),
+    row("D","user",3),row("q","reasoning",4)], "r");
+  assert.deepEqual(rows.map(r=>r.kind==="item"?r.entry.itemId:r.kind),["process","B","D","process"]);
+  assert.ok(rows[0]?.kind==="process" && rows[0].closed);
+});
+
+test("同轮补充前的完整回复直接显示，工具前言仍折叠，过期审批原因外显", () => {
+  const reply = item({kind:"message",messageId:"a",turnId:"t",runId:"r",role:"assistant",
+    purpose:"commentary",completion:"completed",text:"已选定 A3"},1);
+  const supplement = item({kind:"message",messageId:"u",turnId:"t",runId:"r",role:"user",text:"再补充"},2);
+  const expired = item({kind:"tool-card",toolCallId:"c",turnId:"t",runId:"r",name:"query",displayTitle:"查询",
+    status:"interrupted",hitl:{interactionStatus:"expired",requestId:"q",askPrompt:"查询",decision:"rejected"}},3);
+  assert.deepEqual(groupTranscriptRows([reply,supplement],null).map(r=>r.kind),["item","item"]);
+  assert.deepEqual(groupTranscriptRows([reply,expired],null).map(r=>r.kind),["process","item"]);
+});

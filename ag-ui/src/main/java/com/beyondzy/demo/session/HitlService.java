@@ -41,6 +41,9 @@ import java.util.regex.Pattern;
 public final class HitlService {
     private final Object[] locks = new Object[64];
 
+    private volatile ApprovalDecisions decisions;
+    void decisions(ApprovalDecisions decisions) { this.decisions = decisions; }
+
     public HitlService() {
         Arrays.setAll(locks, i -> new Object());
     }
@@ -68,7 +71,11 @@ public final class HitlService {
      * 接收回执：created 区分新接收与查回；status 是命令进度，不是外部操作成功证明。
      */
     public record AnswerReceipt(boolean created, String requestId, String commandId,
-                                String turnId, String runId, String status) {
+                                String turnId, String runId, String status, String decisionSource,
+                                String action, Long decidedAt, String deliveryState, Long interactionRevision) {
+        public AnswerReceipt(boolean created,String requestId,String commandId,String turnId,String runId,String status) {
+            this(created,requestId,commandId,turnId,runId,status,null,null,null,null,null);
+        }
     }
 
     /**
@@ -263,6 +270,10 @@ public final class HitlService {
      * 既不执行补偿写入，也不立即接受相反决定。
      */
     public AnswerReceipt answer(AgentSession session, String requestId, String decision, String reason) {
+        return decide(session,requestId,decision,reason,decision);
+    }
+
+    private AnswerReceipt decide(AgentSession session,String requestId,String decision,String reason,String action) {
         if (!Set.of("approve", "reject").contains(decision == null ? "" : decision))
             throw new IllegalArgumentException("决定必须为 approve 或 reject");
         String normalized = reason == null ? "" : reason.strip();
@@ -273,6 +284,10 @@ public final class HitlService {
             if (com.beyondzy.demo.tools.UserChoiceTools.NAME.equals(current.call().getName()))
                 throw new IllegalArgumentException("业务选择请使用选项答复接口");
             var h = current.hitl();
+            if (decisions!=null) {
+                var receipt = decisions.decide(session,current,action,normalized);
+                if (receipt!=null) return receipt;
+            }
             if (h.interactionStatus().equals("cancelled") || h.interactionStatus().equals("reconciling"))
                 throw new IllegalStateException("该请求已取消或需要核对，请重新查询");
             String expected = decision.equals("approve") ? "approved" : "rejected";
@@ -319,7 +334,7 @@ public final class HitlService {
             } else if (!supplied.isBlank() && !supplied.equals(selected.reason())) {
                 throw new IllegalArgumentException("审批动作与决定不一致");
             }
-            return answer(session, requestId, selected.decision(), resolved);
+            return decide(session, requestId, selected.decision(), resolved, action);
         });
     }
 
@@ -347,9 +362,9 @@ public final class HitlService {
 
     // 兼容没有使用约定 id 的模型输出，例如“选其他时间”。展示和提交使用同一判定。
     private static final Pattern OTHER_LABEL = Pattern.compile("^(?:选(?:择)?|填写|输入|指定)?(?:其他|其它|自定义)");
-    private record ChoiceOption(String id, String label, boolean requiresInput) {}
+    public record ChoiceOption(String id, String label, boolean requiresInput) {}
 
-    private static List<ChoiceOption> choiceOptions(ToolUseBlock call) {
+    public static List<ChoiceOption> choiceOptions(ToolUseBlock call) {
         Object value = call.getInput().get("options");
         if (!(value instanceof List<?> list) || list.size() > 20) return List.of();
         var options = new LinkedHashMap<String, ChoiceOption>();
@@ -409,11 +424,13 @@ public final class HitlService {
             var turn = SessionTurns.read(session.log()).latest();
             if (turn == null || !turn.turnId().equals(turnId)) throw new IllegalStateException("只能取消当前待答任务");
             if (turn.status().equals("cancelled")) return Map.of("turnId", turnId, "status", "cancelled");
+            if (decisions!=null) decisions.checkCancel(session,turnId);
             var related = interactions(session).values().stream().filter(i -> i.turnId().equals(turnId)).toList();
             if (related.isEmpty() || related.stream().anyMatch(i -> !i.hitl().interactionStatus().equals("pending")))
                 throw new IllegalStateException("任务已接收答复或不再等待审批，不能按待答方式取消");
             try {
                 SessionRecovery.cancelPending(session.log(), turnId);
+                if (decisions!=null) decisions.cancelled(session.sessionId(),turnId);
             } catch (SessionLogException error) {
                 throw new IllegalStateException("暂时无法安全取消，请重新查询执行状态", error);
             }
@@ -433,13 +450,14 @@ public final class HitlService {
             Interaction interaction = interactions.get(card.toolCallId());
             if (interaction == null) return item;
             var h = interaction.hitl();
-            String status = h.interactionStatus().equals("cancelled") || h.interactionStatus().equals("rejected")
+            String status = h.interactionStatus().equals("expired") || h.interactionStatus().equals("cancelled") || h.interactionStatus().equals("rejected")
                     ? "interrupted" : h.interactionStatus().equals("pending") || h.interactionStatus().equals("processing")
                     ? "suspended" : h.interactionStatus().equals("selected") ? "completed" : card.status();
             String endedAt = h.interactionStatus().equals("selected") ? h.decideAt() : card.endedAt();
             h = new ThreadView.HitlBlock(h.requestId(), h.askPrompt(), h.payload(), h.decision(), h.decideAt(), h.auditRef(),
                     h.interactionStatus(), h.reason(), h.commandId(), h.continuationRunId(), h.canRespond(), h.unavailableReason(),
-                    h.presentation(), ApprovalPresentations.outcome(h.presentation(), card.result()));
+                    h.presentation(), ApprovalPresentations.outcome(h.presentation(), card.result()),
+                    h.requestedAt(),h.deadlineAt(),h.canDecide(),h.reminder(),h.decisionSource(),h.action(),h.deliveryState());
             return (ThreadView.ChatItem) new ThreadView.ToolCardViewModel(card.kind(), card.toolCallId(), card.turnId(),
                     card.runId(), card.name(), card.displayTitle(), status, card.arguments(), card.result(), card.error(),
                     card.progress(), card.diffStats(), card.evictionRef(), h, card.startedAt(), endedAt, card.durationMs());

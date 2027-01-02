@@ -23,9 +23,17 @@ export type TranscriptRow =
       readonly stopped: boolean;
     };
 
-function isProcessMember(entry: ViewItem): boolean {
+function isProcessMember(entry: ViewItem, following?: ViewItem): boolean {
   const item = entry.item;
-  if (item.kind === "tool-card") return true;
+  // 超时是用户需要看到的结果，复用 ToolCardView 的只读提示。
+  if (item.kind === "tool-card") return item.hitl?.interactionStatus !== "expired";
+  // 同轮补充会让前一段回答成为 commentary。只在已知用户消息边界展示，
+  // 不把工具前言、分页尾部或不完整输出升级为可评价、重写的最终回答。
+  const next = following?.item;
+  if (item.role === "assistant" && item.purpose === "commentary" && item.completion === "completed"
+      && !item.partial && next?.kind === "message" && next.role === "user" && !following?.localPhase
+      && item.turnId === next.turnId && item.runId === next.runId) return false;
+  if (item.role === "user") return false;
   return item.kind === "message" && (item.role === "reasoning" || item.purpose === "commentary");
 }
 
@@ -64,7 +72,7 @@ export function transcriptRows(items: readonly ViewItem[], status?: ProjectionSt
   const previous = rows[rows.length - 2];
   if (hasVisibleAnswer(tail.entry) || (item.role === "assistant" && previous?.kind === "process" && !previous.closed)) return rows;
   rows.push({
-    kind: "pending", key: `pending:${item.turnId || tail.entry.itemId}`,
+    kind: "pending", key: `pending:${tail.entry.itemId}`,
     title: running ? THINKING_TITLE : localPhase === "sending" ? "正在发送" : "正在准备回复",
     acceptedAt: command?.acceptedAt,
   });
@@ -83,7 +91,7 @@ export function groupTranscriptRows(
   let index = 0;
   while (index < items.length) {
     const entry = items[index]!;
-    if (!isProcessMember(entry)) {
+    if (!isProcessMember(entry, items[index + 1])) {
       rows.push({ kind: "item", entry });
       index += 1;
       continue;
@@ -92,7 +100,7 @@ export function groupTranscriptRows(
     const members: ViewItem[] = [];
     while (index < items.length) {
       const next = items[index]!;
-      if (!isProcessMember(next) || next.item.turnId !== turnId) break;
+      if (!isProcessMember(next, items[index + 1]) || next.item.turnId !== turnId) break;
       members.push(next);
       index += 1;
     }
@@ -101,7 +109,7 @@ export function groupTranscriptRows(
     const answer = next?.item.kind === "message" && next.item.turnId === turnId
       && next.item.role === "assistant" ? next.item : undefined;
     const durationMs = answer?.turnDurationMs ?? undefined;
-    const active = !!activeRun && (answer?.runId === activeRun || members.some(m => m.item.runId === activeRun));
+    const active = !(next?.item.kind === "message" && next.item.role === "user") && !!activeRun && (answer?.runId === activeRun || members.some(m => m.item.runId === activeRun));
     const closed = !members.some(isLiveMember) && !answer?.partial && (!active || durationMs != null);
     const summary = processActivityFromItems(members);
     const failed = durationMs == null && members.some(

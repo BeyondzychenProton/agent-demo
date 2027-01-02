@@ -1,13 +1,43 @@
 import { apiFetch } from "@/auth/api";
 import { getThreadStore, type Submission } from "@/readmodel/threadStore";
 
-/** 输入框与 UI 共用同步提交锁；网络不确定时重试原请求。 */
+/** 新协议按请求核对，旧协议保留单次提交锁。 */
 export async function submitMessage(threadId: string, message: string, options: {
-  selectedSkill?: Submission["selectedSkill"]; retry?: boolean; onStarted?: () => void;
+  selectedSkill?: Submission["selectedSkill"]; retry?: boolean; retryId?: string; onStarted?: () => void;
+  attachment?: Submission["attachment"];
   uiSubmission?: Submission["uiSubmission"];
 } = {}): Promise<"accepted" | "uncertain" | "rejected" | "blocked"> {
   const store = getThreadStore(threadId);
   if (!message.trim()) return "blocked";
+  if (store.state.status?.inputQueue && !options.retry) {
+    const input = store.beginInput(message,options.selectedSkill,options.uiSubmission,options.retryId,options.attachment);
+    if (!input) return "blocked";
+    options.onStarted?.();
+    const path = `/api/sessions/${encodeURIComponent(threadId)}/inputs`;
+    try {
+      let response = options.retryId ? await apiFetch(path+"/"+input.requestId,{signal:AbortSignal.timeout(15000)}) : undefined;
+      if (!response || response.status === 404) {
+        response = await apiFetch(path, {method:"POST",headers:{"Content-Type":"application/json","X-Chat-Operations":"v1"},
+          body:JSON.stringify({request_id:input.requestId,attachmentIds:input.attachment?[input.attachment.id]:undefined,message:input.text,selected_skill:input.selectedSkill,
+            ui_version:input.uiVersion,html_ui_version:input.htmlUiVersion,ui_channel:input.uiChannel,ui_submission:input.uiSubmission}),
+          signal:AbortSignal.timeout(15000)});
+      }
+      if (response.status === 400 || response.status === 409) {
+        const body = await response.json();
+        store.finishInput(input,undefined,undefined,body.code === "REQUEST_CONFLICT" ? "请求编号冲突，请核对原消息" : body.error || "消息未受理",true);
+        return "rejected";
+      }
+      if (!response.ok) throw new Error();
+      const receipt = await response.json();
+      if (receipt.requestId !== input.requestId || !Number.isSafeInteger(receipt.interactionRevision)) throw new Error();
+      store.finishInput(input,receipt.interactionRevision,receipt.acceptedAt);
+      return "accepted";
+    } catch {
+      store.finishInput(input,undefined,undefined,"接收结果待确认");
+      return "uncertain";
+    }
+  }
+  if (options.attachment) return "blocked";
   const command = options.retry ? store.retrySubmission() : store.beginSubmission(message, options.selectedSkill, options.uiSubmission);
   if (!command) return "blocked";
   options.onStarted?.();

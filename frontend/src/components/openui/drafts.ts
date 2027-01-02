@@ -101,7 +101,17 @@ export function writeDraft(key: string, value: UiDraft) {
     sessionStorage.setItem(key, record);
   } catch { /* Memory remains available across virtual-row unmounts. */ }
 }
+// 新卡不读旧 sessionStorage 标志。待核对请求跨虚拟窗口保留，避免重建后再次发送。
+export const pendingCards = new Map<string,string>();
+const cardDrafts = new Map<string,unknown>();
+export function saveCardDraft(key:string,value:unknown) {
+  if (value===undefined) cardDrafts.delete(key);
+  else cardDrafts.set(key,structuredClone(value));
+}
+export function cardDraft(key:string) { return structuredClone(cardDrafts.get(key)); }
 export function clearUiDrafts() {
+  cardDrafts.clear();
+  pendingCards.clear();
   memory.clear();
   try { for (const key of Object.keys(sessionStorage)) if (key.startsWith(prefix)) sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
 }

@@ -48,7 +48,7 @@ public class ChatShareServiceImpl implements ChatShareService {
     private static ChatSessions.ShareSnapshot readable(ChatSessions.ShareSnapshot value) {
         return new ChatSessions.ShareSnapshot(value.title(), value.seq(), value.messages().stream().map(message ->
                 new ChatSessions.SharedMessage(message.role(), "assistant".equals(message.role())
-                        ? HtmlArtifactMarkdown.readable(message.text()) : message.text())).toList());
+                        ? OpenUiMarkdown.readable(HtmlArtifactMarkdown.readable(message.text())) : message.text())).toList());
     }
     public ChatSessions.ShareSnapshot preview(String thread) { return readable(sessions.shareSnapshot(thread)); }
     /** 一次点击直接冻结当前内容；结果不明时同一请求复用已经生成的链接。 */

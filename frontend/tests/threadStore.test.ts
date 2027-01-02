@@ -57,6 +57,27 @@ test("补读与历史倒序输入统一按首次出现顺序排列", () => {
   assert.deepEqual(merged.map(item => item.itemId), ["m1", "m2", "m3"]);
 });
 
+test("新输入协议在审批中分开核对多次提交，迟到回执不回退版本", () => {
+  const store = getThreadStore("inputs-p1");
+  store.state = ready();
+  store.state.status!.pendingCount = 1;
+  store.state.status!.inputQueue = {interactionRevision:0,queuedCount:0,protocolVersion:1,pending:false};
+  assert.equal(submissionBlocked(store.state),true);
+  const b = store.beginInput("相同正文")!, c = store.beginInput("相同正文")!;
+  assert.notEqual(b.requestId,c.requestId);
+  assert.equal(store.state.inputs?.length,2);
+  store.finishInput(c,5,150);
+  store.finishInput(b,undefined,undefined,"未知");
+  const retry = store.beginInput(b.text,undefined,undefined,b.requestId)!;
+  store.finishInput(b,10,160);
+  assert.equal(store.state.inputs?.[0],retry);
+  store.finishInput(retry,3,140);
+  assert.equal(store.state.inputRevision,5);
+  assert.equal(store.state.inputs?.length,0);
+  store.setRewriting(true);
+  assert.equal(store.beginInput("禁止发送"),undefined);
+});
+
 function ready(): ThreadState {
   return { items: [], loading: false, fetching: false, hasMore: false,
     status: { syncState: "ready", activeRun: null, execSeq: 0, inboxSeq: 0, revision: 0, pendingCount: 0, busy: false, commands: [] } };
@@ -153,4 +174,31 @@ test("刷新丢失HTTP回执后按requestId从服务端命令事实找回完成�
   try { await store.refresh(); } finally { globalThis.fetch = previousFetch; }
   assert.equal(store.state.submission, undefined); assert.equal(submissionBlocked(store.state), false);
   assert.deepEqual(updates, [store.thread]);
+});
+
+test("同轮同文补充按冻结消息合并，迟到的处理中状态不能复制正式项", () => {
+  const state = ready();
+  state.status!.inputQueue = { interactionRevision: 5, queuedCount: 0, protocolVersion: 2, pending: false };
+  state.status!.commands = ["B","D"].map(id => ({ commandId:id, turnId:"turn", runId:null,
+    status:"processing", messageId:"input-"+id+"-0", preview:"相同正文" }));
+  state.items = [item("message:input-A-0",1,1)];
+  const rows = displayItems(state);
+  assert.deepEqual(rows.map(row=>row.itemId),["message:input-A-0","message:input-B-0","message:input-D-0"]);
+  state.items.push({...rows[1]!,localPhase:undefined,contentVersion:2});
+  assert.deepEqual(displayItems(state).map(row=>row.localPhase),[undefined,undefined,"processing"]);
+});
+
+test("审批核对 GET 晚于应用事件时保留最新命令和投影", async () => {
+  const store = getThreadStore("steer-refresh");
+  store.state = ready();
+  const status = {...store.state.status!, execSeq:11, commands:[
+    {commandId:"B",turnId:"A",runId:"r",status:"applied"}]};
+  store.state.status = status;
+  const original = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({page:{items:[]},status:{
+    ...status,execSeq:10,commands:[{...status.commands[0],status:"processing"}]}});
+  try {
+    await store.refresh();
+    assert.equal(store.state.status.commands?.[0]?.status,"applied");
+  } finally { globalThis.fetch=original; store.dispose(); }
 });

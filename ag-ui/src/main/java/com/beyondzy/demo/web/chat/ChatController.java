@@ -85,6 +85,7 @@ public class ChatController {
     public Mono<String> submit(
             @PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body) {
         return json(() -> {
+            if (body.attachmentIds()!=null) throw new IllegalArgumentException("附件请通过输入队列提交");
             var submission = sessions.submitWithActivity(id, body.request_id(), body.message(), body.selected_skill(),
                     body.ui_version(), body.ui_channel(), body.ui_submission(), body.html_ui_version());
             var task = submission.task();
@@ -95,6 +96,60 @@ public class ChatController {
 
     public record TurnReceipt(String commandId, String turnId, String runId, String status, String error,
                               long lastMessageTime) {}
+
+    @GetMapping("/sessions/{id}/cards")
+    public Mono<String> cards(@PathVariable String id,@RequestParam java.util.List<String> messages) {
+        return json(()->sessions.cards().window(id,messages));
+    }
+
+    @GetMapping("/sessions/{id}/cards/{cardId}")
+    public Mono<String> card(@PathVariable String id,@PathVariable String cardId) {
+        return json(()->sessions.cards().detail(id,cardId));
+    }
+
+    @PostMapping("/sessions/{id}/cards/{cardId}/responses")
+    public Mono<String> respond(@PathVariable String id,@PathVariable String cardId,
+            @RequestBody com.beyondzy.demo.web.chat.req.CardResponseRequest body) {
+        return json(()->sessions.cards().respond(id,cardId,body));
+    }
+
+    @PostMapping("/sessions/{id}/attachments")
+    public Mono<String> upload(@PathVariable String id,@RequestBody com.beyondzy.demo.session.ChatAttachments.Upload body) {
+        return json(()->{
+            var ops=sessions.operations();
+            if (ops==null || !ops.enabled(id)) throw new IllegalArgumentException("此会话未开启附件");
+            return ops.attachments().upload(id,body);
+        });
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/sessions/{id}/attachments/{file}")
+    public Mono<String> cancelFile(@PathVariable String id,@PathVariable String file) {
+        return json(()->{
+            return java.util.Map.of("removed",sessions.operations()!=null && sessions.operations().attachments().cancel(id,file));
+        });
+    }
+
+    @PostMapping("/sessions/{id}/inputs")
+    public Mono<String> accept(@PathVariable String id, @RequestBody com.beyondzy.demo.web.chat.req.SubmitTurnRequest body,
+            @org.springframework.web.bind.annotation.RequestHeader(value="X-Chat-Operations",required=false) String capability) {
+        return json(()->sessions.inputs().accept(id,body,"v1".equals(capability)));
+    }
+
+    @GetMapping("/sessions/{id}/inputs/{requestId}")
+    public Mono<String> input(@PathVariable String id, @PathVariable String requestId) {
+        return json(()->sessions.inputs().get(id,requestId));
+    }
+
+    @PostMapping("/sessions/{id}/inputs/{requestId}/withdraw")
+    public Mono<String> withdraw(@PathVariable String id, @PathVariable String requestId) {
+        return json(()->sessions.inputs().withdraw(id,requestId));
+    }
+
+    @GetMapping("/v2/threads/{id}/queue")
+    public Mono<String> queue(@PathVariable String id,@RequestParam(defaultValue="0") long after,
+                              @RequestParam(defaultValue="30") int limit) {
+        return json(()->sessions.inputs().page(id,after,limit));
+    }
 
     @GetMapping("/chat/skills")
     @Operation(summary = "当前用户可选择的聊天技能")
@@ -194,6 +249,11 @@ public class ChatController {
     public Mono<ResponseEntity<String>> answer(@PathVariable String id,
             @PathVariable String requestId, @RequestBody ApprovalAnswerRequest body) {
         return AuthRequests.call(() -> {
+            var operations=sessions.operations();
+            if (operations!=null && operations.exists(id,requestId)) {
+                var result=operations.answer(id,requestId,body);
+                return ResponseEntity.status(result.status()).body(JsonUtils.getJsonCodec().toJson(result));
+            }
             var receipt = sessions.answerAction(id, requestId, body.decision(), body.reason(), body.action());
             return ResponseEntity.status(receipt.created() ? 202 : 200)
                     .body(JsonUtils.getJsonCodec().toJson(receipt));
@@ -230,7 +290,7 @@ public class ChatController {
                 current = Map.of("status", "reconciling");
             }
             return ResponseEntity.status(409).body(JsonUtils.getJsonCodec().toJson(
-                    Map.of("error", error.getMessage(), "currentView", current)));
+                    Map.of("error", error.getMessage(), "code", "APPROVAL_EXPIRED".equals(error.getMessage()) ? "APPROVAL_EXPIRED" : "INTERACTION_CONFLICT", "currentView", current)));
         });
     }
 
@@ -274,6 +334,7 @@ public class ChatController {
     @ExceptionHandler(IllegalStateException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> conflict(IllegalStateException error) {
-        return Map.of("error", error.getMessage());
+        String message = String.valueOf(error.getMessage());
+        return Map.of("error",message,"code",java.util.Set.of("REQUEST_CONFLICT","ALREADY_CLAIMED","CARD_ALREADY_SUBMITTED","CARD_SOURCE_CONFLICT").contains(message) ? message : "CONFLICT");
     }
 }

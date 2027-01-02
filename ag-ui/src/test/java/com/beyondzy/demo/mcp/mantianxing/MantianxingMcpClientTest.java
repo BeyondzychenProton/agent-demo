@@ -27,6 +27,25 @@ class MantianxingMcpClientTest {
     private static final String SECRET = "test-secret";
 
     @Test
+    void independentRoomOperationsValidateDiscoveredArgumentsAndReceipt() {
+        var client=new MantianxingMcpClient("http://127.0.0.1/mcp","app",SECRET,Duration.ofSeconds(1),null,user->null);
+        var booking=new java.util.LinkedHashMap<String,Object>(Map.of("roomId",7,"startTime","2040-02-01 09:30:00",
+                "durationMinutes",30,"meetingTheme","测试","meetingNote","需投影","requestId","stable","attendeePhones",List.of("test")));
+        assertTrue(client.supportsOperation("room.reserve","user",booking));
+        assertTrue(client.supportsOperation("room.search","user",Map.of("startTime","2040-02-01 09:30:00",
+                "endTime","2040-02-01 10:00:00","attendeeCount",1,"floor","17","equipment",List.of("投影"))));
+        assertFalse(RoomAvailability.validMeeting(Map.of("status","CREATED","meetingId",0),booking));
+        assertFalse(RoomAvailability.validMeeting(Map.of("status","CREATED","meetingId","9"),booking));
+        assertFalse(RoomAvailability.validMeeting(Map.of("status","CREATED","meetingId",9,"requestId","other"),booking));
+        assertTrue(RoomAvailability.validMeeting(Map.of("status","CREATED","meetingId",9L,"requestId","stable"),booking));
+        booking.put("durationMinutes",16);
+        assertFalse(client.supportsOperation("room.reserve","user",booking));
+        booking.put("durationMinutes",30);
+        booking.remove("requestId");
+        assertFalse(client.supportsOperation("room.reserve","user",booking));
+    }
+
+    @Test
     void listsToolsAndCallsWithTheAuthenticatedPhone() throws Exception {
         AtomicInteger lists = new AtomicInteger();
         HttpServer server = server(exchange -> {

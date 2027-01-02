@@ -1,6 +1,6 @@
 import { unified } from "unified";
 import remarkParse from "remark-parse";
-import { readableArtifacts } from "../htmlui/artifactDirective";
+import { readableArtifacts } from "../htmlui/artifactDirective.ts";
 
 export const UI_NOTICE = "交互或可视化内容仅在原会话中查看。";
 /** Only root code nodes are active. Offsets preserve all surrounding Markdown verbatim. */

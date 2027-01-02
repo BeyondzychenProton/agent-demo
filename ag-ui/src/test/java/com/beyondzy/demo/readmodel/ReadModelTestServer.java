@@ -47,7 +47,16 @@ public final class ReadModelTestServer {
             var policy = "on-demand".equals(System.getenv("READ_MODEL_TEST_OPENUI_MODE"))
                     ? new com.beyondzy.demo.config.chat.OpenUiPolicy(true, com.beyondzy.demo.enums.chat.OpenUiGenerationMode.ON_DEMAND,
                             true, true, true, true, Set.of("1"), "isolated-on-demand") : ChatTestDatabase.openUiPolicy();
-            var sessions = database.sessionsWithDirectory(workspace, new ScriptModel(), List.of(meetingTool()), policy);
+            // 仅显式启动的回环验收服务可连接配置模型，工具固定为临时工作区测试笔记。
+            boolean live="true".equals(System.getenv("READ_MODEL_TEST_OPERATIONS_LIVE"));
+            if (live && System.getProperty("demo.test.workspace")!=null) throw new IllegalStateException("真实模型验收必须使用临时目录");
+            var sessions = database.sessionsWithDirectory(workspace, live ? operationModel() : new ScriptModel(),
+                    live ? List.of(new InvitationFixture()) : List.of(meetingTool()), policy);
+            if ("true".equals(System.getenv("READ_MODEL_TEST_INPUTS"))) sessions.enableInputs(database.jdbc.getDataSource());
+            if ("true".equals(System.getenv("READ_MODEL_TEST_OPERATIONS")))
+                sessions.enableOperations(java.time.Clock.systemUTC(),Set.of("isolated-pc","isolated-h5"),Set.of("test-notes/write_note","test-invitations/invite_candidates"));
+            if (sessions.operations()!=null) sessions.operations().enableAttachments();
+            if (live) return sessions;
             seed(sessions, 120, 20);
             sessions.projection().sync("long-history");
             return sessions;
@@ -61,6 +70,27 @@ public final class ReadModelTestServer {
         Map<String, Object> me() { return Map.of("userId", 1, "name", "测试用户", "admin", true, "mustChangePassword", false); }
     }
 
+    public static final String CARD_SAMPLE="""
+            ~~~openui-lang
+            root=Stack([left,right])
+            left=Form("same",Buttons([Button("提交分析",Action([@ToAssistant("分析周期")])),Button("保存条件",Action([@ToAssistant("保留条件")]))]),[FormControl("统计周期",Input("period","左侧","text",{required:true})),FormControl("内部备注",TextArea("note","只在原卡显示"))])
+            right=Form("same",Buttons([Button("右提交",Action([@ToAssistant("右侧")] ))]),[FormControl("统计周期",Input("period","右侧","text")),FormControl("时长",Select("duration",[SelectItem("60","一小时")],"请选择"))])
+            ~~~
+
+            ~~~openui-lang
+            root = Stack([quantity, total, increment, submit])
+            $qty = 5
+            quantity = TextContent("采购数量：" + $qty)
+            total = TextContent("预算合计：" + ($qty * 10))
+            increment = Button("增加数量", Action([@Set($qty, $qty + 1)]))
+            submit = Button("继续采购", Action([@ToAssistant("请按已选数量继续采购计划", {quantity: $qty, total: $qty * 10})]))
+            ~~~
+
+            ~~~openui-lang
+            root=MeetingForm({subject:"项目讨论",participants:"测试参会人",startTime:"2040-01-02T09:30",endTime:"2040-01-02T11:30"})
+            ~~~
+            """;
+
     static class ScriptModel implements Model {
         public String getModelName() { return "本地展示联调模型"; }
         public Flux<ChatResponse> stream(List<Msg> messages, List<ToolSchema> tools, GenerateOptions options) {
@@ -71,6 +101,20 @@ public final class ReadModelTestServer {
                     .content(List.of(TextBlock.builder().text("这是重新组织后的回答，操作结果保持不变。").build())).finishReason("stop").build());
             String text = messages.stream().filter(message -> message.getRole() == MsgRole.USER)
                     .reduce((a, b) -> b).map(Msg::getTextContent).orElse("");
+            if (text.equals("表单验证")) return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString())
+                    .content(List.of(TextBlock.builder().text(CARD_SAMPLE).build())).finishReason("stop").build());
+            if (text.equals("选择会议室验证") || text.startsWith("原业务问题：") && text.contains("选择会议室验证")) {
+                boolean retry=text.startsWith("原业务问题：");
+                if (retry && !text.contains("蒲公英")) return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString())
+                        .content(List.of(TextBlock.builder().text("已核对原问题，本次没有执行预约。").build())).finishReason("stop").build());
+                Map<String,Object> args=Map.of("question",retry?"原房间已占用，请重新选择":"选择会议室验证，明天14:00，3人",
+                        "options",List.of(Map.of("id",retry?"2":"1","label",retry?"海棠":"蒲公英"),Map.of("id","other","label","其他")));
+                return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString()).content(List.of(
+                        ToolUseBlock.builder().id("pick-"+UUID.randomUUID()).name("show_business_choice").input(args)
+                                .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(args)).build())).finishReason("tool_calls").build());
+            }
+            if (text.equals("日报验证")) return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString())
+                    .content(List.of(TextBlock.builder().text("日报已整理").build())).finishReason("stop").build());
             if (text.startsWith("普通性能样本")) return Flux.range(0, 5).delayElements(Duration.ofMillis(100))
                     .map(index -> ChatResponse.builder().id("latency-" + text).content(List.of(TextBlock.builder()
                             .text(index == 0 ? "首段::" + text : index == 4 ? "完成" : "片段").build()))
@@ -118,6 +162,21 @@ public final class ReadModelTestServer {
                                                 .content("{\"timezone\":\"Asia/Shanghai\"}").build()))
                         .finishReason(checked ? "stop" : "tool_calls").build());
             }
+            if (text.matches("独立笔记[123]")) {
+                var args=Map.<String,Object>of("path","sample-"+text.charAt(text.length()-1)+".txt","content",text);
+                return Flux.just(ChatResponse.builder().id(UUID.randomUUID().toString()).content(List.of(ToolUseBlock.builder()
+                        .id(UUID.randomUUID().toString()).name("write_note").input(args)
+                        .content(ReadModelStore.json(args)).build())).finishReason("tool_calls").build());
+            }
+            if (text.contains("三项审批") && messages.stream().noneMatch(message -> message.hasContentBlocks(ToolUseBlock.class))) {
+                var calls = new java.util.ArrayList<io.agentscope.core.message.ContentBlock>();
+                for (String id : List.of("a","b","c")) {
+                    var args = Map.<String,Object>of("path","notes/"+id+".md","content","原始预约 "+id+" 14:00");
+                    calls.add(ToolUseBlock.builder().id("test-"+id).name("write_note").input(args)
+                            .content(io.agentscope.core.util.JsonUtils.getJsonCodec().toJson(args)).build());
+                }
+                return Flux.just(ChatResponse.builder().id("three").content(calls).finishReason("tool_calls").build());
+            }
             if (text.contains("审批") && messages.stream().noneMatch(message -> message.hasContentBlocks(ToolUseBlock.class)))
                 return Flux.just(ChatResponse.builder().id("approval-response").content(List.of(ToolUseBlock.builder()
                         .id("test-write").name("write_note").input(Map.of("path", "notes/联调.md", "content", "联调记录"))
@@ -161,6 +220,15 @@ public final class ReadModelTestServer {
                         "chamberId", 1, "chamberName", "脚本模型测试会议室", "chamberNumber", "1601", "place", "测试区域", "maxPeople", 8, "facility", "测试设施"))));
             }
         };
+    }
+
+    public static Model operationModel() throws java.io.IOException {
+        var props=new java.util.Properties();
+        try (var in=ReadModelTestServer.class.getResourceAsStream("/application.properties")) { props.load(in); }
+        return io.agentscope.extensions.model.openai.OpenAIChatModel.builder()
+                .apiKey(props.getProperty("chat.api-key")).baseUrl(props.getProperty("chat.base-url"))
+                .endpointPath(props.getProperty("chat.endpoint-path","/chat/completions"))
+                .modelName(props.getProperty("chat.model")).stream(true).build();
     }
 
     public static ConfigurableApplicationContext start(int port) {

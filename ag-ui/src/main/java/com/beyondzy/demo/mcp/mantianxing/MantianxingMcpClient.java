@@ -126,6 +126,55 @@ public final class MantianxingMcpClient implements McpServer {
     }
 
     @Override
+    public com.beyondzy.demo.mcp.McpOperationPolicy operationPolicy() { return RoomAvailability.INSTANCE; }
+
+    @Override
+    public boolean supportsOperation(String name,String userId,Map<String,Object> args) {
+        if (userId==null || userId.isBlank() || args==null) return false;
+        if (!Set.of("room.search","room.reserve").contains(name)) {
+            if ("meeting.cancel".equals(name)) return false; // 继续使用原有同轮会议详情门禁
+            invocationCheck.check(id(),name,userId);
+            return true;
+        }
+        if (!(args.get("startTime") instanceof String start)) return false;
+        try {
+            var format=java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss")
+                    .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+            var from=java.time.LocalDateTime.parse(start,format);
+            if ("room.search".equals(name)) {
+                if (!Set.of("startTime","endTime","attendeeCount","floor","equipment").containsAll(args.keySet())
+                        || !(args.get("endTime") instanceof String end) || !java.time.LocalDateTime.parse(end,format).isAfter(from)
+                        || !positiveInt(args.get("attendeeCount"))
+                        || args.containsKey("floor") && !("16".equals(args.get("floor")) || "17".equals(args.get("floor")) || "18".equals(args.get("floor")))
+                        || args.containsKey("equipment") && !strings(args.get("equipment"))) return false;
+            } else if ("room.reserve".equals(name)) {
+                if (!Set.of("roomId","startTime","durationMinutes","meetingTheme","attendeePhones","requestId","meetingNote").containsAll(args.keySet())
+                        || !positiveLong(args.get("roomId")) || !positiveInt(args.get("durationMinutes"))
+                        || !(args.get("requestId") instanceof String key) || key.isBlank()
+                        || !(args.get("meetingTheme") instanceof String theme) || theme.isBlank() || theme.length()>35
+                        || args.containsKey("meetingNote") && (!(args.get("meetingNote") instanceof String note) || note.length()>500)
+                        || !strings(args.get("attendeePhones")) || ((List<?>)args.get("attendeePhones")).isEmpty()) return false;
+                int minutes=((Number)args.get("durationMinutes")).intValue();
+                if (minutes<15 || minutes%5!=0) return false;
+            } else return false;
+        } catch (java.time.DateTimeException invalid) { return false; }
+        invocationCheck.check(id(),name,userId);
+        return true;
+    }
+
+    private static boolean strings(Object value) {
+        return value instanceof List<?> items && items.stream().allMatch(v->v instanceof String text && !text.isBlank());
+    }
+
+    private static boolean positiveLong(Object value) {
+        return (value instanceof Integer || value instanceof Long) && ((Number)value).longValue()>0;
+    }
+
+    private static boolean positiveInt(Object value) {
+        return positiveLong(value) && ((Number)value).longValue()<=Integer.MAX_VALUE;
+    }
+
+    @Override
     public McpCallResult callTool(String toolName, Map<String, Object> arguments, String userId) {
         String phone;
         try {

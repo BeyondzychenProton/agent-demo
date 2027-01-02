@@ -18,7 +18,7 @@ final class SessionActivity {
     }
 
     void observe(SessionInbox.Command command, long time) {
-        if ("submit".equals(command.kind())) {
+        if ("submit".equals(command.kind()) || "steer".equals(command.kind())) {
             for (var message : command.messages()) record(message, time);
         }
     }
@@ -27,6 +27,8 @@ final class SessionActivity {
         if (message == null || !UserMessageOrigin.chatInput(message)) return;
         String text = message.getTextContent();
         if (time <= 0 || text == null || text.isBlank()) return;
+        Object accepted = message.getMetadata() == null ? null : message.getMetadata().get("chat_input_accepted_at");
+        if (accepted instanceof Number n) time = n.longValue();
         if (preview == null) {
             first = time;
             var receipt = com.beyondzy.demo.contract.UiSubmissionReceipt.read(message.getMetadata());

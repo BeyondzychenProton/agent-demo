@@ -189,6 +189,32 @@ class McpApprovalPolicyTest {
         assertEquals(1,h.jdbc.queryForObject("SELECT COUNT(*) FROM ai_mcp_operation WHERE action='TOOL_APPROVAL_POLICY_CHANGED'",Integer.class));
     }
 
+    @Test void executionChecksRealOwnerAndRevocationAfterApproval() throws Exception {
+        var h=McpHarness.open();
+        var sends=new AtomicInteger();
+        var allowed=new java.util.concurrent.atomic.AtomicBoolean(true);
+        var owner=new java.util.concurrent.atomic.AtomicReference<String>();
+        var raw=new McpHarness.Server() {
+            @Override public McpCallResult callTool(String name,Map<String,Object> args,String user) {
+                sends.incrementAndGet();return McpCallResult.success("done");
+            }
+        };
+        raw.definitions=List.of(new McpToolDefinition("room.reserve","预订",Map.of("type","object"),true));
+        h.register(raw);
+        var server=new ManagedMcpServer(raw,h.service,h.registry,(p,t,u)->{owner.set(u);return allowed.get();},h.approvalPolicies);
+        try(var db=new ChatTestDatabase();var sessions=db.sessionsWithDirectory(workspace,new Script(),List.of(server))) {
+            sessions.enableInputs(db.jdbc.getDataSource());
+            sessions.submit("policy","first","预订");
+            idle(sessions,"policy");
+            var request=(String)sessions.snapshot("policy").pending().getFirst().data().get("requestId");
+            allowed.set(false);
+            sessions.answer("policy",request,"approve","");
+            await(()->sessions.snapshot("policy").pending().isEmpty() && sessions.snapshot("policy").activeRun()==null);
+            assertEquals("1",owner.get());
+            assertEquals(0,sends.get());
+        }
+    }
+
     @Test void sameMountedToolSeesAnotherInstancePolicyAndFailsClosedOnStorageFailure() throws Exception {
         var h=McpHarness.open(); var raw=new McpHarness.Server();h.register(raw);
         var secondReader=new McpApprovalPolicyServiceImpl(h.services,h.manager);
@@ -202,5 +228,8 @@ class McpApprovalPolicyTest {
         assertEquals(PermissionBehavior.ASK,engine.checkPermission(bound,Map.of()).block().getBehavior());
         h.jdbc.execute("DROP TABLE ai_mcp_tool");
         assertEquals(PermissionBehavior.DENY,engine.checkPermission(bound,Map.of()).block().getBehavior());
+        var blocked=bound.callAsync(io.agentscope.core.tool.ToolCallParam.builder().input(Map.of())
+                .runtimeContext(RuntimeContext.builder().userId("1").sessionId("test").build()).build()).block();
+        assertEquals(ToolResultState.ERROR,blocked.getState());
     }
 }

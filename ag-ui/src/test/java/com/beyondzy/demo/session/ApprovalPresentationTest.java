@@ -41,7 +41,7 @@ class ApprovalPresentationTest {
     }
 
     @Test void meetingIdentifiersHiddenAndParticipantNamesResolvedWithoutChangingArguments() {
-        var args = Map.<String,Object>of("requestId", "internal-request", "meetingTheme", "项目例会",
+        var args = Map.<String,Object>of("requestId", "internal-request", "meetingTheme", "项目例会", "meetingNote", "需投影",
                 "roomId", 12, "startTime", "2026-12-23 15:00:00", "durationMinutes", 60,
                 "attendeePhones", List.of("13900000000"));
         var c = call("room_reserve",args);
@@ -50,6 +50,8 @@ class ApprovalPresentationTest {
                 ApprovalPresentation.Settings.defaults(),false,Map.of("13900000000","测试用户"));
         assertTrue(p.fields().stream().noneMatch(f -> f.coveredArgumentPaths().contains("/requestId")));
         assertTrue(p.fields().stream().anyMatch(f -> f.label().equals("参会人") && f.displayValue().equals("测试用户（1 人）")));
+        assertEquals(1,p.fields().stream().filter(f->f.displayValue().equals("需投影")
+                && f.label().equals("备注") && f.coveredArgumentPaths().contains("/meetingNote")).count());
         assertEquals(args,c.getInput());
         var cancel = ApprovalPresentations.read(call("meeting_cancel",Map.of("meetingId",408)),"t",List.of());
         assertTrue(cancel.fields().stream().noneMatch(f -> f.coveredArgumentPaths().contains("/meetingId") || f.label().equals("预约编号")));
@@ -105,10 +107,15 @@ class ApprovalPresentationTest {
         try(var db=new ChatTestDatabase()){
             ApprovalPresentation original;
             try(var sessions=db.sessionsWithDirectory(workspace,model,List.of(server))){
+                sessions.enableInputs(db.jdbc.getDataSource());
                 sessions.submit("test","one","测试审批");await(()->!sessions.snapshot("test").pending().isEmpty()&&sessions.snapshot("test").activeRun()==null);
                 original=card(sessions).hitl().presentation();assertEquals("原发送摘要",original.operationName());assertEquals("snapshot",original.origin());assertEquals(0,executed.get());
                 var requested=new ArrayList<io.agentscope.core.session.SessionEvent>();sessions.log("test").scan(0,sessions.log("test").head().seq()).forEach(e->{if(e.type().equals("interaction/requested"))requested.add(e);});
                 assertTrue(requested.getFirst().payloadJson().contains("app.approvalDisplay"));assertFalse(requested.getFirst().payloadJson().contains("模型伪造摘要"));
+                sessions.inputs().accept("test",InputQueueTest.body("remind","请改收件人"));
+                sessions.inputs().withdraw("test","remind");
+                sessions.scanApprovals();
+                assertTrue(card(sessions).hitl().reminder());
                 settings.set(new ApprovalPresentation.Settings(2,config("新发送摘要")));
                 assertEquals(original,card(sessions).hitl().presentation());
                 sessions.projection().store().invalidate("test");sessions.projection().sync("test");
@@ -117,6 +124,8 @@ class ApprovalPresentationTest {
                 assertThrows(IllegalArgumentException.class,()->sessions.answerAction("test","call","approve","","modify"));
             }
             try(var reopened=db.sessionsWithDirectory(workspace,model,List.of(server))){
+                reopened.enableInputs(db.jdbc.getDataSource());
+                assertTrue(card(reopened).hitl().reminder());
                 assertEquals(original,card(reopened).hitl().presentation());
                 reopened.answerAction("test","call","approve","","approve");
                 reopened.answerAction("test","call","approve","","approve");

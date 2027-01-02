@@ -15,6 +15,11 @@ import reactor.core.publisher.Flux;
 
 /** 用原生 Inbox 和隔离数据库验证能力不泄漏、幂等以及挂起后的目录恢复。 */
 class OpenUiTurnTest {
+    @Test void cardsRequireFrozenCatalog() {
+        var policy=com.beyondzy.demo.support.ChatTestDatabase.openUiPolicy();
+        assertNull(OpenUiTurnMiddleware.cardCatalog(java.util.Map.of("chat_ui_version","chat-ui-v1"),List.of(),policy));
+        assertEquals("meeting-v1",OpenUiTurnMiddleware.cardCatalog(OpenUiTurnMiddleware.metadata("meeting-v1"),List.of(),policy));
+    }
     @TempDir Path workspace;
     static class Script implements Model {
         final List<Boolean> uiSeen = new CopyOnWriteArrayList<>();

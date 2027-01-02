@@ -54,7 +54,10 @@ public final class ReadModelController {
             projection.watch(id);
             var page = projection.store().page(id, limit, before, beforeOrder, afterOrder);
             var result = new LinkedHashMap<String, Object>();
-            result.put("page", page); result.put("status", projection.status(id));
+            var status = projection.status(id);
+            result.put("page",status.inputQueue()==null ? page : page.withInteractionRevision(status.inputQueue().interactionRevision()));
+            result.put("status",status);
+            if (sessions.approvals()!=null) result.put("serverNow",sessions.approvals().now());
             result.put("pending", projection.store().pending(id).stream().map(item -> {
                 var hitl = (Map<?, ?>) item.item().get("hitl");
                 return Map.of("itemId", item.itemId(), "requestId", hitl.get("requestId"),
@@ -64,13 +67,33 @@ public final class ReadModelController {
         });
     }
 
+    public Mono<String> interactions(String id,long after,int limit) {
+        return interactions(id,after,limit,null);
+    }
+
     @GetMapping("/{id}/interactions")
     @Operation(summary = "查询待处理交互")
     public Mono<String> interactions(@PathVariable String id, @RequestParam(defaultValue = "0") long after,
-                                     @RequestParam(defaultValue = "20") int limit) {
+                                     @RequestParam(defaultValue = "20") int limit,
+                                     @RequestParam(required=false) String kind) {
         return AuthRequests.call(() -> {
             sessions.assertAccessible(id);
             projection.watch(id);
+            if (kind!=null) {
+                if ("operation".equals(kind) && sessions.operations()!=null)
+                    return ReadModelStore.json(sessions.operations().page(id,after,limit));
+                var approvals=sessions.approvals();
+                if (!"confirmation".equals(kind) || approvals==null || after<0 || limit<1 || limit>50)
+                    throw new IllegalArgumentException("审批分页参数无效");
+                projection.sync(id);
+                var status=projection.status(id);
+                var rows=approvals.page(id,after,limit+1);
+                var result=rows.stream().limit(limit).map(row->projection.store().current(id,row.itemId()))
+                        .filter(Objects::nonNull).toList();
+                return ReadModelStore.json(Map.of("items",result,"total",approvals.count(id),
+                        "serverNow",approvals.now(),"interactionRevision",status.inputQueue().interactionRevision(),
+                        "nextCursor",rows.size()>limit?Long.toString(rows.get(limit-1).seq()):""));
+            }
             var items = projection.store().pending(id, after, limit);
             return ReadModelStore.json(Map.of("items", items, "total", projection.store().pendingCount(id),
                     "nextCursor", items.isEmpty() ? "" : Long.toString(items.get(items.size() - 1).orderKey())));

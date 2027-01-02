@@ -55,6 +55,18 @@ class AguiQueuedRunTest {
         fail("等待命令状态超时");
     }
 
+    @Test void 升级会话拒绝旧客户端另发命令() throws Exception {
+        try (var sessions=database.sessionsWithDirectory(workspace,new TextModel())) {
+            sessions.enableInputs(database.jdbc.getDataSource());
+            sessions.inputs().accept("upgraded",new com.beyondzy.demo.web.chat.req.SubmitTurnRequest("first","新协议",null));
+            var error=assertThrows(IllegalStateException.class,()->new AguiServiceImpl(sessions)
+                    .run("1","chat",request("upgraded","legacy")).blockLast(Duration.ofSeconds(10)));
+            assertTrue(error.getMessage().contains("新版"));
+            assertTrue(new io.agentscope.core.session.SessionInbox(sessions.log("upgraded")).snapshot()
+                    .commands().stream().noneMatch(c->"legacy".equals(c.id())));
+        }
+    }
+
     @Test void 排队后启动能收到回复并正常结束() throws Exception {
         try (var sessions = database.sessions(workspace, new TextModel())) {
             var log = sessions.log("queued");

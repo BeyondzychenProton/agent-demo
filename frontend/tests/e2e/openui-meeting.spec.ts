@@ -14,6 +14,7 @@ const rooms: ViewItem = { itemId: "rooms", orderKey: 99, contentVersion: 1, deta
   result: { tool: "room.search", result: { status: "SUCCESS", rooms: [{ chamberId: 1, chamberName: "受控测试会议室", chamberNumber: "1601", place: "测试区域", maxPeople: 8, facility: "测试设施" }] } },
 } };
 async function fixture(page: Page, initial: ViewItem[]) {
+  await page.route("**/cards/*/responses", route => { throw Error("旧会议表单不得关联新卡 "+route.request().method()); });
   const thread = `openui-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   let items = initial;
   let commands: object[] = [];
@@ -56,6 +57,8 @@ test("流式追加保留组件身份，生成中禁止提交，离屏保留草�
   await expect(subject).toHaveValue("尚未失焦的草稿");
   await page.reload(); await expect(subject).toHaveValue("项目讨论");
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(transcript).toBeVisible();
+  await expect(subject).toHaveValue("项目讨论");
   await subject.scrollIntoViewIfNeeded();
   await expect(subject).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -122,6 +125,7 @@ test("四反引号示例保持普通代码，过程说明与历史表单不可�
 });
 
 test("原生后端闭环：条件表单提交进入原会话并展示脚本工具的只读结果", async ({ page }) => {
+  await page.route("**/cards/*/responses", route => { throw Error("旧会议表单不得关联新卡 "+route.request().method()); });
   const thread = `openui-native-${Date.now()}`;
   await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
   await page.goto("/");

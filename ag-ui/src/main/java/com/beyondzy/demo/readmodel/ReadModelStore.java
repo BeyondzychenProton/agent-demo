@@ -34,7 +34,14 @@ public final class ReadModelStore implements AutoCloseable {
     public record Change(String cursor, long revision, ViewItem item) {}
     public record Page(List<ViewItem> items, String snapshotToken, String nextCursor,
                        boolean hasMore, String eventCursor, Map<String, Long> sourceWatermark,
-                       long projectionUpdatedAt) {}
+                       long projectionUpdatedAt) {
+        /** 应用水位独立于执行投影，不能据此推进历史游标或重写检查点。 */
+        public Page withInteractionRevision(long revision) {
+            var watermarks = new java.util.LinkedHashMap<>(sourceWatermark);
+            watermarks.put("interactionRevision",revision);
+            return new Page(items,snapshotToken,nextCursor,hasMore,eventCursor,Map.copyOf(watermarks),projectionUpdatedAt);
+        }
+    }
     public record Content(List<String> blocks, String nextCursor, String encoding) {}
     private record Cursor(String thread, String generation, long revision, long before, long expires) {}
     private record PreviewResult(ViewItem item, List<CommitBatch.BlockWrite> blocks) {}
@@ -90,6 +97,11 @@ public final class ReadModelStore implements AutoCloseable {
     public synchronized List<ViewItem> pending(String thread, long after, int limit) {
         return persistence.pending(thread, after, limit).stream()
                 .map(payload -> safe(decode(payload, ViewItem.class))).toList();
+    }
+
+    public synchronized ViewItem current(String thread,String id) {
+        String payload=persistence.findCurrentPayload(thread,id);
+        return payload==null?null:safe(decode(payload,ViewItem.class));
     }
 
     public synchronized int pendingCount(String thread) {

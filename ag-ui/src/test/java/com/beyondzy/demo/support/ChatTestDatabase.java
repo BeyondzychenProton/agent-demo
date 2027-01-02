@@ -79,6 +79,31 @@ public final class ChatTestDatabase implements AutoCloseable {
             String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8);
             for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V30__chat_input.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET ascii COLLATE ascii_bin", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V31__chat_approval_decision.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V32__chat_business_card.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V33__chat_approval_operation.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
+        try (var input = getClass().getResourceAsStream("/db/mysql/V34__chat_attachment.sql")) {
+            String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
+                    .replace(" CHARACTER SET ascii COLLATE ascii_bin","").replace(" CHARACTER SET utf8mb4 COLLATE utf8mb4_bin", "");
+            for (String statement : ddl.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
+        } catch (java.io.IOException error) { throw new java.io.UncheckedIOException(error); }
         try (var input = getClass().getResourceAsStream("/db/mysql/V4__session_read_models.sql")) {
             String ddl = new String(java.util.Objects.requireNonNull(input).readAllBytes(), StandardCharsets.UTF_8)
                     .replaceAll("(?m)^--[^\\r\\n]*", "")
@@ -151,12 +176,17 @@ public final class ChatTestDatabase implements AutoCloseable {
                 "1", display, readModels, agentSessions, servers, null, null, middleware, null, 100, policy);
     }
 
-    private static McpServer noteTool(Path workspace) {
+    public static McpServer noteTool(Path workspace) {
         return new McpServer() {
             public String id() { return "test-notes"; }
+            public boolean supportsOperation(String name,String user,Map<String,Object> args) {
+                return "1".equals(user) && "write_note".equals(name) && args.keySet().equals(java.util.Set.of("path","content"))
+                        && args.get("path") instanceof String path && path.matches("[a-zA-Z0-9_-]+[.]txt")
+                        && args.get("content") instanceof String text && text.length()<=1000;
+            }
             public List<McpToolDefinition> listTools() {
                 return List.of(new McpToolDefinition("write_note", "写入测试笔记",
-                        Map.of("type", "object", "properties", Map.of("path", Map.of("type", "string"),
+                        Map.of("type", "object", "properties", Map.of("path", Map.of("type", "string","readOnly",true),
                                 "content", Map.of("type", "string")), "required", List.of("path", "content")), true));
             }
             public McpCallResult callTool(String name, Map<String, Object> args, String userId) {

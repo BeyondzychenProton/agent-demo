@@ -50,7 +50,15 @@ public final class ThreadView {
             boolean canRespond,
             String unavailableReason,
             ApprovalPresentation presentation,
-            String outcomeLabel) {
+            String outcomeLabel,
+            Long requestedAt, Long deadlineAt, Boolean canDecide, Boolean reminder,
+            String decisionSource, String action, String deliveryState) {
+        public HitlBlock(String requestId, String askPrompt, Object payload, String decision, String decideAt,
+                String auditRef, String interactionStatus, String reason, String commandId, String continuationRunId,
+                boolean canRespond, String unavailableReason, ApprovalPresentation presentation,String outcomeLabel) {
+            this(requestId,askPrompt,payload,decision,decideAt,auditRef,interactionStatus,reason,commandId,
+                    continuationRunId,canRespond,unavailableReason,presentation,outcomeLabel,null,null,null,null,null,null,null);
+        }
         public HitlBlock(String requestId, String askPrompt, Object payload, String decision, String decideAt,
                 String auditRef, String interactionStatus, String reason, String commandId, String continuationRunId,
                 boolean canRespond, String unavailableReason) {

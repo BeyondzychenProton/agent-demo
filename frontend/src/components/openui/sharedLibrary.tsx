@@ -1,10 +1,11 @@
-import { Fragment, useContext, type ReactNode, type FormEvent } from "react";
+import { Fragment, memo, useContext, type ReactNode, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ComponentRenderProps, ElementNode } from "@openuidev/react-lang";
 import { createSharedLibrary } from "./sharedCatalog";
 import { ToolResult } from "./ToolResult";
 import { createMeetingLibrary } from "./catalog";
 import { MeetingForm, MeetingResult } from "./legacyMeeting";
+import {CardScope,CardControl} from "./CardBlock";
 import { ScopeContext } from "./scope";
 import { resourceComponents } from "./policy";
 import { DatePickerValidation } from "./DatePickerValidation";
@@ -23,6 +24,10 @@ function safeProps(value: unknown, depth = 0): unknown {
   return value;
 }
 const safeMarkdown = { img: () => null, a: ({ children }: { children?: ReactNode }) => <span>{children}</span> };
+// Renderer 更新变量时会重建节点参数，按最终文本复用未变化的 Markdown 解析结果。
+const SafeText = memo(function SafeText({ text }: { text: string }) {
+  return <ReactMarkdown skipHtml components={safeMarkdown}>{text}</ReactMarkdown>;
+});
 const controls = new Set("Form Input TextArea Select DatePicker Slider CheckBoxGroup RadioGroup SwitchGroup Chips OptionCards Button Buttons IconButton MeetingForm".split(" "));
 
 // 参照 QwenPaw 的稳定语句身份适配：较早的前向引用到达时，不卸载已经填写的字段。
@@ -44,6 +49,7 @@ export const library = combined.extend({ components: { override: Object.values(c
   const Original = definition.component;
   function StableComponent(props: ComponentRenderProps) {
     const scope = useContext(ScopeContext);
+    const cards=useContext(CardScope);
     const fields = props.props && typeof props.props === "object" ? props.props as Record<string, unknown> : undefined;
     if (isWaitingComponent(definition.name, fields)) return null;
     let renderProps = props;
@@ -58,7 +64,7 @@ export const library = combined.extend({ components: { override: Object.values(c
       const markdown = definition.name === "MarkDownRenderer"
         ? String(shown.textMarkdown ?? shown.text ?? "")
         : String(shown.text ?? shown.textMarkdown ?? "");
-      return <ReactMarkdown skipHtml components={safeMarkdown}>{markdown}</ReactMarkdown>;
+      return <SafeText text={markdown} />;
     }
     // No typical workflow requires spreadsheet editing; retain a bounded, inert text view.
     if (definition.name === "EditableTable") return <pre>{JSON.stringify(shown.rows ?? shown).slice(0, 32000)}</pre>;
@@ -78,11 +84,27 @@ export const library = combined.extend({ components: { override: Object.values(c
       if (target.value !== next) target.value = next;
     };
     // 禁止历史表单发起动作，但只读结果的原生翻页仍可使用。
-    return controls.has(definition.name) || props.props.action
+    const wrapped=controls.has(definition.name) || props.props.action
       ? <fieldset className="openui-content" data-openui-component={definition.name} disabled={scope?.readOnly} onChangeCapture={limitInput}
           onKeyDownCapture={event => { if (scope?.readOnly && event.key !== "Tab") { event.preventDefault(); event.stopPropagation(); } }}
           onPointerDownCapture={event => { if (scope?.readOnly) { event.preventDefault(); event.stopPropagation(); } }}
           onClickCapture={event => { if (scope?.readOnly) { event.preventDefault(); event.stopPropagation(); } }}>{content}</fieldset> : content;
+    if (!cards) return wrapped;
+    // 只含本地步骤的表单不需要卡片登记，渲染器继续管理预览与重置。
+    if (definition.name==="Form" && shown.buttons) {
+      const buttons=(shown.buttons as {props?:{buttons?:ElementNode[]}}).props?.buttons;
+      if (buttons?.length && buttons.every(button=>{
+        const action=button.props.action as {args?:{els?:{name:string}[]}[]};
+        const steps=action?.args?.[0]?.els;
+        return steps?.length && steps.every(step=>step.name==="Set" || step.name==="Reset");
+      })) return wrapped;
+    }
+    const action=shown.action as {steps?:{message?:string}[];args?:{els?:{name?:string;args?:{v?:string}[]}[]}[]} | undefined;
+    const id=definition.name==="Form"?String(shown.name):definition.name==="MeetingForm"?"meeting":
+      action?.steps?.find(step=>step.message)?.message ?? action?.args?.[0]?.els?.find(step=>step.name==="ToAssistant")?.args?.[0]?.v;
+    // 表单按钮由外层统一锁定，独立按钮只锁自己的动作。
+    return id && (definition.name!=="Button" || !cards.inForm(id))
+      ? <CardControl id={id}>{wrapped}</CardControl> : wrapped;
   }
   return { ...definition, component: StableComponent };
 }) } });

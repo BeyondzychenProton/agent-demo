@@ -39,6 +39,15 @@ import reactor.util.context.ContextView;
  * 属性名按 Langfuse 的优先级：{@code langfuse.observation.input/output} 高于通用 GenAI 字段。
  */
 public final class LangfuseSpanEnricher implements MiddlewareBase {
+    // 试点在装配处已关闭 SDK 追踪。额外保护单独装配本中间件和含卡片历史的重放。
+    private record PrivateRun() {}
+    private static boolean privateRun(RuntimeContext ctx,List<Msg> messages) {
+        if (ctx!=null && ctx.get(PrivateRun.class)!=null) return true;
+        if (messages==null || messages.stream().noneMatch(m->m!=null && m.getMetadata().containsKey("chat_card_id"))) return false;
+        if (ctx!=null) ctx.put(PrivateRun.class,new PrivateRun());
+        return true;
+    }
+
     private static final Logger logger = LoggerFactory.getLogger(LangfuseSpanEnricher.class);
 
     @Override
@@ -56,6 +65,7 @@ public final class LangfuseSpanEnricher implements MiddlewareBase {
             Span span = currentSpan(view);
             applyRunAttributes(span, ctx);
             attribute(span, "langfuse.observation.type", "agent");
+            if (privateRun(ctx,input==null?null:input.msgs())) return next.apply(input);
             attribute(span, "langfuse.observation.input", messagesJson(input == null ? null : input.msgs()));
             return next.apply(input).doOnNext(event -> {
                 if (event instanceof AgentResultEvent result) {
@@ -75,6 +85,7 @@ public final class LangfuseSpanEnricher implements MiddlewareBase {
             Span span = currentSpan(view);
             applyRunAttributes(span, ctx);
             attribute(span, "langfuse.observation.type", "generation");
+            if (privateRun(ctx,input==null?null:input.messages())) return next.apply(input);
             attribute(span, "langfuse.observation.input", messagesJson(input == null ? null : input.messages()));
             ModelCapture capture = new ModelCapture();
             return next.apply(input).doOnNext(event -> {
@@ -99,6 +110,7 @@ public final class LangfuseSpanEnricher implements MiddlewareBase {
             Span span = currentSpan(view);
             applyRunAttributes(span, ctx);
             attribute(span, "langfuse.observation.type", "tool");
+            if (privateRun(ctx,null)) return next.apply(input);
             attribute(span, "langfuse.observation.input", toolCallsJson(input));
             ToolCapture capture = new ToolCapture();
             return next.apply(input).doOnNext(event -> {

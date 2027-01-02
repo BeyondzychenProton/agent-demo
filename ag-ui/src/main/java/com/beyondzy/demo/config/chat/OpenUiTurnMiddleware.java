@@ -77,7 +77,9 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
 
     @Override public Mono<String> onSystemPrompt(Agent agent, RuntimeContext context, String prompt) {
         var ui = context.get(Instructions.class);
-        return Mono.just(ui == null || ui.prompt().isEmpty() ? prompt : prompt + "\n\n" + ui.prompt());
+        return Mono.just(ui == null || ui.prompt().isEmpty() ? prompt : prompt + "\n\n" + ui.prompt()
+                + "\n活动偏好表单如需汇总，活动主题使用 Input 字段 theme，标签活动主题，人数使用数字字段 attendeeCount，标签人数。"
+                + "表单内 @ToAssistant 只传固定指令，不传第二个参数。只汇总实际收到的办理条件，禁止列出或猜测仅供原卡回看的字段。");
     }
 
     /** 仅改模型请求副本：旧目录压为收据，保留混合业务结果及调用配对。 */
@@ -144,6 +146,19 @@ public final class OpenUiTurnMiddleware implements MiddlewareBase {
             return next.apply(new ModelCallInput(List.copyOf(view), tools, input.options(), input.model()));
         });
     }
+    /** 只识别原轮次的内联目录或已实际装载且摘要一致的历史目录。 */
+    public static String cardCatalog(Map<String,Object> metadata,List<ToolResultBlock> results,OpenUiPolicy policy) {
+        String version=Objects.toString(metadata.get(VERSION_KEY),"");
+        if (!PROMPTS.containsKey(version)) return null;
+        if (!metadata.containsKey(OpenUiPolicy.POLICY_KEY))
+            return PROMPTS.get(version).equals(metadata.get(PROMPT_KEY)) ? (VERSION.equals(version)?"inline":"meeting-v1") : null;
+        var state=new CatalogState(null,null,policy,metadata);
+        if (state.enabled()) for (var result:results)
+            if (OpenUiPolicy.TOOL_NAME.equals(result.getName()) && result.getState()==ToolResultState.SUCCESS
+                    && state.validFull(receipt(result))) return state.revision;
+        return null;
+    }
+
     private static boolean internal(ToolResultBlock result, Map<String, String> names) {
         return OpenUiPolicy.TOOL_NAME.equals(result.getName()) || OpenUiPolicy.TOOL_NAME.equals(names.get(result.getId()));
     }

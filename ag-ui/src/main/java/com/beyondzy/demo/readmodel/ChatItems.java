@@ -33,7 +33,7 @@ import java.util.Set;
  */
 public final class ChatItems {
     // 旧投影未生成独立的思考项，首次读取时按原日志顺序重建。
-    public static final int CHECKPOINT_FORMAT = 11;
+    public static final int CHECKPOINT_FORMAT = 12;
     private static final String RUN_SUSPENDED = "suspended";
     private static final String RUN_COMPLETED = "completed";
     private final UserMessageOrigin origin = new UserMessageOrigin();
@@ -511,6 +511,10 @@ public final class ChatItems {
             // 部分模型落定消息只保留正文，仍需收口先前已展示的思考分片。
             if ("assistant".equals(entry.role) && content.stream().noneMatch(ThinkingBlock.class::isInstance)) {
                 entry.content.stream().filter(ThinkingBlock.class::isInstance).forEach(content::add);
+            }
+            if (message.getRole()==MsgRole.USER && message.getMetadata().containsKey("chat_card_id")) {
+                content.clear();
+                content.add(io.agentscope.core.message.TextBlock.builder().text("已提交业务答复").build());
             }
             entry.content = content;
             entry.uiSubmission = "user".equals(entry.role) ? com.beyondzy.demo.contract.UiSubmissionReceipt.read(message.getMetadata()) : null;

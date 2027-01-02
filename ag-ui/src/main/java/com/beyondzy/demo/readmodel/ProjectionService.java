@@ -20,7 +20,21 @@ public final class ProjectionService implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(ProjectionService.class);
     public record Control(List<SessionEvent> facts, List<SessionEvent> inputs, CommandProjection.Checkpoint commands) {}
     public record Status(String syncState, String activeRun, long execSeq, long inboxSeq,
-                         long revision, int pendingCount, boolean busy, List<CommandProjection.Command> commands) {}
+                         long revision, int pendingCount, boolean busy, List<CommandProjection.Command> commands,
+                         com.beyondzy.demo.session.InputQueue.Status inputQueue,Integer approvalCount) {}
+    private com.beyondzy.demo.session.ApprovalDecisions approvals;
+    public synchronized void approvals(com.beyondzy.demo.session.ApprovalDecisions value) {
+        approvals=value;
+        statuses.clear();
+    }
+    private String projectionTag(SessionLog.Head head,com.beyondzy.demo.session.InputQueue.Status inputs) {
+        return leaseTag(head)+(inputs==null?"":":"+inputs.interactionRevision());
+    }
+    private java.util.function.Function<String,com.beyondzy.demo.session.InputQueue.Status> queue = id -> null;
+    public synchronized void inputStatus(java.util.function.Function<String,com.beyondzy.demo.session.InputQueue.Status> source) {
+        queue = source;
+        statuses.clear();
+    }
     private final java.util.function.Function<String, SessionLog> logs;
     private final ReadModelStore store;
     private final ScheduledExecutorService worker;
@@ -115,11 +129,13 @@ public final class ProjectionService implements AutoCloseable {
         var observed = new Observation(head, inputHead, System.currentTimeMillis());
         observations.put(thread, observed);
         var previous = store.state(thread);
+        if (previous!=null && (previous.execSeq()!=head.seq() || previous.inboxSeq()!=inputHead))
+            LOG.debug("投影待追赶 执行事件={} 输入事件={}",head.seq()-previous.execSeq(),inputHead-previous.inboxSeq());
         if (previous != null && (previous.execSeq() > head.seq() || previous.inboxSeq() > inputHead)) {
             throw new IllegalStateException("会话日志水位回退，保留原展示索引");
         }
         var persisted = previous != null && commands(thread, previous).currentFormat() ? previous : null;
-        String lease = leaseTag(head);
+        String lease = projectionTag(head,queue.apply(thread));
         // 空闲水位未变时甚至不解码累加器，避免缓存淘汰后轮询反复加载巨大检查点。
         if (persisted != null && persisted.execSeq() == head.seq() && persisted.inboxSeq() == inputHead
                 && persisted.leaseTag().equals(lease)) return;
@@ -141,6 +157,20 @@ public final class ProjectionService implements AutoCloseable {
         long after = context.state == null ? 0 : context.state.execSeq();
         long inputAfter = context.state == null ? 0 : context.state.inboxSeq();
         boolean interactionChanged = context.state == null || !lease.equals(context.state.leaseTag());
+        // 先投影接收再投影 applied。执行 head 先于 Inbox 水位获取，已应用的命令一定在此前缀内。
+        if (inputAfter < inputHead) {
+            context.scans++;
+            long last = inputAfter;
+            for (var input : log.inbox().scan(inputAfter, inputHead)) {
+                if (input.seq() != ++last) throw new IllegalStateException("会话输入日志不连续");
+                context.commands.inbox(input);
+                if (input.type().equals("inbox/accepted")) {
+                    if (input.payload(SessionInbox.Command.class).kind().equals("respond")) context.inputs.add(input);
+                } else if (input.type().equals("inbox/rejected")) context.inputs.add(input);
+            }
+            if (last != inputHead) throw new IllegalStateException("会话输入日志缺失");
+            interactionChanged = true;
+        }
         if (after < head.seq()) {
             context.scans++;
             long last = after;
@@ -155,19 +185,6 @@ public final class ProjectionService implements AutoCloseable {
             }
             if (last != head.seq()) throw new IllegalStateException("会话执行日志缺失");
         }
-        if (inputAfter < inputHead) {
-            context.scans++;
-            long last = inputAfter;
-            for (var input : log.inbox().scan(inputAfter, inputHead)) {
-                if (input.seq() != ++last) throw new IllegalStateException("会话输入日志不连续");
-                context.commands.inbox(input);
-                if (input.type().equals("inbox/accepted")) {
-                    if (input.payload(SessionInbox.Command.class).kind().equals("respond")) context.inputs.add(input);
-                } else if (input.type().equals("inbox/rejected")) context.inputs.add(input);
-            }
-            if (last != inputHead) throw new IllegalStateException("会话输入日志缺失");
-            interactionChanged = true;
-        }
         compactControl(context);
         return interactionChanged;
     }
@@ -181,6 +198,7 @@ public final class ProjectionService implements AutoCloseable {
         var raw = new LinkedHashMap<String, ChatItems.Item>();
         changed.forEach(item -> raw.put(item.id(), item));
         var interactions = HitlService.projectForDisplay(context.facts, context.inputs, head);
+        if (approvals!=null) interactions=approvals.overlay(thread,interactions);
         if (interactionChanged) for (var interaction : interactions.values()) {
             String id = "tool:" + interaction.turnId() + ":" + interaction.call().getId();
             if (!rebuild && !raw.containsKey(id)) {
@@ -260,7 +278,8 @@ public final class ProjectionService implements AutoCloseable {
 
     private Status readStatus(String thread) {
         var state = store.state(thread); var observation = observations.get(thread);
-        if (state == null) return new Status("loading", null, 0, 0, 0, 0, false, List.of());
+        var inputs = queue.apply(thread);
+        if (state == null) return new Status("loading", null, 0, 0, 0, 0, false, List.of(),inputs,approvals==null?null:0);
         // 显示状态使用共享轮询结果；不能让每个页面和SSE连接再打开多次权威存储连接。
         var head = observation == null ? null : observation.head();
         boolean fresh = observation != null && System.currentTimeMillis() - observation.at() < 2000;
@@ -268,12 +287,12 @@ public final class ProjectionService implements AutoCloseable {
         var commands = cached.commands();
         int pending = store.pendingCount(thread);
         return new Status(cached.currentFormat() && fresh && state.execSeq() == head.seq() && state.inboxSeq() == observation.inboxSeq()
-                && state.leaseTag().equals(leaseTag(head)) ? "ready" : "syncing",
+                && state.leaseTag().equals(projectionTag(head,inputs)) ? "ready" : "syncing",
                 head != null && head.leaseUntil() > System.currentTimeMillis() ? head.owner() : null,
                 state.execSeq(), state.inboxSeq(), state.revision(), pending,
-                !cached.currentFormat() || pending > 0 || commands.stream().anyMatch(CommandProjection.Command::busy)
+                (inputs!=null && inputs.pending()) || !cached.currentFormat() || pending > 0 || commands.stream().anyMatch(CommandProjection.Command::busy)
                         || (head != null && head.leaseUntil() > System.currentTimeMillis()),
-                commands.subList(Math.max(0, commands.size() - 64), commands.size()));
+                commands.subList(Math.max(0, commands.size() - 64), commands.size()),inputs,approvals==null?null:approvals.count(thread));
     }
 
     private CachedCommands commands(String thread, ReadModelStore.State state) {

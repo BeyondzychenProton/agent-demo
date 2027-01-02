@@ -13,6 +13,12 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** 原生 Inbox、SessionLog 和读模型中验证摘要持久化，不执行真实业务工具。 */
 class UiSubmissionReceiptTest {
+    @Test void cardReceiptCarriesCountOnly() {
+        var receipt=UiSubmissionReceipt.card(40);
+        assertEquals(40,receipt.totalFields());
+        assertTrue(receipt.fields().isEmpty());
+        assertEquals(receipt,UiSubmissionReceipt.read(java.util.Map.of(UiSubmissionReceipt.METADATA_KEY,receipt)));
+    }
     @TempDir Path workspace;
     static final String TEXT = "普通条件提交\n\n{\"form\":{\"duration\":\"30\",\"count\":\"5\"}}";
     static UiSubmissionReceipt.Spec spec() {

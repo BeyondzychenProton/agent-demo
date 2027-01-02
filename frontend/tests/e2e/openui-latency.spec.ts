@@ -5,6 +5,8 @@ import { resolve } from "node:path";
 
 const stats = (raw: number[]) => { const s=[...raw].sort((a,b)=>a-b); return { n:s.length, p50Ms:s[Math.ceil(s.length*.5)-1], p95Ms:s[Math.ceil(s.length*.95)-1], rawMs:raw }; };
 test("普通Markdown端到端首文本100对100交错对照", async ({ browser }) => {
+  // 两组各 103 次串行完整对话。总采样预算不参与 P50、P95 判定。
+  test.setTimeout(206 * 10000);
   const pages = await Promise.all([browser.newPage(), browser.newPage()]);
   const origins = ["http://127.0.0.1:15183", "http://127.0.0.1:15185"];
   const samples: number[][] = [[], []]; const runtimeRequests: string[][] = [[], []];
@@ -19,9 +21,9 @@ test("普通Markdown端到端首文本100对100交错对照", async ({ browser }
     const input=page.getByRole("textbox", { name:"消息", exact:true }); await expect(input).toBeEnabled();
     const message=`普通性能样本 ${index+3}`; await input.fill(message);
     const start=performance.now(); await page.getByRole("button", { name:"发送消息", exact:true }).click();
-    await expect(page.getByText(`首段::${message}`, { exact:false })).toBeVisible();
+    await page.getByText(`首段::${message}`, { exact:false }).waitFor({ state: "visible", timeout: 10000 });
     if (index>=0) samples[mode].push(performance.now()-start);
-    await expect(input).toBeEnabled();
+    await expect(input).toBeEnabled({ timeout: 10000 });
   }
   expect(runtimeRequests).toEqual([[],[]]);
   const inline=stats(samples[0]), onDemand=stats(samples[1]);

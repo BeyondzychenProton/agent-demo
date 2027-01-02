@@ -104,6 +104,8 @@ public class ChatConfiguration {
             AgentSkillRepository skillRepository,
             SkillVisibilityService skillVisibility,
             LangfuseTracing langfuseTracing,
+            DataSource chatDataSource,
+            @Value("${chat.inputs.enabled:false}") boolean businessCards,
             @Value("${chat.projection-poll-millis:100}") long pollMillis, OpenUiPolicy openUiPolicy, HtmlUiPolicy htmlUiPolicy,
             com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
         // 真实模型必须提供 API key，缺失直接报错，不静默降级
@@ -122,7 +124,8 @@ public class ChatConfiguration {
         // 启动时会扫描已有用户目录并恢复调度；请求期 userId 仍由 UserContext 覆盖。
         return new ChatSessions(Path.of(workspace), model,
                 null, "1", displayIndex, readModelPersistence, agentSessionService, mcpServers.orderedStream().toList(),
-                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy, htmlArtifacts);
+                skillRepository, users, langfuseTracing.middlewares(), skillVisibility, pollMillis, openUiPolicy, htmlUiPolicy, htmlArtifacts,
+                businessCards || com.beyondzy.demo.session.InputQueue.needsDrain(chatDataSource));
     }
 
     /** 同一个实例同时给聊天和技能目录用，避免目录再造一套发现结果。 */

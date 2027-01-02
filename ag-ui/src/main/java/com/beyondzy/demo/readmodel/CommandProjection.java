@@ -6,21 +6,43 @@ import java.util.*;
 
 /** 从双日志投影命令阶段，区分已接收、排队、执行和终态；不重新扫描历史任务。 */
 public final class CommandProjection {
-    public record Command(String commandId, String turnId, String runId, String status, String reason, Long acceptedAt) {
-        public boolean busy() { return Set.of("queued", "running", "finishing").contains(status); }
+    public record Command(String commandId, String turnId, String runId, String status, String reason, Long acceptedAt,
+                          String messageId, String preview) {
+        Command(String id,String turn,String run,String status,String reason,Long acceptedAt) {
+            this(id,turn,run,status,reason,acceptedAt,null,null);
+        }
+        public boolean busy() { return Set.of("queued", "running", "finishing", "processing").contains(status); }
     }
     public record Checkpoint(List<Command> commands, Map<String, String> runEnds) {}
     private final LinkedHashMap<String, Command> commands = new LinkedHashMap<>();
     private final Map<String, String> runEnds = new HashMap<>();
 
     public void execution(SessionEvent event) {
+        if (event.type().equals("inbox/applied") && event.data().get("commandIds") instanceof List<?> ids) {
+            for (Object id : ids) {
+                var command = commands.get(id);
+                if (command != null && "processing".equals(command.status())
+                        && Objects.equals(command.turnId(),event.turnId()))
+                    commands.put(command.commandId(),new Command(command.commandId(),command.turnId(),
+                            event.executionRunId(),"applied",null,command.acceptedAt()));
+            }
+        }
         if (event.type().equals("run/end")) runEnds.put(event.executionRunId(), String.valueOf(event.data().get("status")));
+    }
+
+    private static String preview(String text) {
+        return text.codePointCount(0,text.length())<=80 ? text : text.substring(0,text.offsetByCodePoints(0,80))+"…";
     }
 
     public void inbox(SessionEvent event) {
         switch (event.type()) {
             case "inbox/accepted" -> {
                 var command = event.payload(SessionInbox.Command.class);
+                if ("steer".equals(command.kind()) && command.messages().size()==1
+                        && command.id().equals(command.messages().getFirst().getMetadata().get("chat_input_request")))
+                    commands.putIfAbsent(command.id(),new Command(command.id(),command.turnId(),null,
+                            "processing",null,event.occurredAt(),command.messages().getFirst().getId(),
+                            preview(command.messages().getFirst().getTextContent())));
                 if (command.execution()) commands.putIfAbsent(command.id(),
                         new Command(command.id(), command.turnId(), null, "queued", null, event.occurredAt()));
             }

@@ -56,6 +56,23 @@ class LangfuseSpanEnricherTest {
         when(agent.getAgentId()).thenReturn("session-chat");
     }
 
+    @Test void cardReplaySkipsModelAndToolContent() {
+        var ctx=RuntimeContext.builder().userId("7").sessionId("test").runId("private").build();
+        var msg=Msg.builder().role(MsgRole.USER).metadata(Map.of("chat_card_id","fixture")).textContent("PRIVATE_MODEL").build();
+        var use=new ToolUseBlock("test","tool",Map.of("value","PRIVATE_ARGUMENT"));
+        var span=provider.get("test").spanBuilder("private").startSpan();
+        try (var scope=span.makeCurrent()) {
+            enricher.onModelCall(agent,ctx,new ModelCallInput(List.of(msg),List.of(),null,null),
+                    i->Flux.just(new io.agentscope.core.event.ToolCallDeltaEvent("r","test","tool","PRIVATE_DELTA"))).blockLast();
+            enricher.onActing(agent,ctx,new ActingInput(List.of(use)),
+                    i->Flux.just(new ToolResultTextDeltaEvent("r","test","tool","PRIVATE_OUTPUT"))).blockLast();
+            enricher.onAgent(agent,ctx,new AgentInput(List.of(msg)),i->Flux.just(new AgentResultEvent(msg))).blockLast();
+        } finally { span.end(); }
+        var attrs=exporter.getFinishedSpanItems().getFirst().getAttributes();
+        assertEquals("agent",attrs.get(AttributeKey.stringKey("langfuse.observation.type")));
+        assertTrue(attrs.asMap().keySet().stream().noneMatch(k->k.getKey().endsWith(".input") || k.getKey().endsWith(".output")));
+    }
+
     @AfterEach
     void tearDown() {
         provider.close();

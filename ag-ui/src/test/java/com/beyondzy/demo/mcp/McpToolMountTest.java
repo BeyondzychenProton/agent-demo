@@ -97,9 +97,27 @@ class McpToolMountTest {
         assertFalse(text(result).contains("会议室"));assertFalse(text(result).contains("手机号"));
     }
 
+    @Test void askCannotRunWithoutNativeCall() {
+        var server=new McpServer() {
+            public String id() { return "restricted"; }
+            public List<McpToolDefinition> listTools() { return List.of(); }
+            public McpCallResult callTool(String name,Map<String,Object> args,String user) {
+                throw new AssertionError("缺审批来源不得出站");
+            }
+        };
+        var tool=new McpBoundTool(server,"restricted_write",new McpToolDefinition("restricted.write","受控写",Map.of(),true));
+        assertEquals(ToolResultState.ERROR,tool.callAsync(ToolCallParam.builder().input(Map.of()).build()).block().getState());
+        assertEquals(ToolResultState.ERROR,tool.callAsync(null).block().getState());
+    }
+
     private static McpServer server(String id, List<McpToolDefinition> tools, Call call) {
         return new McpServer() {
             @Override public String id() { return id; }
+            // 这里单测读取参数和身份传递。写操作仍按 ASK 拒绝空调用。
+            @Override public com.beyondzy.demo.enums.mcp.McpApprovalPolicy approvalPolicy(String name) {
+                return tools.stream().anyMatch(t->t.name().equals(name) && !t.write())
+                        ?com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO:com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK;
+            }
             @Override public List<McpToolDefinition> listTools() { return tools; }
             @Override public McpCallResult callTool(String toolName, Map<String, Object> arguments, String userId) {
                 return call.call(toolName, arguments, userId);

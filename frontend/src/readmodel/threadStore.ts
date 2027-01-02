@@ -10,15 +10,18 @@ export interface ViewItem {
   contentVersion: number;
   item: ChatItem;
   details: Record<string, { bytes: number; encoding: string }>;
-  localPhase?: Submission["phase"];
+  localPhase?: Submission["phase"] | "processing";
 }
 export interface ProjectionStatus {
+  approvalCount?: number;
+  inputQueue?: { operations?: boolean; attachments?: boolean; accepting?: boolean; interactionRevision: number; queuedCount: number; pending: boolean; protocolVersion: number };
   syncState: string; activeRun: string | null; execSeq: number; inboxSeq: number;
   revision: number; pendingCount: number;
   busy?: boolean;
-  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string; acceptedAt?: number }[];
+  commands?: { commandId: string; turnId: string; runId: string | null; status: string; reason?: string; acceptedAt?: number; messageId?: string; preview?: string }[];
 }
 export interface Submission {
+  attachment?: {id:string; name:string};
   uiSubmission?: SubmissionSpec;
   uiVersion?: string; uiChannel?: string; htmlUiVersion?: string;
   selectedSkill?: { name: string; contentHash: string };
@@ -31,6 +34,8 @@ interface Page {
 }
 interface Response { page: Page; status: ProjectionStatus }
 export interface ThreadState {
+  inputs?: Submission[];
+  inputRevision?: number;
   rewriting?: boolean;
   items: ViewItem[]; status?: ProjectionStatus; loading: boolean; error?: string;
   hasMore: boolean; fetching: boolean; hasNewer?: boolean;
@@ -39,13 +44,26 @@ export interface ThreadState {
 }
 
 export function submissionBlocked(state: ThreadState) {
-  return !!state.rewriting || state.loading || !state.status || state.status.syncState !== "ready" || !!state.status.busy
+  return !!state.inputs?.length || !!state.rewriting || state.loading || !state.status || state.status.syncState !== "ready" || !!state.status.busy
     || !!state.status.activeRun || (state.status.pendingCount > 0)
     || !!(state.submission && !["completed", "rejected"].includes(state.submission.phase));
 }
 
 /** 待发送气泡与权威历史分开；收到同一 turn 的用户消息后移除本地副本。 */
 export function displayItems(state: ThreadState): ViewItem[] {
+  if (state.status?.inputQueue && !state.hasNewer) {
+    const processing: ViewItem[] = [];
+    const existing = new Set(state.items.map(entry => entry.itemId));
+    for (const command of state.status.commands ?? []) {
+      if (command.status !== "processing" || !command.messageId || !command.preview) continue;
+      const itemId = "message:" + command.messageId;
+      if (existing.has(itemId)) continue;
+      processing.push({ itemId, orderKey: Number.MAX_SAFE_INTEGER, contentVersion: 0, details: {},
+        localPhase: "processing", item: { kind: "message", role: "user", messageId: command.messageId,
+          text: command.preview, partial: false, turnId: command.turnId, runId: "" } });
+    }
+    return processing.length ? [...state.items, ...processing] : state.items;
+  }
   const submission = state.submission;
   if (!submission || state.items.some(entry => entry.item.kind === "message" && entry.item.role === "user"
       && !!submission.turnId && entry.item.turnId === submission.turnId)) return state.items;
@@ -107,6 +125,9 @@ class ThreadStore {
   }
   snapshot = () => this.state;
   private publish(patch: Partial<ThreadState>) {
+    const prior = this.state.status?.inputQueue;
+    if (prior && patch.status?.inputQueue && prior.interactionRevision > patch.status.inputQueue.interactionRevision)
+      patch.status = { ...patch.status, inputQueue: prior, busy: prior.pending || patch.status.busy };
     const previous = this.state.submission;
     this.state = { ...this.state, ...patch };
     const submission = this.state.submission;
@@ -145,6 +166,27 @@ class ThreadStore {
 
   /** 同步取得提交锁，拦截同一帧内的连按；锁直到任务终态，而非 HTTP 回执。 */
   setRewriting = (rewriting: boolean) => this.publish({ rewriting });
+  beginInput(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec, retryId?: string, attachment?: Submission["attachment"]) {
+    if (!this.state.status?.inputQueue || this.state.rewriting || this.state.loading) return;
+    if (!retryId && uiSubmission && submissionBlocked(this.state)) return;
+    const inputs = this.state.inputs ?? [];
+    const previous = inputs.find(row => row.requestId === retryId);
+    if (retryId && previous?.phase !== "uncertain") return;
+    const input: Submission = previous ? { ...previous, phase: "sending" }
+      : { requestId: crypto.randomUUID(), text, selectedSkill, uiSubmission, attachment, ...currentUiDeclaration(), phase: "sending" };
+    this.publish({ inputs: [...inputs.filter(row => row !== previous), input] });
+    return input;
+  }
+  finishInput(input: Submission, revision?: number, acceptedAt?: number, error?: string, rejected = false) {
+    if (!this.state.inputs?.includes(input)) return;
+    const inputs = this.state.inputs.filter(row => row !== input);
+    if (error) inputs.push({ ...input, phase: rejected ? "rejected" : "uncertain", error });
+    this.publish({ inputs, inputRevision: Math.max(revision ?? 0, this.state.inputRevision ?? 0) });
+    if (acceptedAt && stores.get(this.thread) === this) {
+      const title = localSubmissionReceipt(input.text,input.uiSubmission)?.action ?? input.text;
+      acceptedListeners.forEach(listener => listener(this.thread,title.trim().slice(0,24),acceptedAt));
+    }
+  }
   beginSubmission(text: string, selectedSkill?: Submission["selectedSkill"], uiSubmission?: SubmissionSpec): Submission | undefined {
     if (submissionBlocked(this.state)) return;
     this.readingHistory = false;
@@ -258,6 +300,10 @@ class ThreadStore {
       if (!response.ok) throw new Error("当前状态暂不可读，请稍后重新查询");
       const data = await response.json() as Response;
       if (epoch !== this.epoch) return;
+      // 审批后的 GET 可能晚于 applied 的 SSE，旧命令不能让处理中气泡复现。
+      const current = this.state.status;
+      if (current && (data.status.execSeq < current.execSeq || data.status.inboxSeq < current.inboxSeq
+          || data.status.revision < current.revision)) return;
       this.pending.push(...data.page.items); this.flush(); this.publish({ status: data.status, error: undefined });
     } catch (error) {
       if (epoch === this.epoch && !this.abort?.signal.aborted)
@@ -327,7 +373,7 @@ export function getThreadStore(thread: string) {
 export function useThreadView(thread: string) {
   const store = getThreadStore(thread);
   const state = useSyncExternalStore(store.subscribe, store.snapshot);
-  const items = useMemo(() => displayItems(state), [state.items, state.submission]);
+  const items = useMemo(() => displayItems(state), [state.items, state.submission, state.status, state.hasNewer]);
   return { ...state, items, submissionBlocked: submissionBlocked(state),
     reload: store.reload, refresh: store.refresh, loadMore: store.loadMore, setReadingHistory: store.setReadingHistory };
 }

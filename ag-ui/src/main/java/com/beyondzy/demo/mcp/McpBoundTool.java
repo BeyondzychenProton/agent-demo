@@ -52,6 +52,106 @@ public final class McpBoundTool extends ToolBase {
         return McpToolAccessPolicy.resolve(server.id(), sourceName) == McpToolAccessPolicy.BUILT_IN;
     }
 
+    public McpOperationPolicy policy() { return java.util.Objects.requireNonNull(server.operationPolicy()); }
+
+    public boolean supportsOperation(String user,Map<String,Object> args) {
+        return user!=null && !user.isBlank() && !isKnowledgeRetrieval() && validArguments(args)
+                && server.supportsOperation(sourceName,user,args)
+                && server.approvalPolicy(sourceName)==com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK;
+    }
+
+    private static final com.networknt.schema.SchemaRegistry SCHEMAS=com.networknt.schema.SchemaRegistry
+            .withDefaultDialect(com.networknt.schema.SpecificationVersion.DRAFT_2020_12);
+    private volatile com.networknt.schema.Schema validator;
+
+    private boolean validArguments(Map<String,Object> args) {
+        try {
+            var local=validator;
+            if (local==null) {
+                var schema=definition.inputSchema();
+                if (schema==null || !"object".equals(schema.get("type")) || externalReference(schema)) return false;
+                local=SCHEMAS.getSchema(JSON.writeValueAsString(schema),com.networknt.schema.InputFormat.JSON);
+                validator=local;
+            }
+            return local.validate(JSON.writeValueAsString(args),com.networknt.schema.InputFormat.JSON).isEmpty();
+        } catch (RuntimeException | JsonProcessingException invalid) { return false; }
+    }
+
+    // 工具发现不授予读取外部 Schema 的能力。
+    private static boolean externalReference(Object value) {
+        if (value instanceof Map<?,?> map) {
+            for (var e:map.entrySet()) {
+                if (java.util.Set.of("$ref","$dynamicRef","$recursiveRef").contains(e.getKey())
+                        && !String.valueOf(e.getValue()).startsWith("#")) return true;
+                if (externalReference(e.getValue())) return true;
+            }
+        } else if (value instanceof java.util.List<?> items) return items.stream().anyMatch(McpBoundTool::externalReference);
+        return false;
+    }
+
+    public McpOperationPolicy.Check requiredCheck(Map<String,Object> args) {
+        var check=policy().check(sourceName,args);
+        return check!=null && server.approvalPolicy(check.name())==com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK?check:null;
+    }
+
+    private boolean preflight(Map<String,Object> args,String user,boolean approvedCheck) {
+        try {
+            var check=policy().check(sourceName,args);
+            if (check==null) return !approvedCheck;
+            if (approvedCheck) return server.approvalPolicy(check.name())==com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK;
+            if (user==null || server.approvalPolicy(check.name())!=com.beyondzy.demo.enums.mcp.McpApprovalPolicy.AUTO) return false;
+            var result=server.callTool(check.name(),check.args(),user);
+            return result.success() && policy().accepts(sourceName,args,result.body());
+        } catch (RuntimeException error) { return false; }
+    }
+
+    /** 独立调用只能消费服务端领取凭证一次。 */
+    public McpCallResult execute(com.beyondzy.demo.session.ApprovalOperations.Claim claim) {
+        var args=claim.consume(this);
+        if (!supportsOperation(claim.user(),args) || !preflight(args,claim.user(),claim.checked()))
+            return McpCallResult.failure("BLOCKED","当前权限或执行前复查未通过",null);
+        return policy().receipt(sourceName,args,server.callTool(sourceName,args,claim.user()));
+    }
+
+    public McpOperationPolicy.Dependency dependency() { return policy().dependency(sourceName); }
+    public String bindingKey() { return server.id()+"/"+sourceName; }
+
+    public java.util.Set<String> objectFields() {
+        var keys=new java.util.HashSet<>(policy().objectFields(sourceName));
+        if (definition.inputSchema().get("properties") instanceof Map<?,?> properties)
+            properties.forEach((key,value)->{
+                if (value instanceof Map<?,?> field && Boolean.TRUE.equals(field.get("readOnly"))) keys.add(key.toString());
+            });
+        return keys;
+    }
+
+    /** 仅替换已声明的标量或从原数组按序选取。不能注入身份、受保护字段或新对象。 */
+    public boolean applyChanges(Map<String,Object> original,Map<?,?> changes,String user) {
+        if (!(definition.inputSchema().get("properties") instanceof Map<?,?> properties) || dependency()!=null) return false;
+        var updated=new LinkedHashMap<>(original);
+        for (var entry:changes.entrySet()) {
+            if (!(entry.getKey() instanceof String key) || !(properties.get(key) instanceof Map<?,?> schema)
+                    || Boolean.TRUE.equals(schema.get("readOnly")) || Boolean.TRUE.equals(schema.get("writeOnly"))
+                    || policy().protectedFields(sourceName).contains(key) || key.equals(policy().generatedKey(sourceName))
+                    || java.util.Set.of("userId","tenantId","sessionId","requestId","operationId","actorId").contains(key)
+                    || key.endsWith("Id") || key.endsWith("Ids")) return false;
+            var value=entry.getValue();
+            if (value instanceof java.util.List<?> selected) {
+                if (!(original.get(key) instanceof java.util.List<?> before) || selected.isEmpty()) return false;
+                int pos=0;
+                for (Object item:selected) {
+                    while (pos<before.size() && !java.util.Objects.equals(item,before.get(pos))) pos++;
+                    if (pos++>=before.size()) return false;
+                }
+            } else if (value==null || value instanceof Map<?,?> || original.get(key) instanceof java.util.List<?>
+                    || original.get(key) instanceof Map<?,?> || value instanceof String text && text.isBlank()) return false;
+            updated.put(key,value);
+        }
+        if (updated.equals(original) || !supportsOperation(user,updated)) return false;
+        original.putAll(updated);
+        return true;
+    }
+
     public boolean writes() {
         return write;
     }
@@ -84,6 +184,22 @@ public final class McpBoundTool extends ToolBase {
         Map<String, Object> arguments = param == null || param.getInput() == null
                 ? Map.of()
                 : param.getInput();
+        // SDK 在人工确认续跑时可跳过 checkPermissions，执行前必须再次读取当前策略。
+        try {
+            var policy=java.util.Objects.requireNonNull(server.approvalPolicy(sourceName));
+            var call=param==null ? null : param.getToolUseBlock();
+            if (policy==com.beyondzy.demo.enums.mcp.McpApprovalPolicy.ASK
+                    && (call==null || call.getState()!=io.agentscope.core.message.ToolCallState.ALLOWED))
+                return Mono.just(ToolResultBlock.error("审批策略已变化，请重新申请确认，本次未执行"));
+        } catch (RuntimeException unavailable) {
+            return Mono.just(ToolResultBlock.error("暂时无法读取工具审批策略，本次未执行"));
+        }
+        var response=runtime==null?null:runtime.get(com.beyondzy.demo.config.chat.BusinessChoiceMiddleware.Response.class);
+        if (response!=null && write) {
+            if (response.declined()) return Mono.just(ToolResultBlock.error("已拒选，禁止写入"));
+            if (!preflight(arguments,userId,false))
+                return Mono.just(ToolResultBlock.error("执行前复查未通过，本次未执行。请重新查询再选择。"));
+        }
         McpCallResult result = isKnowledgeRetrieval()
                 ? server.callTool(sourceName, arguments, userId,
                         SkillTurn.forCall(runtime, param == null ? null : param.getToolUseBlock()))

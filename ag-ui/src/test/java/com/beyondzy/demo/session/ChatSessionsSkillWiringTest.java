@@ -49,7 +49,8 @@ class ChatSessionsSkillWiringTest {
         var method = ChatSessions.class.getDeclaredMethod("approvalPermissions");
         method.setAccessible(true);
         var rules = (PermissionContextState) method.invoke(null);
-        assertEquals(java.util.Set.of("request_user_choice", "get_current_user", "get_current_time", "load_ui_catalog"), rules.getAllowRules().keySet());
+        assertEquals(java.util.Set.of("register_chat_operation", "review_pending_operation",
+                "show_business_choice", "request_user_choice", "get_current_user", "get_current_time", "load_ui_catalog"), rules.getAllowRules().keySet());
         assertTrue(rules.getAskRules().isEmpty());
     }
 

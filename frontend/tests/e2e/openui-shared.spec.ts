@@ -18,14 +18,15 @@ function answer(program: string, partial = false): ViewItem {
     kind: "message", role: "assistant", messageId: "answer", turnId: "turn", runId: "run", text: wrap(program),
     purpose: partial ? "unconfirmed" : "final", completion: partial ? "streaming" : "completed", partial } };
 }
-async function fixture(page: Page, initial: ViewItem[]) {
+async function fixture(page: Page, initial: ViewItem[],queued=false) {
   const thread = `shared-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   let items = initial;
   const sent: Record<string, unknown>[] = [];
   await page.addInitScript(id => sessionStorage.setItem("session-chat.active-thread", id), thread);
   await page.route(`**/api/v2/threads/${thread}/view*`, route => route.fulfill({ json: {
     page: { items, snapshotToken: "snapshot", nextCursor: null, hasMore: false, eventCursor: "0" },
-    status: { syncState: "ready", activeRun: null, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
+    status: { syncState: "ready", activeRun: null, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [],
+      ...(queued?{inputQueue:{interactionRevision:2,queuedCount:0,pending:false,protocolVersion:2}}:{}) },
   } }));
   await page.route(`**/api/v2/threads/${thread}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
   await page.route(`**/api/threads/${thread}/answers/metadata`, route => route.fulfill({ json: {} }));
@@ -436,5 +437,75 @@ test("真实失败样本修正函数前缀后计算器本地更新和重置，�
   await page.getByRole("button", { name: "单价 +0.5", exact: true }).click(); await expect(total(104)).toBeVisible();
   await page.getByRole("button", { name: "数量 +1", exact: true }).click(); await expect(total(117)).toBeVisible();
   await page.getByRole("button", { name: "重置", exact: true }).click(); await expect(total(100)).toBeVisible();
+  expect(f.sent).toHaveLength(0);
+});
+
+// P0 版本探针，记录同名表单的实际归属，提交由 fixture 拦截。
+for (const separate of [true,false]) test(`P0 对照同名表单 ${separate ? "两块" : "同块"}`, async ({ page }) => {
+  const left = 'Form("same",Buttons([Button("甲一",Action([@ToAssistant("甲一")])),Button("甲二",Action([@ToAssistant("甲二")]))]),[FormControl("左",Input("value","左侧","text"))])';
+  const right = 'Form("same",Buttons([Button("乙",Action([@ToAssistant("乙")]))]),[FormControl("右",Input("value","右侧","text"))])';
+  const item = answer("root=Stack([left,right])\nleft="+left+"\nright="+right);
+  if (separate) Object.assign(item.item, { text: wrap("root="+left)+"\n"+wrap("root="+right) });
+  const f = await fixture(page, [item]);
+  await page.goto("/");
+  const a = page.getByPlaceholder("左侧"), b = page.getByPlaceholder("右侧");
+  await a.fill("P0_LEFT"); await b.fill("P0_RIGHT");
+  const before = f.sent.length;
+  await page.getByRole("button", {name:"甲二"}).click();
+  await expect.poll(()=>f.sent.length).toBe(before+1);
+  const text = String(f.sent[before].message);
+  expect(text).toContain("甲二");
+  expect(text).not.toContain("P0_RIGHT");
+  expect(JSON.parse(text.split("\n\n")[1]).form).toEqual({value:"P0_LEFT"});
+});
+
+test("P0 对照 Portal 选择与提交归属", async ({ page }) => {
+  const f = await fixture(page, [answer('root=Form("sel",Buttons([Button("选定",Action([@ToAssistant("选定")]))]),[FormControl("时长",Select("duration",[SelectItem("30","半小时"),SelectItem("60","一小时")],"请选择"))])')]);
+  await page.goto("/");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "一小时" }).click();
+  expect(f.sent).toHaveLength(0);
+  await page.getByRole("button", { name: "选定" }).click();
+  await expect.poll(() => f.sent.length).toBe(1);
+  expect(JSON.parse(String(f.sent[0].message).split("\n\n")[1]).form).toEqual({duration:"60"});
+});
+
+test("P5 统计周期可多次预览，外部重置不改写原值",async({page})=>{
+  const program=`root=Stack([form,preview,increment,reset])
+form=Form("stats",Buttons([Button("提交分析",Action([@ToAssistant("分析")]))]),[FormControl("周期",Input("period","统计周期","text"))])
+$weeks=1
+preview=TextContent("预览周数："+$weeks)
+increment=Button("延长预览",Action([@Set($weeks,$weeks+1)]))
+reset=Button("恢复默认",Action([@Reset($weeks)]))`;
+  const f=await fixture(page,[answer(program)],true);
+  const {createHash}=await import("node:crypto");
+  const node={node:"form0",kind:"form",start:wrap(program).indexOf("```"),digest:createHash("sha256").update(program).digest("hex"),
+    fields:[{name:"period",label:"周期"}],actions:[{id:"send0",label:"提交分析"}]};
+  const card={messageId:"answer",cardId:"stats",sourceVersion:"v1",schema:{ui:{node}}};
+  await page.route("**/cards?*",route=>route.fulfill({json:{items:[card],interactionRevision:2}}));
+  let submissions=0;
+  await page.route("**/cards/stats/responses",route=>{
+    submissions++;
+    const body=route.request().postDataJSON();
+    expect(body.action_id).toBe("v1.send0");
+    return route.fulfill({json:{...card,requestId:body.request_id,answer:{label:"提交分析",values:body.values}}});
+  });
+  await page.goto("/");
+  const button=(name:string)=>page.getByRole("button",{name,exact:true});
+  const period=page.getByPlaceholder("统计周期");
+  await period.fill("两周");
+  await button("延长预览").click();
+  await period.fill("三周");
+  await button("延长预览").click();
+  await expect(page.getByText("预览周数：3",{exact:true})).toBeVisible();
+  expect(submissions).toBe(0);
+  await button("提交分析").dblclick();
+  const detail=page.getByRole("region",{name:"已提交内容"});
+  await expect(detail).toContainText("三周");
+  await button("恢复默认").click();
+  await expect(page.getByText("预览周数：1",{exact:true})).toBeVisible();
+  await expect(detail).toContainText("三周");
+  await expect(period).toHaveCount(0);
+  expect(submissions).toBe(1);
   expect(f.sent).toHaveLength(0);
 });

@@ -38,9 +38,7 @@ function checkedJson(value: unknown, calendarFields = false): unknown {
 }
 
 /** 只发送用户显式提交的表单与 context，其他本地状态仍留在浏览器。 */
-export function actionMessage(event: ActionEvent): string {
-  const message = event.humanFriendlyMessage?.trim();
-  if (!message) throw new Error("当前操作没有可提交的说明");
+export function actionValues(event: ActionEvent) {
   const submitted: Record<string, unknown> = {};
   if (event.params?.context !== undefined) submitted.context = event.params.context;
   const form = event.formName ? event.formState?.[event.formName] : undefined;
@@ -51,6 +49,13 @@ export function actionMessage(event: ActionEvent): string {
     })), true);
   }
   boundedJson(submitted);
+  return submitted;
+}
+
+export function actionMessage(event: ActionEvent): string {
+  const message = event.humanFriendlyMessage?.trim();
+  if (!message) throw new Error("当前操作没有可提交的说明");
+  const submitted = actionValues(event);
   const text = Object.keys(submitted).length ? `${message}\n\n${JSON.stringify(submitted, null, 2)}` : message;
   if (text.length > 8000 || new TextEncoder().encode(text).length > 32768) throw new Error("提交内容过长，请减少表单内容后重试");
   return text;

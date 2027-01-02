@@ -8,13 +8,22 @@ async function fixture(page: Page, source: string, options: { h5?: boolean; dark
   }, { thread, dark: options.dark });
   let submitted = false;
   const sent: any[] = [];
-  await page.route(`**/api/v2/threads/${thread}/view*`, route => submitted ? route.continue() : route.fulfill({ json: {
-    page: { items: [{ itemId: "form", orderKey: 20, contentVersion: 1, details: {}, item: {
+  const form = { itemId: "form", orderKey: 0, contentVersion: 1, details: {}, item: {
       kind: "message", role: "assistant", messageId: "form", turnId: "initial", runId: "initial",
       text: `填写测试条件。\n\n\`\`\`openui-lang\n${source}\n\`\`\``, purpose: "final", completion: "completed", partial: false,
-    } }], snapshotToken: "initial", nextCursor: null, hasMore: false, eventCursor: "0" },
-    status: { syncState: "ready", activeRun: null, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
-  } }));
+  } };
+  await page.route(`**/api/v2/threads/${thread}/view*`, async route => {
+    if (!submitted) return route.fulfill({ json: {
+      page: { items: [form], snapshotToken: "initial", nextCursor: null, hasMore: false, eventCursor: "0" },
+      status: { syncState: "ready", activeRun: null, execSeq: 0, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
+    } });
+    // 原表单只在浏览器生成。重新拉取快照时保留它，回执和执行状态仍完全来自测试后端。
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const view = await response.json();
+    view.page.items.unshift(form);
+    return route.fulfill({ response, json: view });
+  });
   await page.route(`**/api/v2/threads/${thread}/events*`, route => submitted ? route.continue() : route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
   await page.route(`**/api/threads/${thread}/answers/metadata`, route => route.fulfill({ json: {} }));
   await page.route(`**/api/sessions/${thread}/turns`, async route => {
@@ -148,4 +157,5 @@ test("用户手工粘贴JSON保持普通消息，损坏回执不隐藏原文", a
   await page.goto("/");
   await expect(page.getByRole("region", { name: "表单提交内容" })).toHaveCount(0);
   await expect(page.getByText(text, { exact: true })).toBeVisible();
+  await expect(page.getByRole("region",{name:"已提交内容"})).toHaveCount(0);
 });

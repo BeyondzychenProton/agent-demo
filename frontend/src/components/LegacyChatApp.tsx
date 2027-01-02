@@ -3,6 +3,7 @@ import { ApprovalBar } from "@/components/ApprovalBar";
 import { friendlyThreadTitle, ThreadListPanel } from "@/components/ThreadListPanel";
 import { ServerViewPanel } from "@/components/ServerViewPanel";
 import { CHAT_AGENT_ID } from "@/copilot/constants";
+import { useThreadView } from "@/readmodel/threadStore";
 import { useThreadCatalog } from "@/readmodel/threadCatalog";
 
 /** 兼容开关关闭窗口化展示时保留旧协议页面，不与新展示流同时挂载。 */
@@ -27,6 +28,7 @@ export default function LegacyChatApp() {
           </div>
           {threadId ? (
             <div className="px-4 pb-3">
+              <CompatibilityNotice threadId={threadId} />
               <ApprovalBar threadId={threadId} />
             </div>
           ) : null}
@@ -35,4 +37,10 @@ export default function LegacyChatApp() {
       </div>
     </main>
   );
+}
+
+function CompatibilityNotice({threadId}:{threadId:string}) {
+  const queue=useThreadView(threadId).status?.inputQueue;
+  if (!queue || (queue.protocolVersion<2 && queue.accepting!==false)) return null;
+  return <p role="status">{queue.accepting===false?"新消息受理已暂停":"此会话已升级，请切换新版聊天发送消息。旧版仍可查看记录和处理原审批。"}</p>;
 }

@@ -1,3 +1,4 @@
+import { BusinessChoice, ChoiceWindow } from "./chat/BusinessChoice";
 import { UserMessageActions } from "./chat/UserMessageActions";
 import { UiCapabilitiesContext } from "./openui/capabilities";
 import { clearResultReads } from "./openui/resultReads";
@@ -96,7 +97,13 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
       return () => cancelAnimationFrame(frame);
     }
   }, [rows, view.fetching, virtual, totalHeight, tailVersion]);
-  return <ProcessDisclosures.Provider value={disclosures.current}><AnswerActionsProvider threadId={threadId} messageIds={visibleMessages}><div className="flex h-full min-h-0 flex-col gap-1">
+  const choices=virtual.getVirtualItems().flatMap(row=>{
+    const value=rows[row.index];
+    if (value?.kind!=="item") return [];
+    const {item,details}=value.entry;
+    return isCompletedAnswer(item) && (details.text || item.text.startsWith("【业务选择】") || item.text.includes("openui-lang")) ? [item.messageId] : [];
+  });
+  return <ChoiceWindow accepting={view.status?.inputQueue?.accepting} thread={threadId} messages={choices} revision={view.status?.inputQueue?.interactionRevision??-1}><ProcessDisclosures.Provider value={disclosures.current}><AnswerActionsProvider threadId={threadId} messageIds={visibleMessages}><div className="flex h-full min-h-0 flex-col gap-1">
     {!showWelcome && (view.hasMore || view.hasNewer) && <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-muted-foreground">
       {view.hasMore && <button onClick={() => load("older")} disabled={view.fetching} className="underline underline-offset-2">{view.historyError === "older" ? "重试加载更早消息" : "加载更早"}</button>}
       {view.hasNewer && <button onClick={() => load("newer")} disabled={view.fetching} className="underline underline-offset-2">{view.historyError === "newer" ? "重试加载较新消息" : "加载较新消息"}</button>}
@@ -144,7 +151,7 @@ export function WindowedTranscript({ threadId, diagnostic = false, emptyState }:
         </div>)}
       </div>
     </div>
-  </div></AnswerActionsProvider></ProcessDisclosures.Provider>;
+  </div></AnswerActionsProvider></ProcessDisclosures.Provider></ChoiceWindow>;
 }
 
 function rowKey(row: TranscriptRow): string {
@@ -208,6 +215,8 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
     const body = (display: AnswerDisplay) => {
       const text = omitWaitingStatus(display.text);
       if (!text.trim()) return null;
+      if (!inProcess && display.source==="original" && display.completeness==="full" && isCompletedAnswer(item)
+          && text.startsWith("【业务选择】")) return <BusinessChoice thread={threadId} message={item.messageId} text={text}/>;
       const shown: AnswerDisplay = { ...display, text };
       return <SoftMessageBubble role="assistant" eyebrow="" showCaret={!!item.partial}>
         {!inProcess && shown.source === "original" && shown.completeness === "preview" && shown.phase === "completed" && isCompletedAnswer(item)
@@ -229,7 +238,7 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
   const text = item.role === "user" && item.uiSubmission == null ? visibleUserText(item.text) : item.text;
   return (
     <div>
-      <div className={item.role === "user" ? "chat-user-message flex flex-col items-end" : undefined}>
+      <div data-message-id={item.messageId} data-turn-id={item.turnId} className={item.role === "user" ? "chat-user-message flex flex-col items-end" : undefined}>
         <SoftMessageBubble
           role={item.role}
           eyebrow={chrome.eyebrow}
@@ -241,7 +250,7 @@ export const TranscriptItem = memo(function TranscriptItem({ entry, threadId, on
             : plain ? <p className="whitespace-pre-wrap break-words">{text}</p>
             : <CopilotChatAssistantMessage.MarkdownRenderer content={text} mode={item.partial ? "streaming" : "static"} isAnimating={!!item.partial} className="break-words text-foreground" />}
         </SoftMessageBubble>
-        {item.role === "user" && <UserMessageActions entry={entry} threadId={threadId} />}
+        {item.role === "user" && entry.localPhase !== "processing" && <UserMessageActions entry={entry} threadId={threadId} />}
       </div>
       {Object.entries(entry.details).map(([field, detail]) =>
         <ContentDetail key={`${entry.contentVersion}-${field}`} threadId={threadId} entry={entry} field={field} bytes={detail.bytes} />)}

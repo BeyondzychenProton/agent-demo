@@ -34,6 +34,13 @@ public final class ManagedMcpServer implements McpServer {
     }
 
     @Override
+    public boolean supportsOperation(String name,String userId,Map<String,Object> args) {
+        return permissions.allowed(id(),name,userId) && delegate.supportsOperation(name,userId,args);
+    }
+
+    @Override public McpOperationPolicy operationPolicy() { return delegate.operationPolicy(); }
+
+    @Override
     public String id() {
         return delegate.id();
     }

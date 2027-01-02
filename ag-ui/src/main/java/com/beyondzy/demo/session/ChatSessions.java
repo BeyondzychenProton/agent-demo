@@ -234,6 +234,18 @@ public final class ChatSessions implements AutoCloseable {
             UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
             com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
             com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts) {
+        this(workspace,model,sessionLogStore,userId,displayIndex,readModelPersistence,agentSessionService,
+                mcpServers,skillRepository,users,tracingMiddlewares,skillVisibility,pollMillis,openUiPolicy,htmlUiPolicy,
+                htmlArtifacts,false);
+    }
+
+    public ChatSessions(Path workspace, Model model, SessionLogStore sessionLogStore, String userId,
+            DisplayIndexService displayIndex, ReadModelPersistenceService readModelPersistence,
+            AgentSessionService agentSessionService, List<McpServer> mcpServers, AgentSkillRepository skillRepository,
+            UserService users, List<MiddlewareBase> tracingMiddlewares, SkillVisibilityService skillVisibility, long pollMillis,
+            com.beyondzy.demo.config.chat.OpenUiPolicy openUiPolicy, com.beyondzy.demo.config.chat.HtmlUiPolicy htmlUiPolicy,
+            com.beyondzy.demo.service.chat.HtmlArtifactService htmlArtifacts, boolean businessCards) {
+        this.protectedProtocol=businessCards;
         this.htmlUiPolicy = htmlUiPolicy;
         this.openUiPolicy = openUiPolicy;
         if (readModelPersistence == null)
@@ -282,6 +294,8 @@ public final class ChatSessions implements AutoCloseable {
                 .map(McpBoundTool::getName).findFirst().orElse(null);
         var agentBuilder =
                 HarnessAgent.builder()
+                        // SDK 默认输出模型正文。卡片试点连同历史重放关闭内容日志。
+                        .enableAgentTracingLog(!businessCards)
                         .name("Session Chat")
                         .agentId(AGENT)
                         .model(model)
@@ -289,6 +303,8 @@ public final class ChatSessions implements AutoCloseable {
                                 titleGenerator.afterTurn(context.getUserId(), AGENT, context.getSessionId(),
                                         (String) context.get(io.agentscope.core.session.SessionRecorder.TURN_ID_KEY),
                                         () -> UserContext.call(context.getUserId(), () -> log(context.getSessionId())))))
+                        .middleware(new com.beyondzy.demo.config.chat.BusinessChoiceMiddleware(() -> cards != null, this::turnUiMetadata))
+                        .middleware(new SteerAdmission(() -> inputs))
                         .middleware(new SkillTurnMiddleware(AGENT, skillVisibility,
                                 chatSkills, this::turnSkillMetadata, retrievalTool, this::turnFacts))
                         .middleware(new com.beyondzy.demo.config.chat.OpenUiTurnMiddleware(this::turnUiMetadata, openUiPolicy, this::turnFacts))
@@ -323,7 +339,7 @@ public final class ChatSessions implements AutoCloseable {
             agentBuilder.abstractFilesystem(userLog.filesystem());
         }
         // 先挂 OtelTracingMiddleware，再挂补属性的 middleware。列表前者在洋葱外层，后者才能写到已打开的 span。
-        if (tracingMiddlewares != null) {
+        if (!businessCards && tracingMiddlewares != null) {
             for (MiddlewareBase middleware : tracingMiddlewares) {
                 if (middleware != null) {
                     agentBuilder.middleware(middleware);
@@ -336,6 +352,12 @@ public final class ChatSessions implements AutoCloseable {
             return user == null || user.getPhone() == null || user.getName() == null || user.getName().isBlank()
                     ? Map.of() : Map.of(user.getPhone(), user.getName());
         }));
+        operationMiddleware=new OperationMiddleware(this,mcpTools);
+        if (toolkit.getToolNames().contains(OperationMiddleware.NAME)) throw new IllegalStateException("内部登记工具重名");
+        if (toolkit.getToolNames().contains(OperationReview.NAME)) throw new IllegalStateException("内部核对工具重名");
+        toolkit.registerAgentTool(new OperationReview(this));
+        toolkit.registerAgentTool(operationMiddleware);
+        agentBuilder.middleware(operationMiddleware);
         agent = agentBuilder.build();
         // 工具在 build 前装入 Toolkit，由 Harness 复制进运行时注册表；本轮不在运行中刷新或切换。
         mcpToolNames = mcpTools.stream().map(McpBoundTool::getName).toList();
@@ -357,6 +379,10 @@ public final class ChatSessions implements AutoCloseable {
      */
     private static PermissionContextState approvalPermissions() {
         var rules = PermissionContextState.builder()
+                .addAllowRule(OperationReview.NAME,new PermissionRule(OperationReview.NAME,null,PermissionBehavior.ALLOW,"仅核对未决定提案"))
+                .addAllowRule(OperationMiddleware.NAME,new PermissionRule(OperationMiddleware.NAME,null,PermissionBehavior.ALLOW,"只允许内部登记"))
+                .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.CARD, new PermissionRule(
+                        com.beyondzy.demo.tools.UserChoiceTools.CARD, null, PermissionBehavior.ALLOW, "只读业务卡"))
                 .addAllowRule(com.beyondzy.demo.tools.UserChoiceTools.NAME, new PermissionRule(
                         com.beyondzy.demo.tools.UserChoiceTools.NAME, null, PermissionBehavior.ALLOW, "用户业务选择"))
                 .addAllowRule(com.beyondzy.demo.config.chat.OpenUiPolicy.TOOL_NAME, new PermissionRule(
@@ -405,7 +431,97 @@ public final class ChatSessions implements AutoCloseable {
         return value;
     }
 
-    private String activeUserId() {
+    private volatile BusinessCardService cards;
+    public BusinessCardService cards() {
+        if (cards==null) throw new IllegalStateException("业务卡片未启用");
+        return cards;
+    }
+    @org.springframework.beans.factory.annotation.Value("${chat.inputs.accepting:true}")
+    private boolean accepting=true;
+    private final boolean protectedProtocol;
+    boolean acceptingInputs() { return accepting; }
+
+    PermissionContextState operationPermissions(String thread) {
+        return agent.getDelegate().inspectAgentState(identity(thread)).state().getPermissionContext();
+    }
+
+    private final OperationMiddleware operationMiddleware;
+    private volatile ApprovalOperations operations;
+    public ApprovalOperations operations() { return operations; }
+    public synchronized void enableOperations(java.time.Clock clock,java.util.Set<String> threads,java.util.Set<String> tools) {
+        installOperations(clock,threads,tools,true);
+    }
+    private void installOperations(java.time.Clock clock,java.util.Set<String> threads,java.util.Set<String> tools,boolean claiming) {
+        if (operations!=null) throw new IllegalStateException("独立审批已经初始化");
+        operations=new ApprovalOperations(this,inputs,clock,threads,tools,operationMiddleware.tools,claiming);
+    }
+
+    private volatile InputQueue inputs;
+    private volatile ApprovalDecisions approvals;
+
+    public ApprovalDecisions approvals() { return approvals; }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=500)
+    public void scanApprovals() {
+        if (approvals!=null) approvals.tick();
+        if (operations!=null) {
+            try { operations.tick(); }
+            catch (RuntimeException unavailable) { inputs.recoveryFailures.increment(); }
+        }
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${chat.operations.enabled:false}")
+    private boolean operationsEnabled;
+    @org.springframework.beans.factory.annotation.Value("${chat.operations.attachments:false}")
+    private boolean attachmentsEnabled;
+    @org.springframework.beans.factory.annotation.Value("${chat.operations.claiming:false}")
+    private boolean operationClaiming;
+    @org.springframework.beans.factory.annotation.Value("${chat.operations.sessions:}")
+    private java.util.Set<String> operationThreads=java.util.Set.of();
+    @org.springframework.beans.factory.annotation.Value("${chat.operations.tools:}")
+    private java.util.Set<String> operationNames=java.util.Set.of();
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureInputs(javax.sql.DataSource source,
+            @org.springframework.beans.factory.annotation.Value("${chat.inputs.enabled:false}") boolean enabled) {
+        if (!enabled && protectedProtocol) logger.warn("检测到新版会话记录，总开关关闭时只恢复已受理任务与审批计时");
+        if (enabled || protectedProtocol) enableInputs(source,java.time.Clock.systemUTC(),false,enabled && accepting);
+        if (operationsEnabled && inputs==null) throw new IllegalStateException("独立审批需要输入队列");
+        if (inputs!=null && (operationsEnabled || inputs.hasOperations()))
+            installOperations(java.time.Clock.systemUTC(),operationsEnabled?operationThreads:java.util.Set.of(),operationNames,operationClaiming);
+        if (attachmentsEnabled && operations!=null) operations.enableAttachments();
+
+    }
+
+    public synchronized void enableInputs(javax.sql.DataSource source) {
+        enableInputs(source,java.time.Clock.systemUTC(),true);
+    }
+
+    synchronized void enableInputs(javax.sql.DataSource source,java.time.Clock clock,boolean standalone) {
+        enableInputs(source,clock,standalone,accepting);
+    }
+
+    synchronized void enableInputs(javax.sql.DataSource source,java.time.Clock clock,boolean standalone,boolean admit) {
+        if (inputs != null || agentSessions == null) throw new IllegalStateException("需要唯一的会话目录");
+        accepting=admit;
+        inputs = new InputQueue(this, source, AGENT);
+        cards = new BusinessCardService(this, inputs);
+        projection.inputStatus(inputs::status);
+        var decisions = new ApprovalDecisions(this,hitl,inputs,AGENT,clock);
+        decisions.startup();
+        hitl.decisions(decisions);
+        projection.approvals(decisions);
+        approvals=decisions;
+        if (standalone) inputs.standaloneApprovals(this::scanApprovals);
+        inputs.start();
+    }
+
+    public InputQueue inputs() {
+        if (inputs == null) throw new IllegalStateException("输入队列未开启");
+        return inputs;
+    }
+
+    String activeUserId() {
         return UserContext.current().orElse(defaultUserId);
     }
 
@@ -500,12 +616,14 @@ public final class ChatSessions implements AutoCloseable {
     public record ShareSnapshot(String title, long seq, List<SharedMessage> messages) {}
 
     /** 只导出已提交的用户问题和最终回答，禁止混入系统指令、工具结果或流式草稿。 */
+    private boolean hasOperations(String id) { return operations!=null && operations.active(id); }
+
     public synchronized ShareSnapshot shareSnapshot(String sessionId) {
         assertAccessible(sessionId);
         var summary = thread(sessionId);
         if (summary == null) throw new SessionNotFoundException("会话不存在");
         var log = log(sessionId); var head = log.head();
-        if (pendingTask(sessionId) != null || head.leaseUntil() > System.currentTimeMillis()
+        if (hasOperations(sessionId) || pendingTask(sessionId) != null || head.leaseUntil() > System.currentTimeMillis()
                 || !snapshot(sessionId).pending().isEmpty() || rewriting.contains(activeUserId() + ":" + sessionId))
             throw new IllegalStateException("请先完成当前对话中的任务，再分享");
         var messages = new java.util.LinkedHashMap<String, SharedMessage>();
@@ -515,7 +633,10 @@ public final class ChatSessions implements AutoCloseable {
             var msg = io.agentscope.core.util.JsonUtils.getJsonCodec().convertValue(event.data().get("message"), Msg.class);
             if (!(event.type().equals("message/user") && msg.getRole() == MsgRole.USER
                     || com.beyondzy.demo.readmodel.ChatItems.isCompletedOutput(event) && msg.getRole() == MsgRole.ASSISTANT)) continue;
-            String text = msg.getTextContent(); if (text.isBlank()) continue;
+            String text = msg.getRole()==MsgRole.USER && (msg.getMetadata().containsKey("chat_card_id")
+                    || msg.getMetadata().containsKey(com.beyondzy.demo.contract.UiSubmissionReceipt.METADATA_KEY))
+                    ? "已提交业务答复" : msg.getTextContent();
+            if (text.isBlank()) continue;
             size += text.length();
             if (size > 1000000 || messages.size() >= 2000) throw new IllegalArgumentException("对话过长，暂不支持完整分享");
             messages.put(msg.getId(), new SharedMessage(msg.getRole() == MsgRole.USER ? "user" : "assistant", text));
@@ -538,7 +659,7 @@ public final class ChatSessions implements AutoCloseable {
         if (sidebar().hidden().contains(sessionId)) return;
         if (thread(sessionId) == null || agentSessions == null) throw new SessionNotFoundException("会话不存在");
         var state = snapshot(sessionId);
-        if (pendingTask(sessionId) != null || state.activeRun() != null || !state.pending().isEmpty()
+        if (hasOperations(sessionId) || pendingTask(sessionId) != null || state.activeRun() != null || !state.pending().isEmpty()
                 || rewriting.contains(activeUserId() + ":" + sessionId)) throw new IllegalStateException("请先结束当前任务，再删除对话");
         agentSessions.hide(Long.parseLong(activeUserId()), AGENT, sessionId);
     }
@@ -618,7 +739,7 @@ public final class ChatSessions implements AutoCloseable {
                 }
                 var interactions = interactions(id, seq, inputSeq, head);
                 if (seq == log.head().seq() && inputSeq == log.inbox().head().seq())
-                    return hitl.decorate(value, interactions);
+                    return hitl.decorate(value, approvals==null ? interactions : approvals.overlay(id,interactions));
             }
             throw new IllegalStateException("交互状态正在更新，请稍后重新查询");
         });
@@ -701,7 +822,9 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     public HitlService.AnswerReceipt choose(String id, String requestId, String optionId, String otherText) {
-        return hitl.choose(session(id), requestId, optionId, otherText);
+        var receipt=hitl.choose(session(id), requestId, optionId, otherText);
+        if (approvals!=null) approvals.watch(id);
+        return receipt;
     }
     /** 等待阶段取消；仅作用于指定 turn，不删除会话历史。 */
     public Map<String, String> cancelPending(String id, String turnId) {
@@ -906,12 +1029,42 @@ public final class ChatSessions implements AutoCloseable {
     public synchronized Submission submitWithActivity(String session, String requestId, String text,
             com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
             com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
-        validateText(text);
+        if (inputs != null && (inputs.upgraded(id(session)) || !accepting)) {
+            // 升级前已接收的旧请求只读回原回执，不再次调用 submit。新队列命令不能借此伪装成旧请求。
+            var inbox=log(session).inbox();
+            for (var event:inbox.scan(0,inbox.head().seq())) {
+                if (!"inbox/accepted".equals(event.type())) continue;
+                var command=event.payload(SessionInbox.Command.class);
+                if (!id(requestId).equals(command.id()) || !"submit".equals(command.kind()) || command.messages().size()!=1) continue;
+                var msg=command.messages().getFirst();
+                var meta=msg.getMetadata();
+                if (!meta.containsKey("chat_input_hash") && msg.getRole()==MsgRole.USER && msg.getTextContent().equals(text)
+                        && java.util.Objects.equals(meta.get("selected_skill_name"),selected==null?null:selected.name())
+                        && java.util.Objects.equals(meta.get("selected_skill_hash"),selected==null?null:selected.contentHash()))
+                    return new Submission(task(session,requestId),event.occurredAt());
+                throw inputs.conflict("REQUEST_CONFLICT");
+            }
+            inputs.requireAdmission();
+            throw new IllegalStateException("请使用新版会话输入入口");
+        }
+        prepareInput(session, requestId, text);
         String checked = id(session);
         String request = id(requestId);
+        return submitLegacy(checked, request, text, selected, uiVersion, uiChannel, uiSubmission, htmlUiVersion);
+    }
+
+    void prepareInput(String session, String requestId, String text) {
+        validateText(text);
+        String checked = id(session);
+        id(requestId);
         assertAccessible(checked);
         if (rewriting.contains(activeUserId() + ":" + checked)) throw new IllegalStateException("正在重写回答，请稍候");
         claim(checked);
+    }
+
+    private Submission submitLegacy(String checked, String request, String text,
+            com.beyondzy.demo.contract.SelectedChatSkill selected, String uiVersion, String uiChannel,
+            com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
         // 轮次内容身份随官方 Inbox 的接收命令持久化，重启或审批恢复无需重新选择版本。
         // 同 requestId 必须复用原快照，否则一次管理员更新会破坏框架的输入幂等校验。
         Map<String, Object> metadata = new LinkedHashMap<>();
@@ -928,7 +1081,26 @@ public final class ChatSessions implements AutoCloseable {
         if (accepted != null) {
             accepted.messages().stream().map(Msg::getMetadata)
                     .findFirst().ifPresent(metadata::putAll);
-        } else if (chatSkills != null) {
+        } else metadata.putAll(freezeInput(text, selected, uiVersion, uiChannel, uiSubmission, htmlUiVersion));
+        if (selected != null) {
+            metadata.put("selected_skill_name", selected.name());
+            metadata.put("selected_skill_hash", selected.contentHash());
+        }
+        AgentSession.Task task = deliver(checked, request, text, metadata);
+        try {
+            for (var event : inbox.scan(before, inbox.head().seq())) activity.observe(event);
+            if (activity.last > 0 && agentSessions != null)
+                agentSessions.accepted(Long.parseLong(activeUserId()), AGENT, checked, activity.preview, activity.last);
+        } catch (RuntimeException error) {
+            logger.warn("会话目录更新失败，需要补偿：{}", error.getClass().getSimpleName());
+        }
+        return new Submission(task, activity.last);
+    }
+
+    Map<String,Object> freezeInput(String text, com.beyondzy.demo.contract.SelectedChatSkill selected,
+            String uiVersion, String uiChannel, com.beyondzy.demo.contract.UiSubmissionReceipt.Spec uiSubmission, String htmlUiVersion) {
+        Map<String,Object> metadata = new LinkedHashMap<>();
+        if (chatSkills != null) {
             var snapshot = chatSkills.capture(AGENT, activeUserId());
             if (selected != null && snapshot.skills().stream().noneMatch(skill -> skill.getName().equals(selected.name())
                     && VersionedSkillRepository.fingerprint(skill).equals(selected.contentHash())))
@@ -938,11 +1110,9 @@ public final class ChatSessions implements AutoCloseable {
         } else if (selected != null) {
             throw new IllegalArgumentException("选定技能已变化或不可用，请重新选择");
         }
-        if (accepted == null) {
-            metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
-            metadata.putAll(htmlUiPolicy.metadata(activeUserId(), htmlUiVersion, uiChannel));
-        }
-        if (accepted == null && uiSubmission != null) {
+        metadata.putAll(openUiPolicy.metadata(activeUserId(), uiVersion, uiChannel));
+        metadata.putAll(htmlUiPolicy.metadata(activeUserId(), htmlUiVersion, uiChannel));
+        if (uiSubmission != null) {
             if (!com.beyondzy.demo.config.chat.OpenUiTurnMiddleware.VERSION.equals(uiVersion)) throw new IllegalArgumentException("表单展示说明缺少支持的UI版本");
             var receipt = com.beyondzy.demo.contract.UiSubmissionReceipt.create(uiSubmission, text);
             if (receipt != null) metadata.put(com.beyondzy.demo.contract.UiSubmissionReceipt.METADATA_KEY, receipt);
@@ -951,23 +1121,26 @@ public final class ChatSessions implements AutoCloseable {
             metadata.put("selected_skill_name", selected.name());
             metadata.put("selected_skill_hash", selected.contentHash());
         }
-        AgentSession.Task task;
+        return metadata;
+    }
+
+    void inputActivity(String thread, String text, long time) {
+        agentSessions.accepted(Long.parseLong(activeUserId()), AGENT, thread, ThreadCatalog.title(text), time);
+    }
+
+    AgentSession.Task deliver(String checked, String request, String text, Map<String,Object> metadata) {
+        try { return submitInput(checked,request,text,metadata); }
+        finally { if (approvals!=null) approvals.watch(checked); }
+    }
+
+    private AgentSession.Task submitInput(String checked, String request, String text, Map<String,Object> metadata) {
         if (metadata.isEmpty()) {
-            task = session(checked).submit(request, text);
+            return session(checked).submit(request, text);
         } else {
             var message = Msg.builder().id("request:" + request).role(MsgRole.USER)
                     .content(io.agentscope.core.message.TextBlock.builder().text(text).build()).metadata(metadata).build();
-            task = session(checked).submit(request, List.of(message));
+            return session(checked).submit(request, List.of(message));
         }
-        // Inbox 已接收，目录失败不能让客户端误判发送失败。下次提交重算，离线工具也可补偿。
-        try {
-            for (var event : inbox.scan(before, inbox.head().seq())) activity.observe(event);
-            if (activity.last > 0 && agentSessions != null)
-                agentSessions.accepted(Long.parseLong(activeUserId()), AGENT, checked, activity.preview, activity.last);
-        } catch (RuntimeException error) {
-            logger.warn("会话目录更新失败，需要补偿：{}", error.getClass().getSimpleName());
-        }
-        return new Submission(task, activity.last);
     }
 
     public List<SkillOption> skillOptions() {
@@ -993,7 +1166,7 @@ public final class ChatSessions implements AutoCloseable {
     }
 
     /** 恢复同轮执行时读取已接收输入中的 UI 目录，不改用当前页面或升级后的目录。 */
-    private Map<String, Object> turnUiMetadata(RuntimeContext context) {
+    Map<String, Object> turnUiMetadata(RuntimeContext context) {
         var log = store.open(new SessionKey(context.getUserId(), AGENT, context.getSessionId()), context);
         var turn = io.agentscope.core.session.SessionTurns.read(log).latest();
         if (turn == null) return Map.of();
@@ -1009,7 +1182,7 @@ public final class ChatSessions implements AutoCloseable {
     /** 与正常提交串行取得本进程重写资格，调用方在 finally 中释放。 */
     public synchronized void beginRewrite(String id) {
         assertAccessible(id);
-        if (pendingTask(id) != null || hitl.interactions(session(id)).values().stream().anyMatch(i -> i.hitl().canRespond()))
+        if (hasOperations(id) || pendingTask(id) != null || hitl.interactions(session(id)).values().stream().anyMatch(i -> i.hitl().canRespond()))
             throw new IllegalStateException("当前任务尚未结束");
         if (!rewriting.add(activeUserId() + ":" + id)) throw new IllegalStateException("正在重写回答");
     }
@@ -1028,6 +1201,14 @@ public final class ChatSessions implements AutoCloseable {
      * 按同一 turn 的最后状态即可判断 queued / running / 已结束，成本只跟命令数有关。
      */
     public AgentSession.Task pendingTask(String sessionId) {
+        if (inputs != null) {
+            var task = inputs.pending(sessionId);
+            if (task != null) return task;
+        }
+        return executionPending(sessionId);
+    }
+
+    public AgentSession.Task executionPending(String sessionId) {
         SessionLog inbox = log(sessionId).inbox();
         long inboxSeq = inbox.head().seq();
         if (inboxSeq == 0) return null;
@@ -1100,6 +1281,9 @@ public final class ChatSessions implements AutoCloseable {
 
     @Override
     public void close() {
+        if (approvals != null) approvals.stop();
+        if (operations!=null) operations.close();
+        if (inputs != null) inputs.close();
         titleGenerator.close();
         projection.close();
         catalog.close();

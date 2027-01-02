@@ -1,0 +1,14 @@
+.operation-deck {
+  width: min(100%, 48rem); margin: 0 auto .4rem; padding: .55rem .8rem;
+  border: 1px solid color-mix(in srgb,currentColor 18%,transparent); border-radius: 14px;
+  font-size: .875rem; line-height: 1.6; overflow: auto; max-height: 34dvh; overflow-wrap: anywhere;
+}
+.operation-deck header,.operation-deck footer { display:flex; align-items:center; gap:.4rem }
+.operation-deck strong { flex:1; min-width:0 }
+.operation-deck time { font-variant-numeric:tabular-nums }
+.operation-deck summary,.operation-deck button { cursor:pointer }
+.operation-deck button { padding:.35rem .7rem; border-radius:10px; background:color-mix(in srgb,currentColor 7%,transparent) }
+.operation-deck footer { justify-content:flex-end }
+.operation-deck footer button:last-child { background:#166452;color:white }
+.operation-deck button:disabled { opacity:.45;cursor:default }
+.operation-deck details p { white-space:pre-wrap }

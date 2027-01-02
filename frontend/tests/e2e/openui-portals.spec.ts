@@ -20,13 +20,15 @@ async function fixture(page: Page, source: string, theme: string, h5 = false) {
     } }], snapshotToken: "snapshot", nextCursor: null, hasMore: false, eventCursor: "0" },
     status: { syncState: "ready", activeRun: null, execSeq: 20, inboxSeq: 0, revision: 1, pendingCount: 0, commands: [] },
   } }));
-  await page.route(`**/api/v2/threads/${thread}/events*`, route => route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" }));
+  // 静态样本没有后续事件。保持请求挂起，避免短响应触发反复断线重连和布局变化。
+  await page.route(`**/api/v2/threads/${thread}/events*`, () => {});
   await page.route(`**/api/threads/${thread}/answers/metadata`, route => route.fulfill({ json: {} }));
   const writes: string[] = [];
+  await page.route("**/cards/*/responses", route => { writes.push(route.request().url()); return route.abort(); });
   await page.route("**/api/sessions/*/turns", route => { writes.push(route.request().url()); return route.abort(); });
   await page.goto(h5 ? "/?view=h5" : "/");
   await expect(page.locator("html")).toHaveAttribute("data-user-theme", theme);
-  await expect(page.locator("[data-openui-block]")).toBeVisible();
+  await page.locator("[data-openui-block]").waitFor({ state: "visible" });
   return writes;
 }
 

@@ -22,6 +22,173 @@ class HitlIntegrationTest {
     @TempDir Path workspace;
     final ChatTestDatabase database = new ChatTestDatabase();
     @AfterEach void closeDatabase() { database.close(); }
+    private final java.util.concurrent.atomic.AtomicLong time = new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
+    private ChatSessions timed(Model model) {
+        var sessions=database.sessionsWithDirectory(workspace,model);
+        var clock=org.mockito.Mockito.mock(java.time.Clock.class);
+        org.mockito.Mockito.when(clock.millis()).thenAnswer(i->time.get());
+        sessions.enableInputs(database.jdbc.getDataSource(),clock,false);
+        return sessions;
+    }
+    private void suspended(ChatSessions sessions,int count) throws Exception {
+        waitFor(()->sessions.session("test").pending().size()==count && sessions.log("test").head().owner()==null);
+    }
+    private org.springframework.http.ResponseEntity<String> answerHttp(ChatSessions sessions,String id,String decision) {
+        return new com.beyondzy.demo.web.chat.ChatController(sessions).answer("test",id,
+                new com.beyondzy.demo.web.chat.req.ApprovalAnswerRequest(decision,""))
+                .contextWrite(ChatTestDatabase.security()).block(Duration.ofSeconds(10));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(longs={-1,0,1})
+    void deadlineBoundary(long delta) throws Exception {
+        try(var sessions=timed(new ScriptModel())) {
+            sessions.submit("test","first","写笔记");
+            suspended(sessions,1);
+            var request=sessions.session("test").pending().values().iterator().next();
+            String id=String.valueOf(request.data().get("requestId"));
+            long deadline=request.occurredAt()+180000;
+            time.set(deadline+delta);
+            var response=answerHttp(sessions,id,"approve");
+            assertEquals(delta<0?202:409,response.getStatusCode().value());
+            if (delta>=0) assertTrue(response.getBody().contains("APPROVAL_EXPIRED"));
+            time.set(deadline+2000);
+            assertEquals(delta<0?200:409,answerHttp(sessions,id,"approve").getStatusCode().value());
+            assertEquals(409,answerHttp(sessions,id,"reject").getStatusCode().value());
+            assertThrows(IllegalStateException.class,()->sessions.cancelPending("test",request.turnId()));
+            sessions.scanApprovals();
+            suspended(sessions,0);
+            sessions.scanApprovals();
+            var h=card(sessions).hitl();
+            assertEquals(deadline,h.deadlineAt());
+            assertEquals(delta<0?"USER":"TIMEOUT",h.decisionSource());
+            assertEquals(delta<0?"approved":"expired",h.interactionStatus());
+            assertFalse(h.canDecide());
+            assertEquals(delta<0?1:0,dispatchCount(sessions));
+            if (delta>=0) assertTrue(sessions.log("test").readAfter(0,500).stream()
+                    .anyMatch(e->"request/prepared".equals(e.type()) && e.payloadJson().contains(ApprovalDecisions.EXPIRED)));
+        }
+    }
+
+    @Test void duplicateDecisionAndLostDeliveryReceipt() throws Exception {
+        String id;
+        try (var sessions=timed(new ScriptModel());var pool=Executors.newFixedThreadPool(2)) {
+            sessions.submit("test","first","写笔记");
+            suspended(sessions,1);
+            id=card(sessions).hitl().requestId();
+            var gate=new CyclicBarrier(2);
+            Callable<Boolean> decide=()->{gate.await();return sessions.answer("test",id,"approve"," 原说明 ").created();};
+            var one=pool.submit(decide);
+            var two=pool.submit(decide);
+            assertNotEquals(one.get(),two.get());
+            assertThrows(IllegalStateException.class,()->sessions.answer("test",id,"approve","新说明"));
+            database.jdbc.execute("ALTER TABLE chat_approval_decision ADD CONSTRAINT no_delivery CHECK (delivery_state <> 'delivered')");
+            sessions.scanApprovals();
+            suspended(sessions,0);
+            assertEquals("ready",database.jdbc.queryForObject("SELECT delivery_state FROM chat_approval_decision",String.class));
+            database.jdbc.execute("ALTER TABLE chat_approval_decision DROP CONSTRAINT no_delivery");
+        }
+        try(var sessions=timed(new ScriptModel())) {
+            sessions.scanApprovals();
+            var receipt=sessions.answer("test",id,"approve","原说明");
+            assertFalse(receipt.created());
+            assertNotNull(receipt.commandId());
+            assertEquals(1,dispatchCount(sessions));
+            assertEquals(1,new SessionInbox(sessions.log("test")).snapshot().commands().stream()
+                    .filter(command->"respond".equals(command.kind())).count());
+        }
+    }
+
+    @Test void 三项独立决定重启后串行交付() throws Exception {
+        Model model=new ScriptModel() {
+            @Override public Flux<ChatResponse> stream(List<Msg> messages,List<ToolSchema> tools,GenerateOptions options) {
+                if (ChatTestDatabase.titleInput(messages,tools)!=null || messages.stream().anyMatch(m->m.hasContentBlocks(ToolUseBlock.class)))
+                    return super.stream(messages,tools,options);
+                var calls=new ArrayList<ContentBlock>();
+                for(String id:List.of("a","b","c")) {
+                    var args=Map.<String,Object>of("path",id+".txt","content","14:00");
+                    calls.add(ToolUseBlock.builder().id(id).name("write_note").input(args)
+                            .content(com.beyondzy.demo.readmodel.ReadModelStore.json(args)).build());
+                }
+                return Flux.just(ChatResponse.builder().id("three").content(calls).finishReason("tool_calls").build());
+            }
+        };
+        long deadline;
+        try (var sessions=timed(model)) {
+            sessions.inputs().accept("test",InputQueueTest.body("first","三项审批"));
+            suspended(sessions,3);
+            var pending=sessions.session("test").pending();
+            deadline=pending.get("b").occurredAt()+180000;
+            // SDK 同批事件可能同毫秒。只在登记时模拟三个错开的事件时间，不改写任一日志。
+            var source=org.mockito.Mockito.mock(io.agentscope.harness.agent.session.AgentSession.class);
+            org.mockito.Mockito.when(source.log()).thenReturn(sessions.log("test"));
+            org.mockito.Mockito.when(source.sessionId()).thenReturn("test");
+            var staggered=new LinkedHashMap<String,SessionEvent>();
+            for (var event:pending.values()) {
+                String id=String.valueOf(event.data().get("requestId"));
+                long at=deadline-180000+("abc".indexOf(id)-1)*100L;
+                staggered.put(id,new SessionEvent(event.schemaVersion(),event.eventId(),event.seq(),at,
+                        event.type(),event.executionRunId(),event.turnId(),event.required(),event.payloadJson()));
+            }
+            org.mockito.Mockito.when(source.pending()).thenReturn(staggered);
+            sessions.inputs().accept("test",InputQueueTest.body("follow","改为15:00"));
+            sessions.inputs().withdraw("test","follow");
+            sessions.approvals().checkCancel(source,pending.get("b").turnId());
+            sessions.scanApprovals();
+            assertEquals(3,sessions.approvals().count("test"));
+            var api=new com.beyondzy.demo.web.readmodel.ReadModelController(sessions);
+            var page=api.interactions("test",0,1,"confirmation").contextWrite(ChatTestDatabase.security()).block();
+            assertTrue(page.contains("\"total\":3") && page.contains("\"reminder\":true") && page.contains("14:00"),page);
+            assertFalse(page.contains("15:00"));
+            var log=sessions.log("test");
+            var lease=log.acquire("occupied",Duration.ofSeconds(30));
+            try {
+                time.set(deadline-1000);
+                var b=sessions.answerAction("test","b","approve","","approve");
+                assertNull(b.commandId());
+                assertFalse(sessions.answer("test","b","approve","").created());
+                assertThrows(IllegalStateException.class,()->sessions.cancelPending("test",b.turnId()));
+                var c=sessions.view("test").view().stream().filter(ThreadView.ToolCardViewModel.class::isInstance)
+                        .map(ThreadView.ToolCardViewModel.class::cast).filter(x->x.toolCallId().equals("c")).findFirst().orElseThrow();
+                assertFalse(c.hitl().canRespond());
+                assertTrue(c.hitl().canDecide());
+                time.set(deadline-100);
+                sessions.scanApprovals();
+                assertEquals(1,sessions.approvals().count("test"));
+                assertEquals(409,answerHttp(sessions,"a","approve").getStatusCode().value());
+                sessions.answerAction("test","c","reject","换日期","modify");
+                assertThrows(IllegalStateException.class,()->sessions.answerAction("test","c","reject","","abandon"));
+                assertEquals(0,sessions.approvals().count("test"));
+                sessions.scanApprovals();
+                assertEquals(3,sessions.session("test").pending().size());
+            } finally { log.release(lease); }
+        }
+        time.set(deadline+2000);
+        try (var sessions=timed(model)) {
+            for(int remaining=2;remaining>=0;remaining--) {
+                sessions.scanApprovals();
+                suspended(sessions,remaining);
+            }
+            sessions.scanApprovals();
+            assertEquals(1,dispatchCount(sessions));
+            assertEquals("14:00",Files.readString(workspace.resolve("b.txt")));
+            assertFalse(Files.exists(workspace.resolve("a.txt")));
+            assertFalse(Files.exists(workspace.resolve("c.txt")));
+            assertEquals(200,answerHttp(sessions,"b","approve").getStatusCode().value());
+            var cards=sessions.view("test").view().stream().filter(ThreadView.ToolCardViewModel.class::isInstance)
+                    .map(ThreadView.ToolCardViewModel.class::cast).toList();
+            for(var card:cards) {
+                var h=card.hitl();
+                assertEquals(180000,h.deadlineAt()-h.requestedAt());
+                assertEquals(deadline+("abc".indexOf(h.requestId())-1)*100L,h.deadlineAt());
+                assertTrue(h.reminder());
+                assertEquals("resolved",h.deliveryState());
+                assertEquals(switch(h.requestId()){case "a"->"reject";case "b"->"approve";default->"modify";},h.action());
+            }
+            assertEquals(3,new SessionInbox(sessions.log("test")).snapshot().commands().stream().filter(c->c.kind().equals("respond")).count());
+        }
+    }
+
     static class ScriptModel implements Model {
         final String path;
         ScriptModel() { this("notes/审批记录.md"); }
@@ -50,10 +217,17 @@ class HitlIntegrationTest {
                         .finishReason(answered ? "stop" : "tool_calls").build());
             }
         };
-        try (var sessions = database.sessions(workspace, model)) {
+        try (var sessions = database.sessionsWithDirectory(workspace,model)) {
             sessions.submit("test", "choice-test", "选择会议室");
             waitFor(() -> !sessions.snapshot("test").pending().isEmpty() && sessions.snapshot("test").activeRun() == null);
-            sessions.choose("test", card(sessions).hitl().requestId(), "1801");
+            var requestId = card(sessions).hitl().requestId();
+            sessions.enableInputs(database.jdbc.getDataSource(),java.time.Clock.offset(java.time.Clock.systemUTC(),java.time.Duration.ofSeconds(300)),false);
+            sessions.scanApprovals();
+            assertEquals(0,sessions.approvals().count("test"));
+            assertNull(card(sessions).hitl().deadlineAt());
+            assertThrows(IllegalArgumentException.class, () -> sessions.choose("test", requestId, "forged"));
+            assertThrows(IllegalArgumentException.class, () -> sessions.choose("test", requestId, "1801", "extra"));
+            sessions.choose("test", requestId, "1801");
             waitFor(() -> "selected".equals(card(sessions).hitl().interactionStatus()) && sessions.snapshot("test").activeRun() == null);
             assertEquals("completed", card(sessions).status(), "选择已解决后不能继续显示正在运行");
             assertNotNull(card(sessions).endedAt());

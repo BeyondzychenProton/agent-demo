@@ -4,18 +4,24 @@ import type { z } from "zod/v4";
 import { formSchema, resultSchema } from "./catalog";
 import { emptyMeeting, meetingMessage, meetingResult, type MeetingFields } from "./meetingModel";
 import { useThreadView } from "@/readmodel/threadStore";
+import { CardScope } from "./CardBlock";
 import { ScopeContext } from "./scope";
 
 // 仅兼容 meeting-v1 历史回答，新目录不发布这些组件。
 export function MeetingForm({ props }: ComponentRenderProps<z.infer<typeof formSchema>>) {
   const scope = useContext(ScopeContext)!;
+  const cards=useContext(CardScope);
   const field = useStateField<MeetingFields>("meeting", { ...emptyMeeting, ...props.defaults });
   const values: MeetingFields = { ...emptyMeeting, ...field.value };
   const [error, setError] = useState("");
   const update = (name: keyof MeetingFields, value: string | boolean) => { field.setValue({ ...values, [name]: value }); setError(""); };
   return <form className="legacy-meeting" aria-label="会议条件表单" onSubmit={event => {
     event.preventDefault(); setError("");
-    void scope.send(meetingMessage(values)).catch(caught => setError(caught instanceof Error ? caught.message : "提交未完成"));
+    try {
+      const message=meetingMessage(values);
+      void (cards?cards.submit("meeting","meeting",values):scope.send(message))
+        .catch(()=>setError("提交未完成，请核对原卡"));
+    } catch (caught) {setError(caught instanceof Error?caught.message:"请核对会议条件");}
   }}>
     <h3>会议条件</h3><p>时间均为北京时间 · 填写后先查询，不直接预约。</p>
     <fieldset disabled={scope.readOnly}>

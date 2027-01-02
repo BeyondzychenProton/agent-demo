@@ -11,6 +11,13 @@ import java.util.Map;
  */
 public interface McpServer {
 
+    /** 是否允许进入独立审批。受管服务还须逐次核对当前身份、目录、权限与策略。 */
+    default boolean supportsOperation(String name,String userId,Map<String,Object> input) {
+        return userId!=null && !userId.isBlank();
+    }
+
+    default McpOperationPolicy operationPolicy() { return McpOperationPolicy.STANDARD; }
+
     /** 稳定标识，用于区分多家服务上的同名工具。 */
     String id();
 

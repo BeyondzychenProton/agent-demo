@@ -1,3 +1,5 @@
+import { CardScope,CardFallback,useCardBlock } from "./CardBlock";
+import { markNodes } from "./cardNodes";
 import { UiCapabilitiesContext } from "./capabilities";
 import "./runtime";
 import { checkProgram } from "./policy";
@@ -44,7 +46,7 @@ const darkUiTheme = { ...uiTheme,
 class UiBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <p role="alert">交互界面暂时无法显示，请参考文字说明或让助手重新生成。</p> : this.props.children; }
+  render() { return this.state.failed ? <CardFallback/> : this.props.children; }
 }
 
 function UiBlock({ source, blockId, entry, threadId, original, closed, display }: {
@@ -77,7 +79,17 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
       return { source: displayed.current, root: result.root, error: false };
     } catch { return { source: streaming ? displayed.current : "", error: !streaming }; }
   }, [parser, source, streaming, closed]);
+  const queued=!!view.status?.inputQueue;
+  const enabled=queued && original && closed && !!userId && caps.renderEnabled && caps.interactionEnabled
+    && display.completeness==="full" && isCompletedAnswer(entry.item) && !streaming && !frame.error;
+  const block=useCardBlock(threadId,entry.item.kind==="message"?entry.item.messageId:"",blockId,source,enabled);
+  const initial=useMemo(()=>block.initial(),[block.key]);
+  const response=useMemo(()=>{
+    if (!enabled && (queued || streaming)) return frame.source;
+    try {return markNodes(frame.source,!queued).marked;} catch {return queued?"":frame.source;}
+  },[enabled,queued,streaming,frame.source]);
   const canSend = () => {
+    if (queued) return false;
     const state = getThreadStore(threadId).state;
     const last = state.items.filter(row => row.item.kind === "message" && ["user", "assistant"].includes(row.item.role)).slice(-1)[0];
     return caps.renderEnabled && caps.interactionEnabled && !!userId && original && isCompletedAnswer(entry.item) && closed && !submitted
@@ -93,16 +105,16 @@ function UiBlock({ source, blockId, entry, threadId, original, closed, display }
     else if (outcome === "rejected") throw new Error("提交未被接收，已保留填写内容，请调整后重试");
     else throw new Error("当前会话正在处理，请稍候");
   };
-  const readOnly = !canSend() || view.submissionBlocked;
+  const readOnly = queued ? !enabled : !canSend() || view.submissionBlocked;
   return <div className="meeting-openui chat-openui" aria-busy={streaming} data-openui-block={blockId}>
     {frame.error || failure ? <p role="alert">交互界面格式未完成或不受支持，请参考文字说明或让助手重新生成。</p>
-      : <ScopeContext.Provider value={{ userId, entry, threadId, displayVersion: display.versionKey, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><UiBoundary>
-        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={lightUiTheme} darkTheme={darkUiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer response={frame.source} library={library} isStreaming={streaming} initialState={initialState.current}
-          onStateUpdate={state => { if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
+      : <ScopeContext.Provider value={{ userId, entry, threadId, displayVersion: display.versionKey, readOnly, allowResults: !!userId && resultEligible(entry, display), send }}><CardScope.Provider value={queued?block:null}><UiBoundary>
+        <ThemeProvider mode={theme} cssSelector=".chat-openui" lightTheme={lightUiTheme} darkTheme={darkUiTheme}><div className="openui-content" inert={streaming || undefined}><Renderer key={queued?"cards:"+block.key:"legacy"} response={response} library={library} isStreaming={streaming} initialState={queued?initial:initialState.current}
+          onStateUpdate={state => { if (enabled) block.save(state); else if (original && canSend()) writeDraft(key, { source: latestSource.current, state, submitted }); }}
           onError={errors => { if (!streaming && errors.some(e => e.severity !== "warning")) setFailure("invalid"); }}
-          onAction={(event: ActionEvent) => { if (!canSend()) return; void dispatchAction(event, { send, root: frame.root, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}
+          onAction={(event: ActionEvent) => { if (enabled) { void block.dispatch(event).catch(()=>setActionError("请核对原卡或重新生成")); return; } if (!canSend()) return; void dispatchAction(event, { send, root: frame.root, openUrl: url => { window.open(url, "_blank", "noopener,noreferrer"); } }).catch(error => setActionError(error instanceof Error ? error.message : "操作未完成")); }}
           toolProvider={null} publishObservability={false} /></div></ThemeProvider>
-      </UiBoundary></ScopeContext.Provider>}
+      </UiBoundary></CardScope.Provider></ScopeContext.Provider>}
     {actionError && <p role="alert">{actionError}</p>}
     {streaming && <p role="status">正在生成交互界面…</p>}
   </div>;

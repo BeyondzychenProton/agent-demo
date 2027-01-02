@@ -12,6 +12,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  * <p>运行时的模型与会话装配见 {@code com.beyondzy.demo.config.chat.ChatConfiguration}。
  * Mapper 扫描见 {@code com.beyondzy.demo.config.mybatis.MybatisPlusConfiguration}。
  */
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication
 public class ChatApplication {
 
